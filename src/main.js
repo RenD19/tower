@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const KEY = 'tower-prototipe-1';
   let S, speed = 1, paused = false, over = false, note = '', noteT = 0;
-  const ui = { sel: 0, place: null, moving: false };
+  const ui = { sel: 0, place: null, moving: false, at: null };
 
   const cv = $('field'), ctx = cv.getContext('2d'), bg = document.createElement('canvas');
   let scale = 1, ox = 0, oy = 0, dpr = 1;
@@ -63,9 +63,20 @@
   $('move').onclick = () => { ui.moving = !ui.moving; };
   $('close').onclick = () => { ui.sel = 0; ui.moving = false; };
 
+  const point = ev => { const b = cv.getBoundingClientRect(); return { x: (ev.clientX - b.left - ox) / scale, y: (ev.clientY - b.top - oy) / scale }; };
+  // Tekan untuk melihat area gerak, geser untuk menyesuaikan, lepas untuk memasang.
   cv.addEventListener('pointerdown', ev => {
     if (paused || over) return;
-    const b = cv.getBoundingClientRect(), x = (ev.clientX - b.left - ox) / scale, y = (ev.clientY - b.top - oy) / scale;
+    if (ui.place || ui.moving) { ui.at = point(ev); cv.setPointerCapture(ev.pointerId); return; }
+    pick(point(ev));
+  });
+  cv.addEventListener('pointermove', ev => { if (ui.at) ui.at = point(ev); });
+  cv.addEventListener('pointercancel', () => { ui.at = null; });
+  cv.addEventListener('pointerup', ev => {
+    if (!ui.at) return;
+    ui.at = null;
+    if (paused || over) return;
+    const { x, y } = point(ev);
     if (ui.place) {
       if (Sim.buy(S, ui.place, x, y)) { say(HEROES[ui.place].name + ' siap. Ketuk karakter untuk melihat aturannya.'); ui.place = null; save(); }
       else say(S.gold < HEROES[ui.place].cost ? 'Emas belum cukup.' : 'Tidak bisa di situ. Pilih tempat kosong di dalam garis putus-putus.');
@@ -73,12 +84,13 @@
     }
     if (ui.moving) {
       if (Sim.movePost(S, ui.sel, x, y)) { ui.moving = false; save(); } else say('Tidak bisa di situ. Pilih tempat kosong di dalam garis putus-putus.');
-      return;
     }
+  });
+  function pick({ x, y }) {
     let near = null, nd = 30;
     for (const h of S.heroes) { const d = h.ko ? Math.hypot(h.px - x, h.py - y) : Math.hypot(h.x - x, h.y - 14 - y); if (d < nd) { nd = d; near = h; } }
     ui.sel = near ? near.id : 0;
-  });
+  }
 
   function hud() {
     put('base', S.base); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('speed', speed + 'x');
@@ -86,7 +98,7 @@
     $('detail').hidden = !h || !!ui.place; $('cards').hidden = !$('detail').hidden;
     if (h) {
       const c = Sim.upgradeCost(h);
-      put('hname', `${HEROES[h.type].name} Lv ${h.level}`); put('hact', h.act); put('hrule', HEROES[h.type].rule);
+      put('hname', `${HEROES[h.type].name} Lv ${h.level}`); put('hact', h.act); put('hrule', `${HEROES[h.type].rule} Batas gerak ${HEROES[h.type].roam}.`);
       put('up', c ? `Naik level ${c}` : 'Level maks'); $('up').disabled = !c || S.gold < c;
       put('sell', `Jual ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Batal' : 'Pindah pos');
     }
@@ -97,8 +109,8 @@
     $('start').hidden = !prep || !!ui.place || ui.moving || paused;
     put('start', 'Mulai gelombang ' + (S.wave + 1));
     let hint = noteT > 0 ? note : '';
-    if (!hint && ui.place) hint = `${HEROES[ui.place].name}: ${HEROES[ui.place].rule} Ketuk lapangan untuk menaruhnya.`;
-    else if (!hint && ui.moving) hint = 'Ketuk pos baru di lapangan.';
+    if (!hint && ui.place) hint = `${HEROES[ui.place].name}: ${HEROES[ui.place].rule} Tekan lapangan, geser, lalu lepas untuk memasang.`;
+    else if (!hint && ui.moving) hint = 'Tekan lapangan, geser ke pos baru, lalu lepas.';
     else if (!hint && prep) {
       const n = {}; for (const [t, k] of WAVES[S.wave]) n[t] = (n[t] || 0) + k;
       hint = 'Berikutnya: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + (S.wave ? '' : '. Karakter bergerak sendiri dari posnya.');

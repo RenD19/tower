@@ -13,7 +13,7 @@ test('Ksatria mencegat di areanya, tidak keluar, lalu kembali ke pos', () => {
   const { S, h } = arena('ksatria');
   Sim.spawn(S, 'lendir', 180, 100); Sim.spawn(S, 'lendir', 340, 100);
   let far = 0; run(S, 30, () => { far = Math.max(far, Math.hypot(h.x - h.px, h.y - h.py)); });
-  assert.equal(S.kills, 1); assert.ok(far > 5 && far <= Sim.HEROES.ksatria.guard);
+  assert.equal(S.kills, 1); assert.ok(far > 5 && far <= Sim.HEROES.ksatria.roam + 0.01);
   assert.ok(Math.hypot(h.x - h.px, h.y - h.py) < 3);
 });
 test('Ksatria menahan musuh yang ia lawan', () => {
@@ -21,15 +21,31 @@ test('Ksatria menahan musuh yang ia lawan', () => {
   Sim.spawn(S, 'raksasa', 180, 260); run(S, 3);
   const y = S.enemies[0].y; assert.ok(S.enemies[0].held); run(S, 1); assert.equal(S.enemies[0].y, y);
 });
-test('Pemburu memilih HP terbesar walau jauh', () => {
+test('Pemburu memilih HP terbesar di areanya dan mengabaikan yang di luar', () => {
   const { S, h } = arena('pemburu');
-  Sim.spawn(S, 'lendir', 180, 260); Sim.spawn(S, 'raksasa', 60, 60); run(S, 0.1);
-  assert.equal(S.enemies.find(e => e.id === h.target).type, 'raksasa');
+  Sim.spawn(S, 'lendir', 180, 260); Sim.spawn(S, 'pelempar', 100, 240); Sim.spawn(S, 'raksasa', 60, 60); run(S, 0.1);
+  assert.equal(S.enemies.find(e => e.id === h.target).type, 'pelempar');
 });
-test('Pemburu mundur saat HP rendah lalu pulih', () => {
+test('Pemburu kembali ke pos saat HP rendah lalu pulih', () => {
   const { S, h } = arena('pemburu');
-  Sim.spawn(S, 'raksasa', 180, 60); h.hp = 20; run(S, 1); assert.ok(h.retreat && h.y > 300);
-  run(S, 8); assert.ok(!h.retreat);
+  h.x = 100; h.y = 220; h.hp = 20; run(S, 2); assert.ok(h.retreat && Math.hypot(h.x - h.px, h.y - h.py) < 3);
+  run(S, 6); assert.ok(!h.retreat);
+});
+test('Tidak ada karakter yang melewati batas geraknya selama 10 gelombang', () => {
+  const S = Sim.create(3); S.gold = 9999; S.base = 9999;
+  for (const [t, x, y] of [['pemburu', 90, 200], ['pemburu', 270, 210], ['penyihir', 150, 330], ['pemanah', 280, 360], ['penyihir', 60, 380], ['ksatria', 100, 290]]) assert.ok(Sim.buy(S, t, x, y));
+  const out = {}; let worst = 0;
+  while (S.phase !== 'won') {
+    if (S.phase === 'prep') Sim.startWave(S);
+    Sim.step(S, 1 / 60);
+    for (const h of S.heroes) {
+      const d = Math.hypot(h.x - h.px, h.y - h.py);
+      if (h.ko) { out[h.id] = true; continue; } // setelah pingsan ia berjalan lagi dari gerbang
+      if (d <= Sim.HEROES[h.type].roam) out[h.id] = false;
+      else if (!out[h.id]) worst = Math.max(worst, d - Sim.HEROES[h.type].roam);
+    }
+  }
+  assert.ok(worst < 0.01, 'lewat ' + worst);
 });
 test('Pemanah menjaga jarak dan tetap menembak', () => {
   const { S, h } = arena('pemanah');
@@ -37,7 +53,7 @@ test('Pemanah menjaga jarak dan tetap menembak', () => {
   assert.ok(h.y > y); assert.ok(S.enemies[0].hp < S.enemies[0].maxHp);
 });
 test('Penyihir berlindung di belakang karakter jarak dekat dan mengenai kerumunan', () => {
-  const { S, h } = arena('penyihir', 60, 400);
+  const { S, h } = arena('penyihir', 170, 340);
   const k = Sim.buy(S, 'ksatria', 200, 280);
   k.hp = k.maxHp = 5000;
   for (const x of [185, 200, 215]) Sim.spawn(S, 'raksasa', x, 230);
