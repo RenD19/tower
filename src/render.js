@@ -111,6 +111,7 @@ const Render = (() => {
       const y = row * 18 + rnd() * 8, r = 20 + rnd() * 7;
       dot(x, y + 5, r, r * .85, '#16382f'); dot(x, y, r, r * .85, row ? '#2f7350' : '#245c43'); dot(x - 5, y - 5, r * .4, r * .25, row ? '#449066' : '#2f7350');
     }
+    for (const s of Sim.SLOTS) platform(s.x, s.y);
     // tembok dan gerbang markas
     const y = GATE + 6;
     c.fillStyle = 'rgba(40,25,20,.25)'; c.fillRect(L, y - 3, R - L, 8);
@@ -138,16 +139,24 @@ const Render = (() => {
   }
   const drawIcon = (ctx, x, y, k, good) => { c = ctx; icon(x, y, k, good); };
 
-  // Garis penuh = batas maju dari gerbang. Garis putus = jarak serang (batas maju + jangkauan). Lingkaran putus = jangkauan serangan dari titik at.
+  // Jarak dekat: garis penuh = batas maju dari gerbang. Jarak jauh: lingkaran = attack range dari titik at.
   function zone(type, at) {
-    const y = Sim.limit(type), r = HEROES[type].range;
+    const r = HEROES[type].range;
+    if (r) {
+      if (!at) return;
+      c.beginPath(); c.arc(at.x, at.y, r, 0, TAU); c.fillStyle = 'rgba(255,255,255,.13)'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.setLineDash([9, 7]); c.stroke(); c.setLineDash([]);
+      return;
+    }
+    const y = Sim.limit(type);
     c.fillStyle = 'rgba(255,255,255,.17)'; c.fillRect(-W, y, W * 3, GATE - y);
     if (HEROES[type].advance < GATE) { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y); c.lineTo(W * 2, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label('Batas maju ' + HEROES[type].name, W / 2, y - 7, 17, '#fff'); }
-    if (r && y - r > 0) {
-      c.setLineDash([9, 7]); c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y - r); c.lineTo(W * 2, y - r); c.strokeStyle = '#d9431f'; c.lineWidth = 2.5; c.stroke(); c.setLineDash([]);
-      label('Bergerak saat musuh lewat sini', W / 2, y - r + 20, 17, '#ffd35c');
-    }
-    if (r && at) { c.beginPath(); c.arc(at.x, at.y, r, 0, TAU); c.setLineDash([4, 6]); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.4; c.stroke(); c.setLineDash([]); }
+  }
+  // Panggung kayu untuk karakter jarak jauh.
+  function platform(x, y) {
+    dot(x, y + 14, 36, 11, 'rgba(43,29,46,.28)');
+    for (const s of [-24, 24]) stroke([[x + s, y], [x + s, y + 13]], '#5e3517', 6);
+    box(x - 33, y - 9, 66, 18, 7, '#a9703c', 2.2);
+    for (const s of [-16, 0, 16]) stroke([[x + s, y - 6], [x + s, y + 6]], '#7d4f26', 1.6);
   }
 
   // ui: { sel: id karakter terpilih, place: jenis yang akan dipasang, moving: bool, at: titik yang sedang ditekan }
@@ -156,13 +165,22 @@ const Render = (() => {
     const sel = S.heroes.find(h => h.id === ui.sel);
     const type = ui.place || (ui.moving && sel && sel.type);
     if (type) {
-      const y = Sim.postTop(type);
-      zone(type, ui.at);
-      c.setLineDash([7, 6]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(6, y, W - 12, GATE - 22 - y); c.setLineDash([]);
-      if (ui.at) dot(ui.at.x, ui.at.y, 16, 7, Sim.postOk(S, type, ui.at.x, ui.at.y, ui.moving ? ui.sel : 0) ? '#7ff06a' : '#ff6a3d', 1.6);
+      const at = ui.at && Sim.postAt(S, type, ui.at.x, ui.at.y, ui.moving ? ui.sel : 0);
+      zone(type, at);
+      if (Sim.isRange(type)) {
+        for (const s of Sim.SLOTS) {
+          const free = Sim.postOk(S, type, s.x, s.y, ui.moving ? ui.sel : 0);
+          c.beginPath(); c.ellipse(s.x, s.y, 46, 24, 0, 0, TAU); c.fillStyle = free ? 'rgba(127,240,106,.35)' : 'rgba(208,49,45,.3)'; c.fill(); c.strokeStyle = free ? '#fff' : '#d0312d'; c.lineWidth = 3; c.stroke();
+        }
+      } else {
+        const y = Sim.postTop(type);
+        c.setLineDash([7, 6]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(6, y, W - 12, Sim.MELEE_END - y); c.setLineDash([]);
+      }
+      if (ui.at) { const p = at || ui.at; dot(p.x, p.y, 16, 7, at ? '#7ff06a' : '#ff6a3d', 1.6); }
     }
     for (const h of S.heroes) { // penanda pos
       const on = h === sel;
+      if (Sim.isRange(h.type) && !on) continue;
       c.beginPath(); c.ellipse(h.px, h.py, 16, 7, 0, 0, TAU); c.strokeStyle = on ? '#fff' : 'rgba(43,29,46,.4)'; c.lineWidth = on ? 2.4 : 1.5; c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]);
     }
     if (sel) {

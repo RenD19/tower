@@ -3,19 +3,19 @@ const Sim = require('../src/sim.js');
 const SPOTS = {
   ksatria: [[128, 362], [382, 362], [255, 435], [128, 478], [382, 478], [255, 246], [57, 420], [453, 420]],
   pemburu: [[184, 290], [326, 290], [85, 290], [425, 290], [255, 203], [142, 203], [368, 203], [255, 377]],
-  pemanah: [[128, 536], [382, 536], [198, 565], [312, 565], [71, 492], [439, 492], [255, 587], [156, 594]],
-  penyihir: [[255, 558], [170, 507], [340, 507], [85, 565], [425, 565], [212, 601], [298, 601], [128, 594]],
+  pemanah: Sim.SLOTS.map(s => [s.x, s.y]),
+  penyihir: Sim.SLOTS.map(s => [s.x, s.y]),
 };
 function play(order, seed) {
-  const S = Sim.create(seed), used = {};
+  const S = Sim.create(seed);
   let i = 0;
   const shop = () => {
     for (;;) {
       const type = order[i];
       if (type && S.heroes.length < Sim.MAX_HEROES) {
         if (S.gold < Sim.HEROES[type].cost) return;
-        const spot = SPOTS[type].slice(used[type] || 0).find(([x, y]) => Sim.postOk(S, type, x, y));
-        used[type] = SPOTS[type].indexOf(spot) + 1;
+        const spot = SPOTS[type].find(([x, y]) => Sim.postOk(S, type, x, y));
+        if (!spot) { i++; continue; }
         if (!Sim.buy(S, type, ...spot)) return;
         i++;
         continue;
@@ -35,8 +35,8 @@ module.exports = play;
 if (require.main === module) {
   const K = 'ksatria', B = 'pemburu', A = 'pemanah', M = 'penyihir';
   const plans = {
-    campuran: [A, K, M, B, A, M], 'jarak dekat dulu': [K, B, A, B, M, A], 'tanpa sihir': [A, K, B, A, B, A],
-    'ksatria saja': [K, K, K, K, K, K], 'pemburu saja': [B, B, B, B, B, B], 'pemanah saja': [A, A, A, A, A, A], 'penyihir saja': [M, M, M, M, M, M], 'tanpa belanja': null,
+    campuran: [M, B], 'dua ksatria': [M, K], 'tiga jarak jauh': [M, M], 'tanpa sihir': [A, B], 'dua pemanah': [A, K],
+    'ksatria saja': [K, K], 'pemburu saja': [B, B], 'pemanah saja': [A, A], 'tanpa belanja': null,
   };
   // Beri nama strategi sebagai argumen untuk menjalankan satu saja.
   const only = process.argv.slice(2);
@@ -45,7 +45,7 @@ if (require.main === module) {
     const r = [];
     for (let s = 1; s <= 10; s++) {
       const S = p ? play(p, s) : (() => { const S = Sim.create(s); while (!/won|lost/.test(S.phase)) { Sim.startWave(S); Sim.step(S, 1 / 60); } return S; })();
-      r.push((S.phase === 'won' ? 'M' : 'k') + S.wave + '/' + S.base);
+      r.push((S.phase === 'won' ? 'M' : 'k') + S.wave + '/' + S.base + (process.env.GOLD ? ':' + S.gold : ''));
     }
     console.log(name.padEnd(18), r.join(' '));
   }

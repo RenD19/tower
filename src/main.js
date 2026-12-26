@@ -26,7 +26,8 @@
     Render.sprite(c, b.dataset.type, { walk: 0, swing: 0, id: 0 }, 0);
     b.onclick = () => {
       const t = b.dataset.type;
-      if (S.heroes.length >= Sim.MAX_HEROES) return say('Lapangan penuh. Maksimal ' + Sim.MAX_HEROES + ' karakter.');
+      if (S.heroes.length >= Sim.MAX_HEROES) return say('Tim penuh. Maksimal ' + Sim.MAX_HEROES + ' karakter. Jual satu dulu kalau mau mengganti.');
+      if (Sim.isRange(t) && !Sim.freeSlots(S).length) return say('Ketiga panggung jarak jauh sudah terisi.');
       if (S.gold < HEROES[t].cost) return say(`${HEROES[t].name}: ${HEROES[t].rule} Emas belum cukup.`);
       ui.place = ui.place === t ? null : t;
     };
@@ -37,11 +38,12 @@
     Render.drawIcon(g, 10, 10, el.dataset.k, true); Render.drawIcon(g, 30, 10, el.dataset.k, false);
   });
 
+  const badSpot = t => Sim.isRange(t) ? 'Pilih panggung yang masih kosong: kiri, tengah, atau kanan.' : 'Tidak bisa di situ. Pilih tempat kosong di dalam garis putus-putus.';
   const say = (s, sec = 4) => { note = s; noteT = sec; };
   const put = (id, s) => { const e = $(id); if (e.textContent !== String(s)) e.textContent = s; };
 
   function save() { try { S.phase === 'prep' ? localStorage.setItem(KEY, JSON.stringify(S)) : /won|lost/.test(S.phase) && localStorage.removeItem(KEY); } catch {} }
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && (s.v === 1 || s.v === 2) && s.phase === 'prep' ? s : null; } catch { return null; } }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 3 && s.phase === 'prep' ? s : null; } catch { return null; } }
   function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = false; note = ''; $('dialog').hidden = true; save(); }
 
   function dialog(title, text, main, alt) {
@@ -54,7 +56,7 @@
   $('pause').onclick = pause;
   document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.phase === 'wave') pause(); });
   $('speed').onclick = () => { speed = speed === 1 ? 2 : 1; };
-  $('start').onclick = () => { ui.place = null; ui.moving = false; Sim.startWave(S); const t = newTip(S.wave); if (t) say(t, 7); };
+  $('start').onclick = () => { ui.place = null; ui.moving = false; Sim.startWave(S); note = ''; const t = newTip(S.wave); if (t) say(t, 7); };
 
   const newTip = n => {
     const seen = new Set(WAVES.slice(0, n - 1).flat().map(g => g[0]));
@@ -84,11 +86,11 @@
     const { x, y } = point(ev);
     if (ui.place) {
       if (Sim.buy(S, ui.place, x, y)) { say(HEROES[ui.place].name + ' siap. Ketuk karakter untuk melihat angkanya.'); ui.place = null; save(); }
-      else say(S.gold < HEROES[ui.place].cost ? 'Emas belum cukup.' : 'Tidak bisa di situ. Pilih tempat kosong di dalam garis putus-putus.');
+      else say(S.gold < HEROES[ui.place].cost ? 'Emas belum cukup.' : badSpot(ui.place));
       return;
     }
     if (ui.moving) {
-      if (Sim.movePost(S, ui.sel, x, y)) { ui.moving = false; save(); } else say('Tidak bisa di situ. Pilih tempat kosong di dalam garis putus-putus.');
+      if (Sim.movePost(S, ui.sel, x, y)) { ui.moving = false; save(); } else say(badSpot(hero().type));
     }
   });
   function pick({ x, y }) {
@@ -108,7 +110,7 @@
     set('sdodge', `Dodge ${Math.round(d.dodge * 100)}%`, 0);
     set('staken', Math.abs(taken - 1) < 0.001 ? '' : `Dmg diterima ${Math.round(taken * 100)}%`, 1 - taken);
   }
-  const reachText = t => HEROES[t].advance === Infinity ? 'gerak bebas' : 'batas maju ' + HEROES[t].advance;
+  const reachText = t => HEROES[t].range ? 'attack range ' + HEROES[t].range : HEROES[t].advance === Infinity ? 'gerak bebas' : 'batas maju ' + HEROES[t].advance;
   function hud() {
     put('base', S.base); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('speed', speed + 'x');
     const h = hero(), prep = S.phase === 'prep';
@@ -118,20 +120,20 @@
       put('hname', `${HEROES[h.type].name} Lv ${h.level}`); put('hact', h.act); put('hrule', HEROES[h.type].skill); battle(h);
       put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, tarikan ${Sim.pulledBy(S, h)}/${HEROES[h.type].pull}, ${reachText(h.type)}`);
       put('up', c ? `Naik level ${c}` : 'Level maks'); $('up').disabled = !c || S.gold < c;
-      put('sell', `Jual ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Batal' : 'Pindah pos');
+      put('sell', `Jual ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Batal' : 'Pindah pos'); $('move').disabled = !Sim.canMove(S, h);
     }
     document.querySelectorAll('.card').forEach(b => {
-      b.classList.toggle('poor', S.gold < HEROES[b.dataset.type].cost || S.heroes.length >= Sim.MAX_HEROES);
+      b.classList.toggle('poor', S.gold < HEROES[b.dataset.type].cost || S.heroes.length >= Sim.MAX_HEROES || (Sim.isRange(b.dataset.type) && !Sim.freeSlots(S).length));
       b.setAttribute('aria-pressed', ui.place === b.dataset.type);
     });
     $('start').hidden = !prep || !!ui.place || ui.moving || paused;
     put('start', 'Mulai gelombang ' + (S.wave + 1));
     let hint = noteT > 0 ? note : '';
-    if (!hint && ui.place) hint = `${HEROES[ui.place].name}: ${HEROES[ui.place].rule} HP ${HEROES[ui.place].hp}, menarik ${HEROES[ui.place].pull} musuh, ${reachText(ui.place)}. Tekan lapangan, geser, lalu lepas untuk memasang.`;
-    else if (!hint && ui.moving) hint = 'Tekan lapangan, geser ke pos baru, lalu lepas.';
+    if (!hint && ui.place) hint = `${HEROES[ui.place].name}: ${HEROES[ui.place].rule} HP ${HEROES[ui.place].hp}, menarik ${HEROES[ui.place].pull} musuh, ${reachText(ui.place)}. ${HEROES[ui.place].range ? 'Pilih salah satu panggung.' : 'Tekan lapangan, geser, lalu lepas untuk memasang.'}`;
+    else if (!hint && ui.moving) hint = Sim.isRange(h.type) ? 'Pilih panggung lain yang kosong.' : 'Tekan lapangan, geser ke pos baru, lalu lepas.';
     else if (!hint && prep) {
       const n = {}; for (const [t, k] of WAVES[S.wave]) n[t] = (n[t] || 0) + k;
-      hint = 'Berikutnya: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + (S.wave ? '' : '. Karakter bergerak sendiri dari posnya.');
+      hint = 'Berikutnya: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + `. Tim ${S.heroes.length}/${Sim.MAX_HEROES}.`;
     }
     put('hint', hint);
   }
@@ -156,7 +158,7 @@
 
   // Permainan yang sedang berjalan tetap lanjut saat halaman artifact diperbarui.
   const hot = window.claude?.hot;
-  function boot(d) { S = d?.S || load(); if (!S) reset(); Sim.refresh(S); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
+  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 3; Sim.refresh(S); if (old) say('Aturan deploy berubah. Semua emas karaktermu dikembalikan, silakan susun tim baru.', 8); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
   hot?.snapshot?.(() => ({ S, speed }));
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
   window.__game = { get S() { return S; }, ui };

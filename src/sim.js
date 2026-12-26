@@ -1,8 +1,12 @@
 // Logika permainan murni (tanpa DOM). State selalu berupa JSON biasa, jadi bisa
 // disimpan, dimuat ulang, dan diuji di Node.
 (function (root) {
-  const W = 510, H = 680, GATE = 646, MAX_HEROES = 10, MAX_LEVEL = 3;
+  const W = 510, H = 680, GATE = 646, MAX_HEROES = 4, MAX_LEVEL = 3;
   const LURE = 85; // jarak saat musuh mulai tertarik ke karakter
+
+  // Tempat deploy: jarak dekat bebas di area depan (sampai MELEE_END), jarak jauh hanya di tiga panggung.
+  const MELEE_END = 510;
+  const SLOTS = [{ x: 90, y: 575 }, { x: 255, y: 575 }, { x: 420, y: 575 }];
 
   // ---- Buff dan debuff ----
   // Efek pada satu unit: { k, v, t }. v menambah pengali stat (0.25 = +25%), t sisa detik.
@@ -14,10 +18,10 @@
   const isBuff = f => (f.k === 'taken' ? f.v < 0 : f.v > 0);
 
   // aspd: serangan per detik. dodge/crit: peluang 0..1. critDmg: pengali dmg saat crit.
-  // inflict: efek pada sasaran yang kena. onCrit: efek pada diri sendiri saat crit. ward: efek pada pelindungnya.
+  // inflict: efek pada sasaran yang kena. onCrit: efek pada diri sendiri saat crit. ward: efek pada teman jarak dekat.
   // pull: jumlah musuh yang bisa ditarik sekaligus. Musuh lain lewat saja menuju gerbang.
-  // advance: jarak terjauh dari gerbang yang boleh didatangi. Ke samping selalu bebas.
-  // Pos adalah tempat berdiri di awal gelombang.
+  // advance (jarak dekat): jarak terjauh dari gerbang yang boleh didatangi. Ke samping selalu bebas.
+  // Jarak jauh tidak punya advance karena tidak pernah meninggalkan panggungnya.
   const HEROES = {
     ksatria: {
       name: 'Ksatria', kind: 'melee', cost: 60, hp: 220, dmg: 11, aspd: 1.25, dodge: 0.05, crit: 0.1, critDmg: 1.5,
@@ -33,16 +37,16 @@
     },
     pemanah: {
       name: 'Pemanah', kind: 'range', cost: 50, hp: 70, dmg: 9, aspd: 1.35, dodge: 0.2, crit: 0.2, critDmg: 1.8,
-      speed: 74, range: 175, pull: 1, advance: 280, fear: 72, inflict: { k: 'aspd', v: -0.25, t: 2 },
-      rule: 'Menembak musuh yang paling dekat ke gerbang. Menjauh kalau didekati.',
+      speed: 74, range: 420, pull: 1, inflict: { k: 'aspd', v: -0.25, t: 2 },
+      rule: 'Diam di panggung dan menembak musuh yang paling dekat ke gerbang.',
       skill: 'Panahnya menurunkan aspd musuh 25% selama 2 detik.',
     },
     penyihir: {
       name: 'Penyihir', kind: 'range', cost: 100, hp: 55, dmg: 21, aspd: 0.53, dodge: 0.1, crit: 0.1, critDmg: 1.5,
-      speed: 58, range: 160, splash: 46, magic: true, pull: 1, advance: 210,
+      speed: 58, range: 340, splash: 46, magic: true, pull: 1,
       inflict: { k: 'taken', v: 0.25, t: 4 }, ward: { k: 'taken', v: -0.2, t: 4 },
-      rule: 'Berlindung di belakang karakter jarak dekat. Meledakkan kerumunan terpadat dan menembus zirah.',
-      skill: 'Musuh yang meledak menerima dmg 25% lebih besar. Pelindungnya menerima dmg 20% lebih kecil.',
+      rule: 'Diam di panggung. Meledakkan kerumunan terpadat dan menembus zirah.',
+      skill: 'Musuh yang meledak menerima dmg 25% lebih besar. Teman jarak dekat yang bertarung menerima dmg 20% lebih kecil.',
     },
   };
 
@@ -68,10 +72,11 @@
     [['raksasa', 8, 2.4, 0], ['kelelawar', 13, 0.8, 5], ['pelempar', 6, 1.6, 9]],
     [['lendir', 15, 0.8, 0], ['raja', 1, 1, 6], ['raksasa', 5, 4, 9], ['kelelawar', 13, 1.1, 12]],
   ];
-  const hpScale = n => Math.pow(1.18, n - 1);
+  const hpScale = n => Math.pow(1.05, n - 1);
 
   // Garis batas maju tiap kelas (koordinat y; makin kecil makin jauh dari gerbang).
-  const limit = type => Math.max(20, GATE - HEROES[type].advance);
+  const isRange = type => HEROES[type].kind === 'range';
+  const limit = type => isRange(type) ? SLOTS[0].y : Math.max(20, GATE - HEROES[type].advance);
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -91,12 +96,15 @@
   const sellValue = h => Math.round(h.spent * 0.6);
 
   function create(seed) {
-    const S = { v: 2, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: 20, gold: 80, kills: 0, heroes: [], enemies: [], shots: [], fx: [], queue: [] };
-    addHero(S, 'ksatria', 255, 380, 0);
-    addHero(S, 'pemanah', 255, 510, 0);
+    const S = { v: 3, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: 20, gold: 80, kills: 0, heroes: [], enemies: [], shots: [], fx: [], queue: [] };
+    starters(S);
     return S;
   }
 
+  function starters(S) {
+    addHero(S, 'ksatria', 255, 380, 0);
+    addHero(S, 'pemanah', SLOTS[1].x, SLOTS[1].y, 0);
+  }
   function addHero(S, type, x, y, paid) {
     const hp = stats(type, 1).hp;
     const h = { id: S.id++, type, level: 1, spent: paid, x, y, px: x, py: y, hp, maxHp: hp, cool: 0, ko: 0, retreat: false, target: 0, act: 'Berjaga', face: 1, swing: 0, hurt: 0, walk: 0 };
@@ -105,15 +113,24 @@
   }
 
   const postTop = type => Math.max(110, limit(type));
-  function postOk(S, type, x, y, ignoreId) {
-    return x >= 18 && x <= W - 18 && y >= postTop(type) && y <= GATE - 22 &&
-      !S.heroes.some(h => h.id !== ignoreId && Math.hypot(h.px - x, h.py - y) < 26);
+  const taken = (S, x, y, ignoreId) => S.heroes.some(h => h.id !== ignoreId && Math.hypot(h.px - x, h.py - y) < 32);
+  const freeSlots = S => SLOTS.filter(s => !taken(S, s.x, s.y));
+  // Titik deploy yang sah untuk ketukan di (x, y), atau null. Jarak jauh menempel ke panggung terdekat.
+  function postAt(S, type, x, y, ignoreId) {
+    if (isRange(type)) {
+      const s = SLOTS.find(s => Math.abs(s.x - x) <= 83 && Math.abs(s.y - y) <= 90);
+      return s && !taken(S, s.x, s.y, ignoreId) ? { x: s.x, y: s.y } : null;
+    }
+    const ok = x >= 18 && x <= W - 18 && y >= postTop(type) && y <= MELEE_END && !taken(S, x, y, ignoreId);
+    return ok ? { x, y } : null;
   }
+  const postOk = (...a) => !!postAt(...a);
   function buy(S, type, x, y) {
     const c = HEROES[type].cost;
-    if (S.gold < c || S.heroes.length >= MAX_HEROES || !postOk(S, type, x, y)) return null;
+    const at = postAt(S, type, x, y);
+    if (S.gold < c || S.heroes.length >= MAX_HEROES || !at) return null;
     S.gold -= c;
-    return addHero(S, type, x, y, c);
+    return addHero(S, type, at.x, at.y, c);
   }
   function upgrade(S, id) {
     const h = S.heroes.find(h => h.id === id), c = h && upgradeCost(h);
@@ -130,15 +147,18 @@
     S.gold += sellValue(h);
     S.heroes = S.heroes.filter(o => o !== h);
   }
+  // Karakter jarak jauh hanya boleh berganti panggung di antara gelombang.
+  const canMove = (S, h) => !isRange(h.type) || S.phase === 'prep';
   function movePost(S, id, x, y) {
-    const h = S.heroes.find(h => h.id === id);
-    if (!h || !postOk(S, h.type, x, y, id)) return false;
-    h.px = x; h.py = y; h.march = true;
+    const h = S.heroes.find(h => h.id === id), at = h && canMove(S, h) && postAt(S, h.type, x, y, id);
+    if (!at) return false;
+    h.px = at.x; h.py = at.y; h.march = true;
     return true;
   }
 
   function startWave(S) {
     if (S.phase !== 'prep') return false;
+    for (const h of S.heroes) if (isRange(h.type)) { h.x = h.px; h.y = h.py; }
     S.wave++; S.phase = 'wave'; S.waveT = 0;
     S.queue = [];
     for (const [type, n, gap, at] of WAVES[S.wave - 1])
@@ -154,15 +174,14 @@
 
   // Menyamakan simpanan lama dengan angka kelas yang sekarang.
   function refresh(S) {
-    if (S.v === 1) { // arena lama 360 x 480
-      const sx = W / 360, sy = GATE / 446;
-      for (const o of [...S.heroes, ...S.enemies]) { o.x *= sx; o.y *= sy; if (o.px) { o.px *= sx; o.py *= sy; } }
-      S.shots = []; S.fx = []; S.v = 2;
+    if (S.v < 3) { // aturan deploy lama: kembalikan semua emas dan mulai lagi dengan dua karakter awal
+      S.gold += S.heroes.reduce((n, h) => n + h.spent, 0);
+      S.heroes = []; S.enemies = []; S.shots = []; S.fx = []; S.v = 3;
+      starters(S);
     }
     for (const h of S.heroes) {
       const m = stats(h.type, h.level).hp;
       if (m !== h.maxHp) { h.hp = h.hp / h.maxHp * m; h.maxHp = m; }
-      h.py = Math.max(h.py, postTop(h.type)); h.y = Math.max(h.y, limit(h.type));
     }
     return S;
   }
@@ -234,23 +253,14 @@
 
   // ---- Aturan tiap karakter ----
   const contact = (d, e) => d.reach + ENEMIES[e.type].r - 8;
-  // Jarak serang kelas = batas maju + jangkauan serangan. Karakter hanya bergerak kalau ada musuh di dalamnya.
-  function inReach(h, d, live) {
-    const top = limit(h.type);
-    return live.filter(e => d.range ? e.y > -5 && e.y >= top - d.range
-      : !ENEMIES[e.type].fly && e.y > 0 && e.y >= top - contact(d, e) + 2);
-  }
-  // Tidak ada musuh dalam jarak serang: diam di tempat, kecuali pemain baru memindahkan posnya.
+  // Jarak dekat hanya bergerak kalau ada musuh yang bisa dipukul tanpa melewati batas maju.
+  const inReach = (h, d, live) => live.filter(e => !ENEMIES[e.type].fly && e.y > 0 && e.y >= limit(h.type) - contact(d, e) + 2);
+  const inRange = (h, d, live) => live.filter(e => e.y > 5 && dist(h, e) <= d.range);
+  // Tidak ada musuh terjangkau: diam di tempat, kecuali pemain baru memindahkan posnya.
   function hold(h, d, dt) {
     h.on = false;
     if (h.march) { goHome(h, d.speed, dt); if (h.act === 'Berjaga') h.march = false; }
     else h.act = 'Menunggu musuh';
-  }
-  // Mendekat sampai musuh terdepan masuk jangkauan tembak.
-  function seek(h, d, foes, dt) {
-    const lead = best(foes, e => e.y);
-    h.act = 'Mencari posisi tembak';
-    moveTo(h, lead.x, lead.y + d.range - 20, d.speed, dt);
   }
   function fight(S, h, e, d, dmg, dt) {
     h.target = e.id;
@@ -276,44 +286,23 @@
       const e = best(inReach(h, d, live), e => e.hp - dist(h, e) * 0.15 + (e.id === h.target ? 25 : 0));
       e ? fight(S, h, e, d, dmg, dt) : hold(h, d, dt);
     },
-    pemanah(S, h, d, dmg, live, dt) {
-      const seen = inReach(h, d, live);
-      if (!seen.length) return hold(h, d, dt);
-      const threat = best(seen.filter(e => !ENEMIES[e.type].fly && dist(h, e) < d.fear), e => -dist(h, e));
-      const e = best(seen.filter(e => dist(h, e) <= d.range), e => e.y);
-      if (threat) {
-        // Menjauh; kalau terpojok di tepi, geser ke samping menuju tengah.
-        const l = dist(h, threat) || 1, ax = (h.x - threat.x) / l, ay = (h.y - threat.y) / l;
-        const tx = h.x + ax * 30, ty = h.y + ay * 30;
-        const wall = tx < 14 || tx > W - 14 || ty > GATE;
-        h.act = 'Menjaga jarak';
-        moveTo(h, wall ? h.x + (h.x < W / 2 ? 30 : -30) : tx, wall ? h.y - 4 : ty, d.speed, dt);
-      } else if (!e) seek(h, d, seen, dt);
-      else h.act = 'Menembak ' + ENEMIES[e.type].name;
-      if (e) {
-        h.target = e.id; faceTo(h, e);
-        if (h.cool <= 0) { h.cool = 1 / d.aspd; h.swing = 0.2; S.shots.push({ k: 'panah', x: h.x, y: h.y - 10, to: e.id, tx: e.x, ty: e.y, a: attack(h, dmg), v: 390 }); }
-      }
+    pemanah(S, h, d, dmg, live) {
+      const e = best(inRange(h, d, live), e => e.y);
+      if (!e) { h.act = 'Menunggu musuh'; return; }
+      h.target = e.id; faceTo(h, e); h.act = 'Menembak ' + ENEMIES[e.type].name;
+      if (h.cool <= 0) { h.cool = 1 / d.aspd; h.swing = 0.2; S.shots.push({ k: 'panah', x: h.x, y: h.y - 24, to: e.id, tx: e.x, ty: e.y, a: attack(h, dmg), v: 480 }); }
     },
-    penyihir(S, h, d, dmg, live, dt) {
-      const seen = inReach(h, d, live);
-      if (!seen.length) return hold(h, d, dt);
-      const e = best(seen.filter(e => dist(h, e) <= d.range), e => seen.filter(o => dist(o, e) <= d.splash).length * 100 + e.y * 0.1);
-      // Pelindung: karakter jarak dekat terdekat yang lawannya juga terjangkau penyihir ini.
-      const guard = best(S.heroes.filter(o => HEROES[o.type].kind === 'melee' && !o.ko && !o.retreat && seen.some(e => e.id === o.target)), o => -dist(h, o));
-      const moving = guard && moveTo(h, guard.x, Math.min(GATE - 6, guard.y + 70), d.speed, dt);
-      if (moving) h.act = 'Berlindung di belakang ' + HEROES[guard.type].name;
-      else if (!guard && !e) seek(h, d, seen, dt);
-      else h.act = 'Bersiap';
-      if (e) {
-        h.target = e.id; faceTo(h, e);
-        if (!moving) h.act = 'Merapal ke ' + ENEMIES[e.type].name;
-        if (h.cool <= 0) {
-          h.cool = 1 / d.aspd; h.swing = 0.35;
-          S.shots.push({ k: 'sihir', x: h.x, y: h.y - 17, to: e.id, tx: e.x, ty: e.y, a: attack(h, dmg), v: 250, splash: d.splash });
-          if (guard) addEffect(guard, d.ward);
-        }
-      }
+    penyihir(S, h, d, dmg, live) {
+      const seen = inRange(h, d, live);
+      const e = best(seen, e => seen.filter(o => dist(o, e) <= d.splash).length * 100 + e.y * 0.1);
+      if (!e) { h.act = 'Menunggu musuh'; return; }
+      h.target = e.id; faceTo(h, e); h.act = 'Merapal ke ' + ENEMIES[e.type].name;
+      if (h.cool > 0) return;
+      h.cool = 1 / d.aspd; h.swing = 0.35;
+      S.shots.push({ k: 'sihir', x: h.x, y: h.y - 30, to: e.id, tx: e.x, ty: e.y, a: attack(h, dmg), v: 340, splash: d.splash });
+      // Lindungi teman jarak dekat yang sedang bertarung dan paling banyak menarik musuh.
+      const ally = best(S.heroes.filter(o => !isRange(o.type) && !o.ko && !o.retreat && o.target), o => pulledBy(S, o) * 1000 - dist(h, o));
+      if (ally) addEffect(ally, d.ward);
     },
   };
 
@@ -358,7 +347,7 @@
       }
       h.target = live.some(e => e.id === h.target && e.hp > 0) ? h.target : 0;
       if (S.phase === 'prep') { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.5 * dt); h.retreat = h.march = h.on = false; h.fx = []; goHome(h, d.speed, dt); continue; }
-      h.on = true;
+      h.on = !isRange(h.type);
       AI[h.type](S, h, d, stats(h.type, h.level).dmg, live.filter(e => e.hp > 0), dt);
     }
 
@@ -425,7 +414,7 @@
     }
   }
 
-  const Sim = { W, H, GATE, MAX_HEROES, MAX_LEVEL, HEROES, ENEMIES, WAVES, create, step, buy, upgrade, sell, movePost, startWave, postOk, stats, upgradeCost, sellValue, spawn, refresh, pulledBy, limit, postTop, mult, addEffect, isBuff, hit, attack };
+  const Sim = { W, H, GATE, MAX_HEROES, MAX_LEVEL, HEROES, ENEMIES, WAVES, create, step, buy, upgrade, sell, movePost, startWave, postOk, stats, upgradeCost, sellValue, spawn, refresh, pulledBy, limit, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);
