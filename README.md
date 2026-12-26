@@ -12,7 +12,7 @@ Tiap kelas hanya bisa menarik sejumlah musuh; sisanya lewat menuju gerbang.
 
 | Karakter | Jenis | HP | Tarikan | Jarak | Aturan |
 |---|---|---|---|---|---|
-| Knight | Jarak dekat | 220 | 5 | batas maju 400 | Tank, mencegat musuh terdepan dalam batas majunya |
+| Guardian | Jarak dekat | 220 | 5 | batas maju 400 | Tank, mencegat musuh terdepan dalam batas majunya |
 | Fighter | Jarak dekat | 130 | 2 | bebas | Mengejar musuh darat ber-HP terbesar, kembali ke pos untuk pulih saat HP di bawah 35% |
 | Archer | Jarak jauh | 70 | 1 | attack range 420 | Menembak musuh yang paling dekat ke gerbang; sub class dan skill menambah jumlah target |
 | Mage | Jarak jauh | 55 | 1 | attack range 340 | Meledakkan kerumunan terpadat, menembus zirah |
@@ -23,7 +23,7 @@ Urutan satu serangan: dodge, crit, zirah, lalu pengali dmg yang diterima.
 
 | Unit | Aspd | Dodge | Crit | Efek |
 |---|---|---|---|---|
-| Knight | 1,25 | 5% | 10% x1,5 | Atk musuh -25%, 3 dtk |
+| Guardian | 1,25 | 5% | 10% x1,5 | Atk musuh -25%, 3 dtk |
 | Fighter | 1,00 | 15% | 25% x2 | Crit: aspd sendiri +40%, 3 dtk |
 | Archer | 1,35 | 20% | 20% x1,8 | Aspd musuh -25%, 2 dtk |
 | Mage | 0,53 | 10% | 10% x1,5 | Musuh menerima dmg +25%, 4 dtk; teman jarak dekat -20%, 4 dtk |
@@ -45,7 +45,7 @@ Isinya ada di `src/skills-data.js` sebagai teks biasa. Archer (Inferno Hunter da
 Teks game berbahasa Inggris, jadi isi yang tampil (nama, bonus, efek, pemicu) ditulis dalam bahasa Inggris:
 
 ```
-CLASS: Knight
+CLASS: Guardian
 
 SUBCLASS: Bulwark
 Bonus: HP +20%, aggro +2

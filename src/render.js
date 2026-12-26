@@ -8,6 +8,8 @@ const Render = (() => {
   const poly = (pts, fill, line) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = fill; c.fill(); if (line) { c.lineWidth = line; c.strokeStyle = LINE; c.lineJoin = 'round'; c.stroke(); } };
   const box = (x, y, w, h, r, fill, line) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill(); if (line) { c.lineWidth = line; c.strokeStyle = LINE; c.stroke(); } };
   const stroke = (pts, col, w) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.stroke(); };
+  // Warna angka dmg terus-menerus.
+  const LOOK = { fire: '#ffb04a', poison: '#a6e34d', blood: '#ff6b84', soul: '#8ff0dc', blade: '#cfe6ff' };
   const eyes = (x, y, gap, r = 1.7) => { dot(x - gap, y, r, r * 1.25, LINE); dot(x + gap, y, r, r * 1.25, LINE); };
 
   // Karakter digambar menghadap kanan dengan kaki di (0, 0).
@@ -20,16 +22,74 @@ const Render = (() => {
   }
   // Warna baju menandai sub class: belum memilih, sub class pertama, sub class kedua.
   const tint = (h, ...cols) => cols[Math.min(cols.length - 1, h.sub ? Sim.subsOf(h.type).findIndex(t => t.key === h.sub) + 1 : 0)];
+  // Satu tampilan untuk tiap sub class Fighter, urutannya sama dengan skills-data.js.
+  const held = (sw, draw, x = 8, y = -9) => { c.save(); c.translate(x, y); c.rotate(-0.5 + sw * 2.4); draw(); c.restore(); };
+  const blade = (len, w, col) => { stroke([[0, 0], [0, -len]], LINE, w + 2.8); stroke([[0, -3], [0, -len]], col, w); };
+  const FIGHTERS = [
+    (h, sw) => { // Warrior: zirah biru muda, pedang besar, dan ikat kepala emas
+      body('#e8edf2', h.walk); stroke([[-7, -14], [7, -4]], '#2f6fd0', 3.4);
+      poly([[-9, -20], [-8, -28], [0, -30], [8, -28], [9, -20], [0, -24]], '#b5651d', 1.8); stroke([[-8, -23], [8, -23]], '#ffd35c', 2.6);
+      held(sw, () => { blade(24, 4, '#eef7ff'); stroke([[-5, -3], [5, -3]], '#ffd35c', 3); });
+    },
+    (h, sw) => { // Vampire Lord: jubah merah berkerah dan cakar
+      poly([[-13, -1], [-10, -22], [10, -22], [13, -1]], '#8f0f2a', 1.8);
+      body('#2d2233', h.walk, '#f3e3e6');
+      poly([[-9, -21], [-9, -28], [-3, -30], [3, -30], [9, -28], [9, -21], [5, -26], [0, -23], [-5, -26]], '#241a2b', 1.6);
+      poly([[-12, -13], [-9, -21], [-4, -13]], '#c21a3a', 1.4); poly([[12, -13], [9, -21], [4, -13]], '#c21a3a', 1.4);
+      held(sw, () => { for (const x of [-3, 1, 5]) stroke([[x, -1], [x + 1, -9]], '#ff6b84', 2.2); }, 9, -8);
+    },
+    (h, sw) => { // Witch: topi lancip ungu dan belati sihir
+      body('#7a3fb0', h.walk);
+      poly([[-14, -23], [14, -23], [7, -27], [9, -39], [2, -37], [-7, -27]], '#4a2478', 1.8); stroke([[-7, -26], [7, -26]], '#ff9ae0', 2.2);
+      held(sw, () => blade(14, 3, '#ff9ae0'));
+    },
+    (h, sw) => { // Specter: tudung pucat kehijauan dan sabit
+      body('#2f6b6a', h.walk, '#bff3e6');
+      poly([[-11, -12], [-10, -26], [0, -33], [10, -26], [11, -12], [7, -24], [-6, -25]], '#1d4a50', 1.8);
+      held(sw, () => { stroke([[0, 6], [0, -21]], LINE, 4.4); stroke([[0, 6], [0, -21]], '#7f8f96', 2); poly([[-1, -22], [9, -22], [15, -13], [8, -17], [-1, -18]], '#8ff0dc', 1.6); });
+    },
+    (h, sw) => { // Nightshade: topeng gelap dan dua belati beracun
+      body('#3a3352', h.walk);
+      poly([[-10, -16], [-9, -27], [0, -31], [9, -27], [10, -16], [8, -23], [-7, -23]], '#241f38', 1.8); stroke([[-6, -15], [7, -15]], '#5d8f3a', 4);
+      held(sw, () => blade(12, 2.8, '#a6e34d')); held(-sw * .7, () => blade(11, 2.6, '#a6e34d'), -7, -8);
+    },
+  ];
+  const shield = (col, mark) => { poly([[3, -16], [15, -16], [15, -6], [9, 0], [3, -6]], col, 1.8); dot(9, -10, 2.6, null, mark); };
+  const GUARDIANS = [
+    (h, sw) => { // Commander: jubah biru, helm berjambul emas, perisai panji
+      poly([[-12, -1], [-9, -15], [2, -15], [0, -1]], '#1d4fa8', 1.6);
+      body('#dfe5ea', h.walk);
+      c.beginPath(); c.arc(0, -21, 9, Math.PI, 0); c.closePath(); c.fillStyle = '#ffd35c'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = LINE; c.stroke();
+      stroke([[-8, -31], [0, -34], [6, -30]], '#2f6fd0', 5);
+      held(sw, () => blade(19, 3.4, '#eef4f7'), -7); shield('#2f6fd0', '#ffd35c');
+    },
+    (h, sw) => { // Ghoul King: raja pucat bermahkota tulang dan bersabit
+      poly([[-12, -1], [-9, -16], [9, -16], [12, -1]], '#3c2f4f', 1.6);
+      body('#56703f', h.walk, '#c4d6a4');
+      poly([[-9, -23], [-10, -34], [-5, -28], [0, -36], [5, -28], [10, -34], [9, -23]], '#efe6cf', 1.8);
+      held(sw, () => { stroke([[0, 7], [0, -23]], LINE, 4.8); stroke([[0, 7], [0, -23]], '#6d4c33', 2.4); poly([[-1, -25], [11, -25], [18, -13], [9, -19], [-1, -20]], '#cfd8da', 1.8); });
+    },
+    (h, sw) => { // Abyss Lord: iblis bertanduk dengan palu membara
+      body('#3b1620', h.walk, '#b5382c');
+      poly([[-8, -25], [-14, -35], [-3, -28]], '#f2e2c4', 1.6); poly([[8, -25], [14, -35], [3, -28]], '#f2e2c4', 1.6);
+      stroke([[-5, -11], [0, -6], [5, -11]], '#ff7a3c', 2.4);
+      held(sw, () => { stroke([[0, 6], [0, -18]], LINE, 4.8); stroke([[0, 6], [0, -18]], '#6d4c33', 2.4); box(-8, -27, 16, 11, 3, '#4b4450', 1.8); stroke([[-5, -21.5], [5, -21.5]], '#ff7a3c', 2.6); });
+    },
+  ];
   const SPRITES = {
     ksatria(h, sw) {
-      body(tint(h, '#2f6fd0', '#1f7a6b', '#e9dfc3'), h.walk);
+      const kind = h.sub ? Sim.subsOf('ksatria').findIndex(t => t.key === h.sub) : -1;
+      if (kind >= 0) return GUARDIANS[kind](h, sw);
+      body('#2f6fd0', h.walk);
       c.beginPath(); c.arc(0, -21, 9, Math.PI, 0); c.closePath(); c.fillStyle = '#c9d5de'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = LINE; c.stroke();
       stroke([[0, -30], [-6, -35]], '#e8492a', 4);
       c.save(); c.translate(-7, -9); c.rotate(-0.9 + sw * 2.2); stroke([[0, 0], [0, -17]], LINE, 5.5); stroke([[0, -4], [0, -17]], '#eef4f7', 2.8); c.restore();
       poly([[3, -15], [14, -15], [14, -6], [8.5, -1], [3, -6]], '#ffd35c', 1.8);
     },
     pemburu(h, sw) {
-      body(tint(h, '#d9431f', '#8f1d1d', '#54427a'), h.walk);
+      const kind = h.sub ? Sim.subsOf('pemburu').findIndex(t => t.key === h.sub) : -1;
+      if (kind >= 0) return FIGHTERS[kind](h, sw);
+      body('#d9431f', h.walk);
       poly([[-9, -20], [-7, -29], [-2, -26], [1, -31], [4, -26], [9, -28], [9, -21], [0, -24]], '#7a3416', 1.8);
       stroke([[-1, -14.5], [6, -14.5]], '#7a3416', 3);
       c.save(); c.translate(8, -9); c.rotate(-0.5 + sw * 2.4); stroke([[0, 5], [0, -18]], '#7a4a22', 3.4); poly([[-1, -20], [9, -23], [11, -14], [8, -8], [-1, -11]], '#dfe8ec', 1.8); c.restore();
@@ -58,10 +118,27 @@ const Render = (() => {
       dot(-3, -13, 2.4, null, '#fff'); dot(3, -13, 2.4, null, '#fff'); eyes(0, -12.5, 3, 1.1);
     },
     kelelawar(e, sw, t) {
+      const dark = e.own ? '#7d0f28' : '#4b2d63', col = e.own ? '#c21a3a' : '#6d4589'; // yang dipanggil Vampire Lord berwarna merah
       const f = Math.sin(t * 14 + e.id) * 6, y = -22 + Math.sin(t * 4 + e.id) * 2;
-      for (const s of [-1, 1]) poly([[s * 4, y], [s * 18, y - 7 - f], [s * 15, y + 3], [s * 10, y + 1], [s * 6, y + 6]], '#4b2d63', 1.6);
-      dot(0, y, 7, 7, '#6d4589', 1.8); poly([[-6, y - 4], [-5, y - 12], [-1, y - 7]], '#6d4589', 1.4); poly([[6, y - 4], [5, y - 12], [1, y - 7]], '#6d4589', 1.4);
+      for (const s of [-1, 1]) poly([[s * 4, y], [s * 18, y - 7 - f], [s * 15, y + 3], [s * 10, y + 1], [s * 6, y + 6]], dark, 1.6);
+      dot(0, y, 7, 7, col, 1.8); poly([[-6, y - 4], [-5, y - 12], [-1, y - 7]], col, 1.4); poly([[6, y - 4], [5, y - 12], [1, y - 7]], col, 1.4);
       dot(-2.6, y, 1.8, null, '#ffd35c'); dot(2.6, y, 1.8, null, '#ffd35c');
+    },
+    arwah(m, sw, t) {
+      const y = -14 + Math.sin(t * 5 + m.id) * 3;
+      poly([[-8, y], [-6, y - 9], [0, y - 13], [6, y - 9], [8, y], [8, y + 11], [4, y + 7], [0, y + 12], [-4, y + 7], [-8, y + 11]], '#8ff0dc', 1.6); eyes(0, y - 3, 3);
+    },
+    prajurit(m, sw) {
+      body('#7fa6dc', m.walk);
+      c.beginPath(); c.arc(0, -21, 9, Math.PI, 0); c.closePath(); c.fillStyle = '#c9d5de'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = LINE; c.stroke();
+      held(sw, () => blade(16, 2.8, '#eef4f7'));
+    },
+    ghoul(m, sw, t) { ghoul(m, sw, '#7d9a55'); },
+    ghoulPlus(m, sw, t) { ghoul(m, sw, '#4f8f86'); },
+    imp(m, sw) {
+      body('#d9482a', m.walk, '#f0683c');
+      poly([[-6, -25], [-10, -33], [-2, -28]], '#3b1620', 1.4); poly([[6, -25], [10, -33], [2, -28]], '#3b1620', 1.4);
+      stroke([[-7, -5], [-14, -9], [-13, -14]], '#d9482a', 2.4); held(sw, () => blade(11, 2.4, '#ffd35c'));
     },
     raksasa(e) {
       const s = Math.sin(e.walk * 1.5) * 2;
@@ -77,6 +154,10 @@ const Render = (() => {
       stroke([[8, -13], [13, -22]], LINE, 3.4); dot(14, -25, 5, null, '#8f8a86', 1.6);
     },
   };
+  function ghoul(m, sw, col) {
+    body(col, m.walk, col); dot(-.5, -20, 2.4, 3, '#efe6cf'); dot(5.5, -20, 2.4, 3, '#efe6cf'); eyes(2.5, -19.5, 3, 1.2);
+    held(sw, () => { for (const x of [-2, 2]) stroke([[x, 0], [x + 1, -8]], '#efe6cf', 2.2); });
+  }
   function blob(e, r, col, light) {
     const q = 1 + Math.sin(e.walk * 1.6) * 0.09;
     c.beginPath(); c.moveTo(-r / q, 0); c.bezierCurveTo(-r * 1.2 / q, -r * 2.2 * q, r * 1.2 / q, -r * 2.2 * q, r / q, 0); c.closePath();
@@ -158,6 +239,27 @@ const Render = (() => {
     const h = (13 + Math.sin(t) * 3) * k;
     poly([[x - 5 * k, y], [x - 4 * k, y - h * .5], [x, y - h], [x + 4 * k, y - h * .5], [x + 5 * k, y]], '#f0641e'); poly([[x - 2.4 * k, y], [x, y - h * .55], [x + 2.4 * k, y]], '#ffd35c');
   }
+  // Lingkaran kecil di kiri bar HP: terisi seiring cooldown tiap skill, kuning kalau siap.
+  function pies(h, top) {
+    Sim.skillStatus(h).filter(s => s.total).forEach((s, i) => {
+      const x = h.x - 24 - i * 13, y = top + 2, p = 1 - s.left / s.total;
+      dot(x, y, 5, 5, '#24505a', 1.4);
+      if (p >= 1) return dot(x, y, 4.2, 4.2, '#ffd35c');
+      c.beginPath(); c.moveTo(x, y); c.arc(x, y, 4.4, -Math.PI / 2, -Math.PI / 2 + p * TAU); c.closePath(); c.fillStyle = '#bfe9ff'; c.fill();
+    });
+  }
+  // Perisai, pedang yang mengitari, dan kerasukan.
+  function aura(S, h) {
+    if (h.shield) { dot(h.x, h.y - 18, 23, 28, 'rgba(143,199,255,.28)'); c.strokeStyle = '#8fc7ff'; c.lineWidth = 2.5; c.stroke(); }
+    if (h.rampage) { c.beginPath(); c.ellipse(h.x, h.y, 24, 10, 0, 0, TAU); c.strokeStyle = '#ff4d3d'; c.lineWidth = 3; c.stroke(); }
+    if (h.guard) { dot(h.x, h.y - 18, 25, 30, 'rgba(255,211,92,.25)'); c.strokeStyle = '#ffd35c'; c.lineWidth = 2.5; c.stroke(); label(h.guard.left, h.x + 24, h.y + 4, 15, '#ffd35c'); }
+    if (h.orbit) for (let i = 0; i < h.orbit.n; i++) {
+      const a = S.t * 5 + i * Math.PI, x = h.x + Math.cos(a) * h.orbit.r * .8, y = h.y - 10 + Math.sin(a) * h.orbit.r * .55, u = -Math.sin(a) * 13, v = Math.cos(a) * 10;
+      stroke([[x - u, y - v], [x + u, y + v]], LINE, 7); stroke([[x - u, y - v], [x + u, y + v]], '#cfe6ff', 3.6);
+    }
+    if (S.heroes.some(o => o.into === h.id && !o.ko)) { dot(h.x, h.y - 16, 22, 28, 'rgba(143,240,220,.35)'); c.strokeStyle = '#8ff0dc'; c.lineWidth = 2; c.stroke(); }
+  }
+  const SMALL = { prajurit: .82, ghoul: .72, ghoulPlus: .8, imp: .66 }; // ukuran panggilan
   // Panggung kayu untuk karakter jarak jauh.
   function platform(x, y) {
     dot(x, y + 14, 36, 11, 'rgba(43,29,46,.28)');
@@ -185,8 +287,13 @@ const Render = (() => {
       }
       if (ui.at) { const p = at || ui.at; dot(p.x, p.y, 16, 7, at ? '#7ff06a' : '#ff6a3d', 1.6); }
     }
-    for (const f of S.fires || []) { // api dari Ember Trail
+    for (const f of S.fires || []) { // api dari Ember Trail dan genangan Blood Pool
       c.globalAlpha = Math.min(1, f.t * 2);
+      if (f.k === 'darah') {
+        dot(f.x, f.y, f.r, f.r * .7, 'rgba(160,15,45,.5)');
+        for (let i = 0; i < 6; i++) { const a = i * 1.05 + 1, q = (S.t * 1.2 + i * .37) % 1; dot(f.x + Math.cos(a) * f.r * .6, f.y + Math.sin(a) * f.r * .4, 7 * q, 4 * q, 'rgba(255,107,132,' + (.8 - q * .8) + ')'); }
+        c.globalAlpha = 1; continue;
+      }
       dot(f.x, f.y, f.r, f.r * .55, 'rgba(240,106,30,.4)');
       for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; flame(f.x + Math.cos(a) * f.r * .55, f.y + Math.sin(a) * f.r * .3, 1, S.t * 9 + i * 2); }
       c.globalAlpha = 1;
@@ -202,24 +309,30 @@ const Render = (() => {
       for (const e of S.enemies) if (e.held === sel.id && !sel.ko) stroke([[e.x, e.y - 6], [sel.x, sel.y - 6]], 'rgba(217,67,31,.75)', 2);
       if (t && !sel.ko) { c.setLineDash([3, 5]); stroke([[sel.x, sel.y - 10], [t.x, t.y - 10]], '#fff', 2); c.setLineDash([]); }
     }
-    const all = [...S.heroes.filter(h => !h.ko).map(o => ({ o, hero: true })), ...S.enemies.map(o => ({ o }))].sort((a, b) => a.o.y - b.o.y);
-    for (const { o, hero } of all) {
+    for (const h of S.heroes) if (h.drain && !h.ko) for (const e of S.enemies) if (h.drain.ids.includes(e.id)) { stroke([[e.x, e.y - 10], [h.x, h.y - 16]], 'rgba(143,240,220,.4)', 6); stroke([[e.x, e.y - 10], [h.x, h.y - 16]], '#d8fff6', 1.6); }
+    const all = [...S.heroes.filter(h => !h.ko && !(h.hide > 0)).map(o => ({ o, hero: true })), ...S.minions.map(o => ({ o, hero: true, mini: true })), ...S.enemies.map(o => ({ o }))].sort((a, b) => a.o.y - b.o.y);
+    for (const { o, hero, mini } of all) {
       const r = hero ? 12 : ENEMIES[o.type].r;
       shadow(o.x, o.y, r);
       c.save(); c.translate(o.x, o.y);
+      if (mini) c.scale(SMALL[o.kind] || 1, SMALL[o.kind] || 1);
+      if (mini) c.globalAlpha = o.kind === 'klon' ? .6 : o.kind === 'arwah' ? .8 : o.kind === 'tiruan' ? .85 : 1;
       if (hero) { c.scale(o.face * 1.32, 1.32); if (/^(Chasing|Returning|Retreating)/.test(o.act)) c.translate(0, -Math.abs(Math.sin(o.walk)) * 1.5); } else c.scale(1.2, 1.2);
       if (o.hurt > 0) c.translate(Math.sin(o.hurt * 90) * 1.6, 0);
       if (o.bite > 0) { // sentakan saat musuh memukul
         const h = S.heroes.find(h => h.id === o.held), l = h && Math.hypot(h.x - o.x, h.y - o.y);
         if (l) c.translate((h.x - o.x) / l * o.bite * 25, (h.y - o.y) / l * o.bite * 25);
       }
-      sprite(c, o.type, o, S.t);
+      sprite(c, mini && SPRITES[o.kind] ? o.kind : o.type, o, S.t);
       c.restore();
+      if (mini) { if (o.kind !== 'arwah') bar(o.x, o.y - 50, 20, o.hp / o.maxHp, '#bfe9ff'); continue; }
+      if (hero) aura(S, o);
+      if (o.poison) for (let i = 0; i < 3; i++) { const q = (S.t * 1.5 + i / 3) % 1; dot(o.x + (i - 1) * r * .6, o.y - 6 - q * 20, 3 * (1 - q) + 1, null, '#a6e34d', 1); }
       if (o.burn) { flame(o.x - r * .5, o.y + 2, .9, S.t * 10); flame(o.x + r * .5, o.y + 2, .9, S.t * 11 + 2); }
       if (hero) {
         const top = o.y - (o.type === 'penyihir' ? 64 : 52);
         bar(o.x, top, 30, o.hp / o.maxHp, o.hp < o.maxHp * .35 ? '#ff6a3d' : '#7ff06a');
-        const n = Sim.skillCount(o); if (n || !o.sub) label(o.sub ? n : '?', o.x + 25, top + 7, o.sub ? 14 : 19, '#ffd35c'); // jumlah level skill, atau ? kalau belum memilih sub class
+        const n = Sim.skillCount(o); if (n || !o.sub) label(o.sub ? n : '?', o.x + 25, top + 7, o.sub ? 14 : 19, '#ffd35c'); pies(o, top); // jumlah level skill, atau ? kalau belum memilih sub class
       } else {
         const top = o.y - (o.type === 'raja' ? 82 : r * 2 + 19);
         if (o.hp < o.maxHp) bar(o.x, top, Math.max(18, r * 2), o.hp / o.maxHp, '#ff5fa8');
@@ -228,22 +341,30 @@ const Render = (() => {
       const top = o.y - (hero ? (o.type === 'penyihir' ? 64 : 52) : (o.type === 'raja' ? 82 : r * 2 + 19));
       (o.fx || []).forEach((f, i, all) => icon(o.x + (i - (all.length - 1) / 2) * 17, top - 11, f.k, Sim.isBuff(f)));
     }
+    for (const h of S.heroes) if (h.rise) { shadow(h.x, h.y, 12); poly([[h.x - 9, h.y], [h.x - 9, h.y - 16], [h.x, h.y - 23], [h.x + 9, h.y - 16], [h.x + 9, h.y]], '#8d9a8a', 1.8); label(Math.ceil(h.hide), h.x, h.y - 4, 17, '#c9f08a'); }
     for (const h of S.heroes) if (h.ko) { shadow(h.px, h.py, 9); label(Math.ceil(h.ko), h.px, h.py + 6, 22, '#fff'); }
     for (const s of S.shots) {
       if (s.k === 'panah') { const k = s.big ? 1.7 : s.small ? .75 : 1, x = Math.cos(s.dir || 0) * 7 * k, y = Math.sin(s.dir || 0) * 7 * k; stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], LINE, 3.4 * k); stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], s.magic ? '#ff7ad9' : s.big ? '#ffd35c' : '#fff3d6', 1.6 * k); }
       else if (s.k === 'api') { const x = Math.cos(s.dir || 0), y = Math.sin(s.dir || 0); stroke([[s.x - x * 34, s.y - y * 34], [s.x, s.y]], 'rgba(240,100,30,.5)', 14); stroke([[s.x - x * 20, s.y - y * 20], [s.x + x * 6, s.y + y * 6]], '#ffd35c', 5); }
+      else if (s.k === 'gelombang') { const a = Math.atan2(s.dy, s.dx); for (const [w, col] of [[10, LINE], [6.5, '#8fc7ff'], [2.5, '#fff']]) { c.beginPath(); c.arc(s.x - s.dx * 14, s.y - s.dy * 14, 24, a - 1, a + 1); c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); } }
+      else if (s.k === 'jarum' || s.k === 'bilah') { const x = Math.cos(s.dir || 0) * 9, y = Math.sin(s.dir || 0) * 9; stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], LINE, 6); stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], s.red ? '#ff6b5a' : s.k === 'jarum' ? '#ff9ae0' : '#8ff0dc', 3); }
+      else if (s.k === 'sabit') { c.save(); c.translate(s.x, s.y); c.rotate(S.t * 18); poly([[-18, 4], [-8, -12], [10, -14], [20, 0], [8, -5], [-6, -2]], '#dfe9e4', 2); c.restore(); }
+      else if (s.k === 'darah') { dot(s.x, s.y, 8, null, 'rgba(208,33,63,.45)'); dot(s.x, s.y, 5, null, '#d0213f', 1.6); }
       else if (s.k === 'sihir') { dot(s.x, s.y, 7, null, 'rgba(95,240,224,.5)'); dot(s.x, s.y, 4.2, null, '#5ff0e0', 1.6); }
       else dot(s.x, s.y, 4.5, null, '#8f8a86', 1.6);
     }
     for (const f of S.fx) {
       const p = f.t / .6; c.globalAlpha = 1 - p;
-      if (f.k === 'num') label(f.crit ? f.n + '!' : f.n, f.x, f.y - p * 18, f.crit ? 25 : 15, f.fire ? '#ffb04a' : f.foe ? '#ff8a6b' : f.crit ? '#ffd35c' : '#fff');
+      if (f.k === 'num') label(f.crit ? f.n + '!' : f.n, f.x, f.y - p * 18, f.crit ? 25 : 15, f.look ? LOOK[f.look] : f.foe ? '#ff8a6b' : f.crit ? '#ffd35c' : '#fff');
       else if (f.k === 'rain') { dot(f.x, f.y, f.r, f.r * .7, 'rgba(255,255,255,.25)'); for (let i = 0; i < 14; i++) { const x = f.x + Math.cos(i * 2.4) * f.r * Math.sqrt(i / 14), y = f.y + Math.sin(i * 2.4) * f.r * .7 * Math.sqrt(i / 14) - (1 - Math.min(1, p * 2)) * 70; stroke([[x, y - 18], [x, y]], LINE, 3.4); stroke([[x, y - 18], [x, y]], '#fff3d6', 1.6); } }
       else if (f.k === 'skill') label(f.name, f.x, f.y - p * 14, 16, '#5ff0e0');
       else if (f.k === 'heal') label('+' + f.n, f.x, f.y - p * 18, 16, '#8df07a');
       else if (f.k === 'dodge') label('Dodge', f.x, f.y - p * 18, 16, '#bfe9ff');
+      else if (f.k === 'block') label('Blocked', f.x, f.y - p * 18, 16, '#ffd35c');
+      else if (f.k === 'puff') for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; dot(f.x + Math.cos(a) * (8 + p * 18), f.y + Math.sin(a) * (8 + p * 14), 7 * (1 - p) + 1, null, '#cdbbe8'); }
+      else if (f.k === 'smite') { stroke([[f.x, f.y - 90], [f.x, f.y]], f.col || '#ffd35c', 16 * (1 - p)); stroke([[f.x, f.y - 90], [f.x, f.y]], '#fff', 6 * (1 - p)); }
       else if (f.k === 'leak') label('-' + f.n, f.x, f.y - 14 - p * 18, 30, '#ff8a6b');
-      else if (f.k === 'boom') { dot(f.x, f.y, f.r * (.5 + p * .5), null, 'rgba(95,240,224,.55)'); c.strokeStyle = '#0f8f8a'; c.lineWidth = 2.5; c.stroke(); }
+      else if (f.k === 'boom') { dot(f.x, f.y, f.r * (.5 + p * .5), null, f.col ? f.col + '66' : 'rgba(95,240,224,.55)'); c.strokeStyle = f.col || '#0f8f8a'; c.lineWidth = 2.5; c.stroke(); }
       else for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; dot(f.x + Math.cos(a) * f.r * (.5 + p * 1.5), f.y - 8 + Math.sin(a) * f.r * (.5 + p * 1.2), 4 * (1 - p) + 1, null, '#fff3d6'); }
       c.globalAlpha = 1;
     }

@@ -4,6 +4,8 @@
 
   // Urutan penting: yang lebih spesifik diperiksa lebih dulu.
   const STATS = [
+    ['reduce', /(dmg|damage) reduction|reduksi (dmg|damage)/],
+    ['lifesteal', /(heal|pulih).*(dmg|damage) (dealt|yang diberikan)/],
     ['taken', /dmg (yang )?diterima|damage (yang )?diterima|(dmg|damage) taken/],
     ['crit', /crit(ical)?( hit)? (chance|rate)|(peluang|chance) crit/],
     ['critDmg', /crit(ical)?( hit)? (dmg|damage)|(dmg|damage) crit/],
@@ -52,12 +54,18 @@
     const m = re => (t.match(re) || [])[1];
     const above = m(/hp\s+(?:di\s*atas|>)\s*([\d.,]+)/); // syarat tambahan
     const extra = { ...(above && { above: num(above) / 100 }), gap: num(m(/jeda\s+([\d.,]+)/) || 0), chance: num(m(/peluang\s+([\d.,]+)\s*%/) || 100) / 100 };
+    const lost = m(/hp.*hilang\D*([\d.,]+)\s*%/) || m(/([\d.,]+)\s*%\s*(?:of\s+)?hp\s+lost/);
+    if (lost) return { on: 'hilang', every: num(lost) / 100, ...extra };
+    if (/mematikan|lethal/.test(t)) return { on: 'mati', ...extra };
+    if (/terkena|when hit|taking/.test(t)) return { on: 'kena', every: parseInt(m(/(\d+)\s*(?:serang|hits)/) || 1, 10), ...extra };
+    if (/membunuh|\bkill/.test(t)) return { on: 'bunuh', ...extra };
     if (m(/(?:se)?tiap\s+(\d+)\s+(?:kali\s+)?serang/)) return { on: 'serang', every: num(m(/(?:se)?tiap\s+(\d+)/)), ...extra };
     if (m(/hp\s+(?:di\s*bawah|<)\s*([\d.,]+)/)) return { on: 'hp', below: num(m(/hp\s+(?:di\s*bawah|<)\s*([\d.,]+)/)) / 100, ...extra, gap: extra.gap || 10 };
     if (m(/tiap\s+([\d.,]+)\s*(?:detik|dtk)/)) return { on: 'waktu', every: num(m(/tiap\s+([\d.,]+)/)), ...extra };
     if (/crit/.test(t)) return { on: 'crit', ...extra };
     if (/dodge/.test(t)) return { on: 'dodge', ...extra };
     if (/serang|pukul|tembak/.test(t)) return { on: 'serang', every: 1, ...extra };
+    if (extra.gap) return { on: 'waktu', every: extra.gap, ...extra }; // hanya "cooldown 12s"
     return null;
   }
 
@@ -126,6 +134,7 @@
         s.triggerText = s.active ? r.pemicu || '' : '';
         if (!r.efek) problems.push(`${at}: Efek kosong`);
         e.unknown.forEach(u => problems.push(`${at}: efek belum dikenali "${u}"`));
+        if (s.active && s.effects.some(x => ['lifesteal', 'killHeal', 'targets'].includes(x.stat))) problems.push(`${at}: efek ini hanya bisa dipakai pada skill pasif`);
         if (s.active && !s.trigger) problems.push(`${at}: Pemicu belum dikenali "${r.pemicu || ''}"`);
         if (!s.active) for (const x of s.effects) if (x.target !== 'self' || x.stat === 'hit') problems.push(`${at}: skill pasif hanya bisa mengubah diri sendiri`);
         for (const id of [...s.needs.map(n => n.id), ...s.not]) if (!t.byId[id]) problems.push(`${at}: syarat ${id} tidak ada`);

@@ -170,7 +170,7 @@ test('Setiap efek kelas dan musuh benar-benar muncul dalam pertarungan', () => {
 });
 test('Simpanan dengan aturan deploy lama: emas kembali dan tim diulang', () => {
   const S = Sim.create(1); S.v = 2; S.gold = 10; S.wave = 4; S.heroes = Array.from({ length: 7 }, (_, i) => ({ type: 'pemanah', level: 2, spent: 95, x: 50 * i, y: 400 }));
-  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 2); assert.equal(S.wave, 4); assert.equal(S.v, 6);
+  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 2); assert.equal(S.wave, 4); assert.equal(S.v, 7);
 });
 // ---- Skill tree ----
 const SkillTree = require('../src/skilltree.js');
@@ -252,30 +252,27 @@ Effect: enemy move speed -20%
 Trigger: every 12 seconds`);
   assert.deepEqual(en, id);
 });
-test('Simpanan lama tetap memakai sub class yang sama setelah namanya berubah', () => {
-  const S = Sim.create(1), h = S.heroes[0]; S.v = 5; h.sub = 'benteng'; h.skills = { A1: 2 }; Sim.refresh(S);
-  assert.equal(h.sub, 'bulwark'); assert.deepEqual(h.skills, { A1: 2 });
-});
 test('Sub class: hanya milik kelasnya, sekali pilih, dan tidak boleh sama dalam satu tim', () => {
   const S = Sim.create(1); S.gold = 9999; const [k, a] = S.heroes;
   assert.equal(Sim.learn(S, k.id, 'A1'), false); // belum punya sub class, belum ada pohon
-  assert.equal(Sim.chooseSub(S, k.id, 'berserker'), false);
-  assert.ok(Sim.chooseSub(S, k.id, 'bulwark')); assert.equal(k.maxHp, 264); assert.equal(k.hp, 264); assert.equal(Sim.pullMax(k), 7);
-  assert.equal(Sim.chooseSub(S, k.id, 'paladin'), false);
+  assert.equal(Sim.chooseSub(S, k.id, 'warrior'), false);
+  assert.ok(Sim.chooseSub(S, k.id, 'commander')); assert.equal(k.maxHp, 253); assert.equal(k.hp, 253); assert.equal(Sim.pullMax(k), 5);
+  assert.equal(Sim.chooseSub(S, k.id, 'ghoul king'), false);
   const k2 = Sim.buy(S, 'ksatria', 100, 400);
-  assert.equal(Sim.chooseSub(S, k2.id, 'bulwark'), false); assert.ok(Sim.chooseSub(S, k2.id, 'paladin'));
-  assert.equal(Sim.buy(S, 'ksatria', 400, 400), null); assert.ok(Sim.chooseSub(S, a.id, 'ranger'));
-  Sim.sell(S, k.id); const k3 = Sim.buy(S, 'ksatria', 400, 400); assert.ok(Sim.chooseSub(S, k3.id, 'bulwark')); // dijual, jadi bebas lagi
+  assert.equal(Sim.pullMax({ ...k2, sub: 'ghoul king' }), 6);
+  assert.equal(Sim.chooseSub(S, k2.id, 'commander'), false); assert.ok(Sim.chooseSub(S, k2.id, 'ghoul king'));
+  assert.ok(Sim.chooseSub(S, a.id, 'ranger'));
+  Sim.sell(S, k.id); const k3 = Sim.buy(S, 'ksatria', 400, 400); assert.ok(Sim.chooseSub(S, k3.id, 'commander')); // dijual, jadi bebas lagi
 });
 test('Setiap sub class memakai pohonnya sendiri', () => {
   for (const type of Object.keys(Sim.HEROES)) { const names = Sim.subsOf(type).map(t => Object.values(t.byId).map(s => s.name).join()); assert.equal(new Set(names).size, names.length); }
 });
-test('Belajar skill: syarat, biaya, dan level maksimal', () => {
-  const { S, h } = arena('ksatria'); S.gold = 9999; Sim.chooseSub(S, h.id, 'bulwark');
-  assert.equal(Sim.learn(S, h.id, 'A2'), false);
-  assert.ok(Sim.learn(S, h.id, 'A1')); assert.equal(h.maxHp, Math.round(220 * 1.2 * 1.1)); assert.equal(h.hp, h.maxHp); assert.equal(S.gold, 9999 - Sim.POINT);
-  assert.equal(Sim.learn(S, h.id, 'A2'), false); assert.ok(Sim.learn(S, h.id, 'A1')); assert.ok(Sim.learn(S, h.id, 'A2')); assert.ok(Sim.learn(S, h.id, 'A1'));
-  assert.equal(Sim.learn(S, h.id, 'A1'), false);
+test('Belajar skill: syarat, biaya, larangan, dan level maksimal', () => {
+  const { S, h } = arena('ksatria'); S.gold = 9999; Sim.chooseSub(S, h.id, 'commander');
+  assert.equal(Sim.learn(S, h.id, 'C2'), false);
+  assert.ok(Sim.learn(S, h.id, 'C1')); assert.equal(S.gold, 9999 - Sim.POINT); assert.equal(Sim.learn(S, h.id, 'C2'), false);
+  assert.ok(Sim.learn(S, h.id, 'C1')); assert.ok(Sim.learn(S, h.id, 'C2')); assert.ok(Sim.learn(S, h.id, 'C1')); assert.equal(Sim.learn(S, h.id, 'C1'), false);
+  assert.ok(Sim.learn(S, h.id, 'D1')); assert.equal(h.maxHp, Math.round(220 * 1.15 * 1.1)); assert.equal(h.hp, h.maxHp); assert.match(Sim.blocked(S, h, 'D2'), /Cannot combine/);
   S.gold = 0; assert.equal(Sim.blocked(S, h, 'B1'), Sim.NO_GOLD);
 });
 test('Setiap skill aktif di semua sub class benar-benar aktif dalam pertarungan', () => {
@@ -283,13 +280,14 @@ test('Setiap skill aktif di semua sub class benar-benar aktif dalam pertarungan'
     const { S, h } = arena(type); Sim.spawn(S, 'pelari', h.x, h.y - 50); const e = S.enemies[0];
     const low = s.trigger.on !== 'hp' ? 9e5 : type === 'pemburu' ? 5e5 : 3e5;
     e.hp = e.maxHp = 1e9; Sim.buy(S, 'ksatria', 60, 400); h.sub = sub.key; h.skills = { [s.id]: s.max }; h.maxHp = 1e6; h.hp = low;
-    let seen = false; run(S, 30, () => { h.hp = low; seen = seen || !!(h.casts && h.casts[s.id]); });
+    const on = s.trigger.on; if (on === 'hilang') h.counts = { [s.id]: s.trigger.every }; if (on === 'bunuh') e.hp = 1; if (on === 'mati') h.hp = 1;
+    const ally = S.heroes[1]; ally.maxHp = 5000; ally.hp = 2000;
+    let seen = false; run(S, 30, () => { if (on !== 'mati') h.hp = low; seen = seen || !!(h.casts && h.casts[s.id]); });
     assert.ok(seen, `${sub.name} ${s.id}`);
   }
 });
-test('Skill aktif mengubah tarikan sementara', () => {
-  const { S, h } = duel('ksatria', 'lendir'); h.sub = 'bulwark'; h.skills = { B2: 1 }; let max = 0; run(S, 3, () => { max = Math.max(max, Sim.pullMax(h)); });
-  assert.equal(max, 10);
+test('Buff tarikan menambah tarikan sementara', () => {
+  const { S, h } = arena('ksatria'); Sim.addEffect(h, { k: 'pull', v: 3, t: 1 }); assert.equal(Sim.pullMax(h), 8); run(S, 1.1); assert.equal(Sim.pullMax(h), 5);
 });
 test('Simpanan sebelum sub class: emas skill kembali dan karakter berlebih dijual penuh', () => {
   const S = Sim.create(1); S.v = 4; S.gold = 0; for (const h of S.heroes) delete h.sub;
@@ -361,6 +359,117 @@ test('Ricochet dan Piercing Ricochet mengenai musuh di luar target utama', () =>
 test('Slowing Arrow dan Arrow Rain memperlambat musuh', () => {
   const a = range('ranger', { D1: 2 }, [[255, 400]]); run(a.S, 1); near(Sim.mult(a.e[0], 'speed'), 0.8, 0.001);
   const b = range('ranger', { D2: 2 }, [[255, 400], [265, 390]]); run(b.S, 0.1); assert.ok(b.h.casts.D2); near(Sim.mult(b.e.find(e => lostHp(e) > 0) || b.e[0], 'speed'), 0.5, 0.001);
+});
+// ---- Cooldown ----
+test('Cooldown: siap di awal, terhitung mundur, tetap berjalan saat pingsan, dan tidak terpakai tanpa sasaran', () => {
+  const { S, h, e } = close('warrior', { B2: 1 }, []); run(S, 1); assert.equal(Sim.skillStatus(h)[0].left, 0); assert.ok(!h.casts);
+  foe(S, h.x, h.y - 30); run(S, 0.1); assert.equal(h.casts.B2, 1); const s = Sim.skillStatus(h)[0]; assert.equal(s.total, 12); near(s.left, 12, 0.2);
+  run(S, 3); near(Sim.skillStatus(h)[0].left, 9, 0.2); h.ko = 5; run(S, 3); near(Sim.skillStatus(h)[0].left, 6, 0.2);
+  run(S, 6.3); assert.equal(h.casts.B2, 2);
+});
+test('Skill dengan hitungan serangan memakai hitungan, bukan cooldown', () => {
+  const { S, h } = close('warrior', { A2: 1 }); run(S, 2.2); const s = Sim.skillStatus(h)[0]; assert.equal(s.total, undefined); assert.equal(s.every, 4); assert.equal(s.count, 3);
+});
+// ---- Skill jarak dekat ----
+// Karakter jarak dekat ber-HP tetap dengan musuh diam dan tidak menyerang di sekitarnya.
+function foe(S, x, y, type = 'lendir') { Sim.spawn(S, type, x, y); const e = S.enemies[S.enemies.length - 1]; e.hp = e.maxHp = 1e7; e.fx = [{ k: 'stun', v: -1, t: 1e6, id: 'uji' }]; return e; }
+function close(sub, skills, spots = [[255, 400]], type = 'pemburu') {
+  const { S, h } = arena(type, 255, 425); h.sub = sub; h.skills = skills; h.maxHp = h.hp = Sim.def(h).hp;
+  return { S, h, e: spots.map(([x, y]) => foe(S, x, y)) };
+}
+const fxOf = (u, id) => (u.fx || []).find(f => f.id === id);
+const spread = [[255, 400], [285, 380], [225, 380], [255, 350], [310, 410]];
+test('Bonus Fighter: dmg reduction, HP, lifesteal, dodge, crit', () => {
+  const d = (sub, skills = {}) => Sim.def({ type: 'pemburu', sub, skills });
+  near(d('warrior').taken, 0.95, 1e-9); near(d('warrior', { C1: 2 }).taken, 0.85, 1e-9); near(d('warrior', { A1: 3 }).dmg, 26 * 1.1 * 1.3, 1e-6);
+  assert.equal(d('vampire lord').hp, 156); near(d('vampire lord').lifesteal, 0.05, 1e-9); near(d('witch', { C1: 2 }).dodge, 0.3, 1e-9); near(d('nightshade', { C1: 2 }).crit, 0.4, 1e-9); near(d('nightshade', { B1: 2 }).speed, 88 * 1.2, 1e-6);
+});
+test('Lifesteal memulihkan bagian dari dmg yang benar-benar diberikan', () => {
+  const { S, h, e } = close('vampire lord', {}); h.hp = 50; Sim.hit(S, e[0], { dmg: 200, crit: 0, critDmg: 1, by: h.id }); near(h.hp, 60, 0.01);
+  e[0].hp = 10; Sim.hit(S, e[0], { dmg: 200, crit: 0, critDmg: 1, by: h.id }); near(h.hp, 60.5, 0.01);
+});
+test('Sword Judgment kena 2 musuh terdekat; Orbiting Swords melukai sekitar; Sword Wave menembus barisan', () => {
+  const a = close('warrior', { A2: 1 }, spread); a.h.counts = { A2: 3 }; run(a.S, 0.05); assert.equal(a.e.filter(e => lostHp(e) > 0).length, 2);
+  const b = close('warrior', { B2: 2 }, spread.slice(0, 3)); b.h.cool = 99; run(b.S, 5.5); const per = 2 * (0.3 * 26 * 1.1 + 0.02 * b.h.maxHp); near(lostHp(b.e[1]), per * 5, per);
+  const c = close('warrior', { D2: 2 }, [[255, 400], [255, 300], [255, 150]]); run(c.S, 12); assert.ok(c.e.every(e => lostHp(e) > 0));
+});
+test('Retaliation Armor membalas, Holy Shield menahan 4 serangan setelah terkena 10', () => {
+  const { S, h, e } = close('warrior', { C1: 2, C2: 1 }); h.hp = h.maxHp = 1000; h.retreat = false;
+  const slap = () => Sim.hit(S, h, { dmg: 10, crit: 0, critDmg: 1, by: e[0].id }); const dodge = () => { S.fx = []; slap(); return S.fx.some(f => f.k === 'dodge'); };
+  let n = 0; while (n < 10) { const b = lostHp(e[0]); if (!dodge()) { n++; assert.ok(lostHp(e[0]) - b >= 30); } }
+  assert.equal(h.guard.left, 4); const hp = h.hp; n = 0; while (n < 4) if (!dodge()) n++; assert.equal(h.hp, hp); while (dodge()); assert.ok(h.hp < hp);
+});
+test('Blood Pool melemahkan, Blood Energy meledak, Crimson Nova tiap 25% HP hilang', () => {
+  const a = close('vampire lord', { A2: 2 }, spread); a.h.counts = { A2: 4 }; run(a.S, 1); assert.ok(a.e.every(e => Math.abs(Sim.mult(e, 'atk') - 0.75) < 0.01 && lostHp(e) > 0)); a.h.cool = 99; run(a.S, 5.5); assert.equal(a.S.fires.length, 0);
+  const b = close('vampire lord', { B2: 2 }, spread); run(b.S, 0.5); assert.ok(b.e.filter(e => lostHp(e) > 0).length >= 2);
+  const c = close('vampire lord', { D2: 1 }, spread); c.h.maxHp = c.h.hp = 1000; const cut = n => { let hp = c.h.hp; while (c.h.hp === hp) Sim.hit(c.S, c.h, { dmg: n, crit: 0, critDmg: 1, by: 0 }); };
+  cut(200); run(c.S, 0.1); assert.ok(!c.h.casts); cut(60); run(c.S, 0.1); assert.equal(c.h.casts.D2, 1); assert.ok(c.e.every(e => lostHp(e) > 0));
+});
+test('Shared Blood menyembuhkan teman; Bloodlust menumpuk sampai 10', () => {
+  const a = close('vampire lord', { C1: 2 }); const k = Sim.buy(a.S, 'ksatria', 60, 480); k.hp = 50; run(a.S, 0.05); near(k.hp, 50 + 2.6, 0.1);
+  const b = close('vampire lord', { D1: 2 }); b.h.maxHp = b.h.hp = 1e5; run(b.S, 15); near(fxOf(b.h, 'rage').v, 0.6, 1e-6); near(b.h.fx.find(f => f.id === 'rage' && f.k === 'aspd').v, 0.4, 1e-6);
+});
+test('Kelelawar: maksimal 3, bisa menyerang musuh terbang, hilang setelah 15 detik', () => {
+  const { S, h } = close('vampire lord', { C2: 2 }); foe(S, 200, 300, 'kelelawar'); let most = 0; run(S, 25, () => { most = Math.max(most, S.minions.length); }); assert.equal(most, 3);
+  assert.equal(S.minions[0].maxHp, Math.round(h.maxHp * 0.3)); const s = Sim.create(1); assert.equal(s.minions.length, 0);
+  const m = { ...S.minions[0], t: 0.1 }; S.minions = [m]; h.ko = 9; run(S, 0.2); assert.equal(S.minions.length, 0);
+});
+test('Klon Witch menarik musuh dan bisa dikalahkan', () => {
+  const { S, h } = close('witch', { A2: 2 }); run(S, 0.1); assert.equal(S.minions.length, 2); const m = S.minions[0]; near(m.stat.dmg, Sim.def(h).dmg * 0.3, 0.01);
+  Sim.spawn(S, 'raksasa', m.x, m.y - 40); const e = S.enemies[1]; h.hide = 99; run(S, 0.1); assert.ok(S.minions.some(m => m.id === e.held)); run(S, 7); assert.ok(S.minions.length < 2 || S.minions.some(m => m.hp < m.maxHp));
+  const i = close('witch', { A1: 1 }); run(i.S, 4.2); assert.equal(i.S.minions.length, 1); run(i.S, 0); assert.ok(i.S.minions[0].t <= 5);
+});
+test('Flash Ambush, Shadow Strike, dan Assassinate berpindah ke musuh jauh', () => {
+  for (const [sub, id] of [['witch', 'B2'], ['specter', 'B2'], ['nightshade', 'D2']]) { const { S, h, e } = close(sub, { [id]: 1 }, [[100, 120]]); run(S, 0.1); assert.ok(Math.hypot(h.x - 100, h.y - 120) < 40, sub); run(S, 1); assert.ok(lostHp(e[0]) > 0); }
+});
+test('Phantom memperkuat Witch saat terkena serangan; Magic Ring kena sekali per musuh', () => {
+  const a = close('witch', { C2: 2 }); a.h.hp = 60; while (!a.h.casts) Sim.hit(a.S, a.h, { dmg: 1, crit: 0, critDmg: 1, by: a.e[0].id }); near(Sim.mult(a.h, 'atk'), 2, 1e-9); near(Sim.plus(a.h, 'dodge'), 0.5, 1e-9); near(Sim.mult(a.h, 'speed'), 2, 1e-9); assert.ok(a.h.hp > 60);
+  const b = close('witch', { D2: 2 }, [[255, 390], [330, 425], [180, 425], [255, 500]]); b.h.cool = 99; run(b.S, 1.5); assert.ok(b.e.every(e => lostHp(e) > 0)); assert.ok(b.e.every(e => lostHp(e) < 26 * 1.1 * 1.2 * 2 + 1));
+});
+test('Specter: Soul Harvest sampai pingsan, Soul Drain, Touch of Death, Wraith', () => {
+  const a = close('specter', { A1: 2, D2: 2 }, []); for (let i = 0; i < 3; i++) { const e = foe(a.S, 255, 400); e.hp = 1; Sim.hit(a.S, e, { dmg: 9, crit: 0, critDmg: 1, by: a.h.id }); }
+  near(fxOf(a.h, 'soul').v, 0.03, 1e-9); assert.equal(a.S.minions.length, 2); const far = foe(a.S, 300, 300); a.h.hide = 9; run(a.S, 3); assert.ok(lostHp(far) > 0);
+  a.h.hide = 0; while (!a.h.ko) Sim.hit(a.S, a.h, { dmg: 1e6, crit: 0, critDmg: 1, by: 0 }); assert.ok(!fxOf(a.h, 'soul'));
+  const b = close('specter', { A2: 1 }, spread); b.h.hp = 60; run(b.S, 3.2); assert.ok(b.e.every(e => lostHp(e) > 0)); assert.ok(b.h.hp > 60);
+  const c = close('specter', { D1: 2 }); c.e[0].hp = 2e6; Sim.hit(c.S, c.e[0], { dmg: 100, crit: 0, critDmg: 1, by: c.h.id }); assert.equal(c.e[0].hp, 2e6 - 130);
+});
+test('Possess: Specter masuk ke teman, tidak bisa kena, lalu keluar di dekatnya', () => {
+  const { S, h } = close('specter', { C2: 2 }); const k = Sim.buy(S, 'ksatria', 60, 480); h.hp = 50; h.counts = { C2: 0.8 }; run(S, 0.1);
+  assert.equal(h.into, k.id); near(Sim.mult(k, 'atk'), 2, 1e-9); near(h.hp, 50 + 0.4 * h.maxHp, 1); const hp = h.hp; Sim.hit(S, h, { dmg: 50, crit: 0, critDmg: 1, by: 0 }); assert.equal(h.hp, hp);
+  run(S, 10); assert.ok(!(h.hide > 0) && !h.into);
+});
+test('Nightshade: racun, Smoke Bomb, Decoy, dan Flicker', () => {
+  const a = close('nightshade', { A1: 2 }); let sick = false; run(a.S, 20, () => { sick = sick || !!a.e[0].poison; }); assert.ok(sick);
+  const b = close('nightshade', { A2: 2 }, spread); const k = Sim.buy(b.S, 'ksatria', 300, 440); run(b.S, 0.1); near(Sim.plus(b.h, 'dodge'), 0.4, 1e-9); near(Sim.plus(k, 'dodge'), 0.4, 1e-9);
+  const c = close('nightshade', { B2: 1 }); c.e[0].held = c.h.id; const y = c.h.y; while (!c.S.minions.length) Sim.hit(c.S, c.h, { dmg: 1, crit: 0, critDmg: 1, by: c.e[0].id }); assert.ok(c.h.y > y + 40); assert.equal(c.e[0].held, c.S.minions[0].id); assert.equal(Sim.pullMax(c.S.minions[0]), 4);
+  const d = close('nightshade', { C2: 2 }, spread); d.h.cool = 99; run(d.S, 0.1); assert.ok(d.h.hide > 0); run(d.S, 1.3); assert.ok(!(d.h.hide > 0)); assert.ok(d.e.filter(e => lostHp(e) > 20).length >= 4);
+});
+const guard = (sub, skills, spots) => close(sub, skills, spots, 'ksatria');
+test('Commander: menyembuhkan, melindungi, memperkuat, dan memanggil prajurit', () => {
+  const team = skills => { const o = guard('commander', skills); const f = Sim.buy(o.S, 'pemburu', 60, 480); f.hp = 60; return { ...o, f }; };
+  const a = team({ A1: 2 }); run(a.S, 4.5); near(a.f.hp, 60 + 0.05 * a.h.maxHp, 0.5); const b = team({ A2: 1 }); run(b.S, 0.05); near(b.f.hp, 60 + 0.08 * b.h.maxHp, 0.5); near(Sim.mult(b.f, 'speed'), 1.5, 1e-9);
+  const c = team({ B2: 2 }); run(c.S, 0.05); near(Sim.mult(c.f, 'taken'), 0.8, 1e-9); assert.equal(c.f.shield.n, Math.round(0.15 * c.h.maxHp)); let n = c.f.shield.n; while (c.f.shield && c.f.shield.n === n) Sim.hit(c.S, c.f, { dmg: 10, crit: 0, critDmg: 1, by: 0 }); assert.equal(c.f.hp, 60); assert.equal(c.f.shield.n, n - 8);
+  const d = team({ C2: 2 }); run(d.S, 0.05); near(Sim.mult(d.f, 'aspd'), 1.5, 1e-9);
+  const e = team({ D2: 2 }); run(e.S, 80); assert.equal(e.S.minions.length, 4); assert.ok(e.S.minions.every(m => m.y >= Sim.limit('ksatria'))); Sim.sell(e.S, e.h.id); assert.equal(e.S.minions.length, 0);
+});
+test('Ghoul King: ghoul, Soul Eater, Rise Again, Wrath, Rampage, dan sabit', () => {
+  const a = guard('ghoul king', { A1: 2 }); run(a.S, 30); assert.equal(a.S.minions.length, 4);
+  const b = guard('ghoul king', { B1: 1, B2: 2 }), full = b.h.maxHp; for (let i = 0; i < 20; i++) { const e = foe(b.S, 400, 100); e.hp = 1; Sim.hit(b.S, e, { dmg: 9, crit: 0, critDmg: 1, by: 0 }); } assert.equal(b.h.maxHp, Math.round(full * 1.15));
+  while (!b.h.rise) Sim.hit(b.S, b.h, { dmg: 1e6, crit: 0, critDmg: 1, by: 0 }); assert.equal(b.h.ko, 0); assert.equal(b.S.minions.length, 4); run(b.S, 19); assert.ok(b.h.hide > 0); run(b.S, 1.1); assert.ok(!b.h.rise); near(b.h.hp, b.h.maxHp, 1);
+  while (!b.h.ko) Sim.hit(b.S, b.h, { dmg: 1e6, crit: 0, critDmg: 1, by: 0 }); assert.equal(b.h.maxHp, full); // cooldown 90 detik belum selesai
+  const c = guard('ghoul king', { C1: 2, C2: 1 }, [[255, 300]]); c.h.hp = c.h.maxHp = 1000; let hp; do { hp = c.h.hp; Sim.hit(c.S, c.h, { dmg: 410, crit: 0, critDmg: 1, by: 0 }); } while (c.h.hp === hp); near(fxOf(c.h, 'wrath').v, 0.4, 1e-9);
+  const bat = foe(c.S, 255, 280, 'kelelawar'); run(c.S, 0.05); const y = c.h.y; run(c.S, 1.5); assert.ok(c.h.rampage); assert.ok(lostHp(c.e[0]) + lostHp(bat) > 0); assert.equal(c.h.y, y);
+  const d = guard('ghoul king', { D2: 1 }, [[255, 400], [255, 320]]); d.h.cool = 99; run(d.S, 2.5); const one = 0.8 * 11 + 0.03 * d.h.maxHp; assert.ok(lostHp(d.e[1]) >= Math.floor(one) * 2); assert.equal(d.S.shots.length, 0);
+});
+test('Abyss Lord: gempa, serapan, gema, imp, kulit membara, dan meteor', () => {
+  const a = guard('abyss lord', { A2: 2 }, spread); a.h.counts = { A2: 4 }; run(a.S, 0.05); assert.ok(a.e.every(e => lostHp(e) > 0 && Math.abs(Sim.mult(e, 'aspd') - 0.5) < 1e-9));
+  const b = guard('abyss lord', { B1: 2 }); run(b.S, 25); near(fxOf(b.h, 'absorb').v, 0.4, 1e-9); near(Sim.mult(b.h, 'taken'), 0.9, 1e-9);
+  const c = guard('abyss lord', { B2: 2 }, [[255, 400], [60, 100], [450, 100]]); let stun = false; run(c.S, 60, () => { stun = stun || c.e.some(e => e.fx.some(f => f.k === 'stun' && !f.id)); }); assert.ok(c.e.every(e => lostHp(e) > 0)); assert.ok(stun);
+  const d = guard('abyss lord', { C2: 2 }); run(d.S, 0.05); assert.equal(d.S.minions.length, 4); d.h.hp = 100; const m = d.S.minions[0]; while (!m.ko) Sim.hit(d.S, m, { dmg: 1e6, crit: 0, critDmg: 1, by: 0 }); near(d.h.hp, 100 + 0.06 * d.h.maxHp, 0.5);
+  const e = guard('abyss lord', { D1: 2, D2: 2 }, spread); e.h.counts = { D2: 4 }; run(e.S, 0.05); assert.equal(e.S.fx.filter(f => f.k === 'smite').length, 5);
+});
+test('Panggilan ikut tersimpan di tengah gelombang dan hasilnya sama setelah dimuat', () => {
+  const { S } = guard('abyss lord', { C2: 2 }); run(S, 1); const b = JSON.parse(JSON.stringify(S)); run(S, 4); run(b, 4); assert.deepEqual(JSON.parse(JSON.stringify(S)), JSON.parse(JSON.stringify(b)));
 });
 test('Keseimbangan: campuran menang, satu jenis jarak dekat kalah', () => {
   const mix = [1, 2, 3].map(s => play(['penyihir', 'pemburu'], s).phase);

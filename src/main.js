@@ -44,7 +44,7 @@
   const put = (id, s) => { const e = $(id); if (e.textContent !== String(s)) e.textContent = s; };
 
   function save() { try { S.phase === 'prep' ? localStorage.setItem(KEY, JSON.stringify(S)) : /won|lost/.test(S.phase) && localStorage.removeItem(KEY); } catch {} }
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 6 && s.phase === 'prep' ? s : null; } catch { return null; } }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 7 && s.phase === 'prep' ? s : null; } catch { return null; } }
   function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = menu = false; $('tree').hidden = true; note = ''; $('dialog').hidden = true; save(); }
 
   function dialog(title, text, main, alt) {
@@ -170,13 +170,24 @@
     set('sdodge', `Dodge ${Math.round((d.dodge + dodge) * 100)}%`, dodge);
     set('staken', Math.abs(taken - 1) < 0.001 ? '' : `Dmg taken ${Math.round(taken * 100)}%`, 1 - taken);
   }
+  // Skill aktif karakter ini: sisa cooldown, atau hitungan menuju pemicunya.
+  function skillRow(h) {
+    const list = Sim.skillStatus(h), box = $('hskills'); box.hidden = !list.length;
+    while (box.children.length > list.length) box.lastChild.remove();
+    list.forEach((s, i) => {
+      const e = box.children[i] || box.appendChild(el('span', 'chip')), part = s.total ? 1 - s.left / s.total : s.count / s.every;
+      const text = s.name + ' ' + (s.total ? (s.left > 0 ? Math.ceil(s.left) + 's' : 'ready') : s.every < 1 ? `${Math.floor(s.count * 100)}/${Math.round(s.every * 100)}% HP` : `${Math.floor(s.count)}/${s.every}`);
+      if (e.textContent !== text) e.textContent = text;
+      e.style.setProperty('--p', Math.round(part * 100) + '%'); e.classList.toggle('on', part >= 1);
+    });
+  }
   const reachText = (t, d = HEROES[t]) => d.range ? 'attack range ' + Math.round(d.range) : HEROES[t].advance === Infinity ? 'moves freely' : 'advance limit ' + HEROES[t].advance;
   function hud() {
     put('base', S.base); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('speed', speed + 'x');
     const h = hero(), prep = S.phase === 'prep';
     $('detail').hidden = !h || !!ui.place; $('cards').hidden = !$('detail').hidden;
     if (h) {
-      put('hname', h.sub ? Sim.tree(h).name : HEROES[h.type].name); put('hact', h.act); put('hrule', HEROES[h.type].skill); battle(h);
+      put('hname', h.sub ? Sim.tree(h).name : HEROES[h.type].name); put('hact', h.act); put('hrule', HEROES[h.type].skill); battle(h); skillRow(h);
       put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, aggro ${Sim.pulledBy(S, h)}/${Sim.pullMax(h)}, ${reachText(h.type, Sim.def(h))}${Sim.def(h).targets > 1 ? `, ${Sim.def(h).targets} targets` : ''}`);
       put('up', h.sub ? 'Skill tree' : 'Pick subclass');
       put('sell', `Sell ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Cancel' : 'Move post'); $('move').disabled = !Sim.canMove(S, h);
@@ -217,7 +228,7 @@
 
   // Permainan yang sedang berjalan tetap lanjut saat halaman artifact diperbarui.
   const hot = window.claude?.hot;
-  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 5, lost = S.heroes.filter(h => h.sub).length; Sim.refresh(S); if (S.heroes.filter(h => h.sub).length < lost) say('The Archer has new subclasses. Your skill gold was refunded, so pick again.', 8); if (old) say('Subclasses are here. Your skill gold was refunded, so pick a subclass for each character.', 8); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
+  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 5, had = S.heroes.filter(h => h.sub); Sim.refresh(S); const lost = had.find(h => !h.sub); if (lost) say(`The ${HEROES[lost.type].name} has new subclasses. Your skill gold was refunded, so pick again.`, 8); if (old) say('Subclasses are here. Your skill gold was refunded, so pick a subclass for each character.', 8); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
   hot?.snapshot?.(() => ({ S, speed }));
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
   window.__game = { get S() { return S; }, ui };

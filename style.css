@@ -69,8 +69,11 @@ footer>#detail{position:absolute;bottom:0;left:0;right:0;height:auto;min-height:
 #teffect{margin:0 0 6px;font-weight:800}
 #tlearn:disabled{background:#8b9a98;color:#fff}
 #tnote{margin:0;font-size:14px}
-.sub{min-height:150px}
+.sub{min-height:172px;justify-content:flex-start}
 .sub canvas{width:86px;height:80px}
 .sub+.sub{margin-top:0}
 .sub+.sub::before{display:none}
 #teffect::first-letter{text-transform:uppercase}
+#hskills{display:flex;flex-wrap:wrap;gap:5px}
+.chip{padding:2px 9px;border-radius:8px;font-weight:800;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,#2f7a78 var(--p),var(--mid) var(--p))}
+.chip.on{background:var(--gold);color:var(--ink)}
