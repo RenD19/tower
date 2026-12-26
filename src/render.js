@@ -152,7 +152,7 @@ const Render = (() => {
     }
     const y = Sim.limit(type);
     c.fillStyle = 'rgba(255,255,255,.17)'; c.fillRect(-W, y, W * 3, GATE - y);
-    if (HEROES[type].advance < GATE) { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y); c.lineTo(W * 2, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label('Batas maju ' + HEROES[type].name, W / 2, y - 7, 17, '#fff'); }
+    if (HEROES[type].advance < GATE) { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y); c.lineTo(W * 2, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label(HEROES[type].name + ' advance limit', W / 2, y - 7, 17, '#fff'); }
   }
   // Panggung kayu untuk karakter jarak jauh.
   function platform(x, y) {
@@ -197,7 +197,7 @@ const Render = (() => {
       const r = hero ? 12 : ENEMIES[o.type].r;
       shadow(o.x, o.y, r);
       c.save(); c.translate(o.x, o.y);
-      if (hero) { c.scale(o.face * 1.32, 1.32); if (o.act.startsWith('M') || o.act.startsWith('K')) c.translate(0, -Math.abs(Math.sin(o.walk)) * 1.5); } else c.scale(1.2, 1.2);
+      if (hero) { c.scale(o.face * 1.32, 1.32); if (/^(Chasing|Returning|Retreating)/.test(o.act)) c.translate(0, -Math.abs(Math.sin(o.walk)) * 1.5); } else c.scale(1.2, 1.2);
       if (o.hurt > 0) c.translate(Math.sin(o.hurt * 90) * 1.6, 0);
       if (o.bite > 0) { // sentakan saat musuh memukul
         const h = S.heroes.find(h => h.id === o.held), l = h && Math.hypot(h.x - o.x, h.y - o.y);

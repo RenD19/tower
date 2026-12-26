@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Penjaga Gerbang</title>
-<meta name="claude:search" content="Prototipe game tower defense yang towernya berupa karakter yang bergerak sendiri. Pemain menempatkan Ksatria, Pemburu, Pemanah, dan Penyihir di padang rumput untuk menahan 10 gelombang musuh yang turun dari hutan di atas. Tampilan potret untuk HP, digambar dengan kartun sederhana.">
+<title>Gate Guardians</title>
+<meta name="claude:search" content="Prototype of a tower defense game whose towers are characters that fight on their own. The player deploys Knights, Hunters, Archers and Mages, picks a unique subclass and skills for each, and holds a gate against 10 waves coming down from a forest. Portrait layout for phones, drawn as a simple cartoon.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17343a">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
@@ -11,26 +11,26 @@
 </head>
 <body>
 <header>
-  <div class="stat"><small>Gerbang</small><b id="base">20</b></div>
-  <div class="stat"><small>Emas</small><b id="gold">0</b></div>
-  <div class="stat"><small>Gelombang</small><b id="wave">0/10</b></div>
-  <button id="speed" aria-label="Kecepatan permainan">1x</button>
-  <button id="pause">Jeda</button>
+  <div class="stat"><small>Gate</small><b id="base">20</b></div>
+  <div class="stat"><small>Gold</small><b id="gold">0</b></div>
+  <div class="stat"><small>Wave</small><b id="wave">0/10</b></div>
+  <button id="speed" aria-label="Game speed">1x</button>
+  <button id="pause">Pause</button>
 </header>
 <main id="stage">
-  <canvas id="field" aria-label="Lapangan permainan"></canvas>
+  <canvas id="field" aria-label="Game field"></canvas>
   <p id="hint" role="status"></p>
-  <button id="start">Mulai</button>
+  <button id="start">Start</button>
   <div id="dialog" role="dialog" aria-labelledby="dtitle" hidden>
     <h1 id="dtitle"></h1><p id="dtext"></p>
     <div id="legend">
-      <canvas width="120" height="60" data-k="atk"></canvas><span>Atk naik atau turun</span>
-      <canvas width="120" height="60" data-k="aspd"></canvas><span>Aspd naik atau turun</span>
-      <canvas width="120" height="60" data-k="taken"></canvas><span>Dmg diterima berkurang atau bertambah</span>
-      <canvas width="120" height="60" data-k="lain"></canvas><span>Efek lain naik atau turun</span>
-      <small>Hijau berarti buff, merah berarti debuff.</small>
+      <canvas width="120" height="60" data-k="atk"></canvas><span>Atk up or down</span>
+      <canvas width="120" height="60" data-k="aspd"></canvas><span>Aspd up or down</span>
+      <canvas width="120" height="60" data-k="taken"></canvas><span>Dmg taken down or up</span>
+      <canvas width="120" height="60" data-k="lain"></canvas><span>Other effects up or down</span>
+      <small>Green is a buff, red is a debuff.</small>
     </div>
-    <button id="dmain"></button><button id="dalt" class="plain">Ulang dari awal</button>
+    <button id="dmain"></button><button id="dalt" class="plain">Restart</button>
   </div>
 </main>
 <footer>
@@ -41,12 +41,12 @@
     <p id="hbattle"><span id="satk"></span><span id="saspd"></span><span id="scrit"></span><span id="sdodge"></span><span id="staken"></span></p>
     <p id="hrule"></p>
     <div class="acts">
-      <button id="up"></button><button id="move">Pindah pos</button><button id="sell"></button><button id="close" class="plain">Tutup</button>
+      <button id="up"></button><button id="move">Move post</button><button id="sell"></button><button id="close" class="plain">Close</button>
     </div>
   </div>
 </footer>
 <section id="tree" role="dialog" aria-labelledby="ttitle" hidden>
-  <div class="thead"><h1 id="ttitle"></h1><b id="tgold"></b><button id="tclose">Tutup</button></div>
+  <div class="thead"><h1 id="ttitle"></h1><b id="tgold"></b><button id="tclose">Close</button></div>
   <p id="tnote"></p>
   <div id="tcols"></div>
   <div id="tinfo">

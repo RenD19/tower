@@ -170,14 +170,14 @@ test('Setiap efek kelas dan musuh benar-benar muncul dalam pertarungan', () => {
 });
 test('Simpanan dengan aturan deploy lama: emas kembali dan tim diulang', () => {
   const S = Sim.create(1); S.v = 2; S.gold = 10; S.wave = 4; S.heroes = Array.from({ length: 7 }, (_, i) => ({ type: 'pemanah', level: 2, spent: 95, x: 50 * i, y: 400 }));
-  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 2); assert.equal(S.wave, 4); assert.equal(S.v, 5);
+  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 2); assert.equal(S.wave, 4); assert.equal(S.v, 6);
 });
 // ---- Skill tree ----
 const SkillTree = require('../src/skilltree.js');
 test('Teks terbaca seluruhnya, setiap kelas punya sub class, dan setiap sub class punya pohon', () => {
   const { subs, problems } = SkillTree.parse(require('../src/skills-data.js'));
   assert.deepEqual(problems, []); for (const type of Object.keys(Sim.HEROES)) assert.ok(Sim.subsOf(type).length >= 2);
-  for (const t of Object.values(subs)) { assert.ok(Sim.HEROES[t.cls], t.cls); assert.ok(Object.keys(t.byId).length > 0); }
+  for (const t of Object.values(subs)) { assert.ok(Object.keys(Sim.HEROES).some(k => Sim.subsOf(k).some(x => x.key === t.key)), t.cls); assert.ok(Object.keys(t.byId).length > 0); }
 });
 test('Format: nilai per level, syarat, larangan, target, durasi, dan pemicu', () => {
   const { subs, problems } = SkillTree.parse(`KELAS: Uji
@@ -206,27 +206,77 @@ Efek: terbang ke bulan`);
   assert.deepEqual(B2.trigger, { on: 'hp', below: 0.4, gap: 8, chance: 0.5 });
   assert.equal(problems.length, 1); assert.match(problems[0], /terbang ke bulan/);
 });
+test('Format berbahasa Inggris dan Indonesia menghasilkan data yang sama', () => {
+  const pick = t => { const { subs, problems } = SkillTree.parse(t); assert.deepEqual(problems, []); return Object.values(subs.x.byId).map(({ active, cost, max, effects, duration, trigger, needs, not }) => ({ active, cost, max, effects, duration, trigger, needs, not })); };
+  const id = pick(`KELAS: Ksatria
+SUB CLASS: X
+Cabang: A = Satu
+[A1] Satu
+Tipe: pasif
+Efek: tarikan +2, dmg diterima -10%
+[A2] Dua
+Tipe: aktif
+Syarat: A1 level 2, tidak bisa bersama A3
+Biaya: 2
+Level maks: 2
+Efek: atk musuh sekitar -10% / -20%, HP teman +5%, selama 4 detik
+Pemicu: saat HP di bawah 40%, jeda 8 detik
+[A3] Tiga
+Tipe: aktif
+Efek: dmg 150% atk ke musuh sekitar
+Pemicu: setiap 4 serangan, peluang 25%
+[A4] Empat
+Tipe: aktif
+Efek: gerak musuh -20%
+Pemicu: otomatis tiap 12 detik`);
+  const en = pick(`CLASS: Knight
+SUBCLASS: X
+Branches: A = One
+[A1] One
+Type: passive
+Effect: aggro +2, dmg taken -10%
+[A2] Two
+Type: active
+Requires: A1 level 2, cannot combine with A3
+Cost: 2
+Max level: 2
+Effect: nearby enemies atk -10% / -20%, heal allies 5%, for 4s
+Trigger: when HP below 40%, cooldown 8s
+[A3] Three
+Type: active
+Effect: deal 150% atk to nearby enemies
+Trigger: every 4 attacks, 25% chance
+[A4] Four
+Type: active
+Effect: enemy move speed -20%
+Trigger: every 12 seconds`);
+  assert.deepEqual(en, id);
+});
+test('Simpanan lama tetap memakai sub class yang sama setelah namanya berubah', () => {
+  const S = Sim.create(1), h = S.heroes[0]; S.v = 5; h.sub = 'benteng'; h.skills = { A1: 2 }; Sim.refresh(S);
+  assert.equal(h.sub, 'bulwark'); assert.deepEqual(h.skills, { A1: 2 });
+});
 test('Sub class: hanya milik kelasnya, sekali pilih, dan tidak boleh sama dalam satu tim', () => {
   const S = Sim.create(1); S.gold = 9999; const [k, a] = S.heroes;
   assert.equal(Sim.learn(S, k.id, 'A1'), false); // belum punya sub class, belum ada pohon
-  assert.equal(Sim.chooseSub(S, k.id, 'pengamuk'), false);
-  assert.ok(Sim.chooseSub(S, k.id, 'benteng')); assert.equal(k.maxHp, 264); assert.equal(k.hp, 264); assert.equal(Sim.pullMax(k), 7);
+  assert.equal(Sim.chooseSub(S, k.id, 'berserker'), false);
+  assert.ok(Sim.chooseSub(S, k.id, 'bulwark')); assert.equal(k.maxHp, 264); assert.equal(k.hp, 264); assert.equal(Sim.pullMax(k), 7);
   assert.equal(Sim.chooseSub(S, k.id, 'paladin'), false);
   const k2 = Sim.buy(S, 'ksatria', 100, 400);
-  assert.equal(Sim.chooseSub(S, k2.id, 'benteng'), false); assert.ok(Sim.chooseSub(S, k2.id, 'paladin'));
-  assert.equal(Sim.buy(S, 'ksatria', 400, 400), null); assert.ok(Sim.chooseSub(S, a.id, 'penembak jitu'));
-  Sim.sell(S, k.id); const k3 = Sim.buy(S, 'ksatria', 400, 400); assert.ok(Sim.chooseSub(S, k3.id, 'benteng')); // dijual, jadi bebas lagi
+  assert.equal(Sim.chooseSub(S, k2.id, 'bulwark'), false); assert.ok(Sim.chooseSub(S, k2.id, 'paladin'));
+  assert.equal(Sim.buy(S, 'ksatria', 400, 400), null); assert.ok(Sim.chooseSub(S, a.id, 'sharpshooter'));
+  Sim.sell(S, k.id); const k3 = Sim.buy(S, 'ksatria', 400, 400); assert.ok(Sim.chooseSub(S, k3.id, 'bulwark')); // dijual, jadi bebas lagi
 });
 test('Setiap sub class memakai pohonnya sendiri', () => {
   for (const type of Object.keys(Sim.HEROES)) { const names = Sim.subsOf(type).map(t => Object.values(t.byId).map(s => s.name).join()); assert.equal(new Set(names).size, names.length); }
 });
 test('Belajar skill: syarat, biaya, dan level maksimal', () => {
-  const { S, h } = arena('ksatria'); S.gold = 9999; Sim.chooseSub(S, h.id, 'benteng');
+  const { S, h } = arena('ksatria'); S.gold = 9999; Sim.chooseSub(S, h.id, 'bulwark');
   assert.equal(Sim.learn(S, h.id, 'A2'), false);
   assert.ok(Sim.learn(S, h.id, 'A1')); assert.equal(h.maxHp, Math.round(220 * 1.2 * 1.1)); assert.equal(h.hp, h.maxHp); assert.equal(S.gold, 9999 - Sim.POINT);
   assert.equal(Sim.learn(S, h.id, 'A2'), false); assert.ok(Sim.learn(S, h.id, 'A1')); assert.ok(Sim.learn(S, h.id, 'A2')); assert.ok(Sim.learn(S, h.id, 'A1'));
   assert.equal(Sim.learn(S, h.id, 'A1'), false);
-  S.gold = 0; assert.equal(Sim.blocked(S, h, 'B1'), 'Emas belum cukup');
+  S.gold = 0; assert.equal(Sim.blocked(S, h, 'B1'), Sim.NO_GOLD);
 });
 test('Setiap skill aktif di semua sub class benar-benar aktif dalam pertarungan', () => {
   for (const type of Object.keys(Sim.HEROES)) for (const sub of Sim.subsOf(type)) for (const s of Object.values(sub.byId).filter(s => s.active)) {
@@ -238,7 +288,7 @@ test('Setiap skill aktif di semua sub class benar-benar aktif dalam pertarungan'
   }
 });
 test('Skill aktif mengubah tarikan sementara', () => {
-  const { S, h } = duel('ksatria', 'lendir'); h.sub = 'benteng'; h.skills = { B2: 1 }; let max = 0; run(S, 3, () => { max = Math.max(max, Sim.pullMax(h)); });
+  const { S, h } = duel('ksatria', 'lendir'); h.sub = 'bulwark'; h.skills = { B2: 1 }; let max = 0; run(S, 3, () => { max = Math.max(max, Sim.pullMax(h)); });
   assert.equal(max, 10);
 });
 test('Simpanan sebelum sub class: emas skill kembali dan karakter berlebih dijual penuh', () => {

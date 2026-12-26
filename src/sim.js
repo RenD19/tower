@@ -27,39 +27,39 @@
   // Jarak jauh tidak punya advance karena tidak pernah meninggalkan panggungnya.
   const HEROES = {
     ksatria: {
-      name: 'Ksatria', kind: 'melee', cost: 60, hp: 220, dmg: 11, aspd: 1.25, dodge: 0.05, crit: 0.1, critDmg: 1.5,
+      name: 'Knight', kind: 'melee', cost: 60, hp: 220, dmg: 11, aspd: 1.25, dodge: 0.05, crit: 0.1, critDmg: 1.5,
       speed: 70, reach: 28, pull: 5, advance: 400, inflict: { k: 'atk', v: -0.25, t: 3 },
-      rule: 'Tank. Mencegat musuh terdepan dalam batas majunya dan menarik paling banyak musuh.',
-      skill: 'Pukulannya menurunkan atk musuh 25% selama 3 detik.',
+      rule: 'Tank. Intercepts the lead enemy within its advance limit and draws the most aggro.',
+      skill: 'Hits lower enemy atk by 25% for 3s.',
     },
     pemburu: {
-      name: 'Pemburu', kind: 'melee', cost: 90, hp: 130, dmg: 26, aspd: 1, dodge: 0.15, crit: 0.25, critDmg: 2,
+      name: 'Hunter', kind: 'melee', cost: 90, hp: 130, dmg: 26, aspd: 1, dodge: 0.15, crit: 0.25, critDmg: 2,
       speed: 88, reach: 30, pull: 2, advance: Infinity, onCrit: { k: 'aspd', v: 0.4, t: 3 },
-      rule: 'Mengejar musuh darat ber-HP terbesar di mana pun. Pulih di pos saat HP di bawah 35%.',
-      skill: 'Setiap crit menaikkan aspd dirinya 40% selama 3 detik.',
+      rule: 'Chases the ground enemy with the most HP anywhere. Recovers at its post when HP drops below 35%.',
+      skill: 'Each crit raises its own aspd by 40% for 3s.',
     },
     pemanah: {
-      name: 'Pemanah', kind: 'range', cost: 50, hp: 70, dmg: 9, aspd: 1.35, dodge: 0.2, crit: 0.2, critDmg: 1.8,
+      name: 'Archer', kind: 'range', cost: 50, hp: 70, dmg: 9, aspd: 1.35, dodge: 0.2, crit: 0.2, critDmg: 1.8,
       speed: 74, range: 420, pull: 1, inflict: { k: 'aspd', v: -0.25, t: 2 },
-      rule: 'Diam di panggung dan menembak musuh yang paling dekat ke gerbang.',
-      skill: 'Panahnya menurunkan aspd musuh 25% selama 2 detik.',
+      rule: 'Holds its platform and shoots the enemy closest to the gate.',
+      skill: 'Arrows lower enemy aspd by 25% for 2s.',
     },
     penyihir: {
-      name: 'Penyihir', kind: 'range', cost: 100, hp: 55, dmg: 21, aspd: 0.53, dodge: 0.1, crit: 0.1, critDmg: 1.5,
+      name: 'Mage', kind: 'range', cost: 100, hp: 55, dmg: 21, aspd: 0.53, dodge: 0.1, crit: 0.1, critDmg: 1.5,
       speed: 58, range: 340, splash: 46, magic: true, pull: 1,
       inflict: { k: 'taken', v: 0.25, t: 4 }, ward: { k: 'taken', v: -0.2, t: 4 },
-      rule: 'Diam di panggung. Meledakkan kerumunan terpadat dan menembus zirah.',
-      skill: 'Musuh yang meledak menerima dmg 25% lebih besar. Teman jarak dekat yang bertarung menerima dmg 20% lebih kecil.',
+      rule: 'Holds its platform. Blasts the densest crowd and ignores armor.',
+      skill: 'Blasted enemies take 25% more dmg. A fighting melee ally takes 20% less dmg.',
     },
   };
 
   const ENEMIES = {
-    lendir: { name: 'Lendir', hp: 34, dmg: 6, aspd: 1, crit: 0.05, speed: 29, gold: 6, r: 12, leak: 1 },
-    pelari: { name: 'Pelari', hp: 26, dmg: 5, aspd: 1.4, dodge: 0.25, crit: 0.1, speed: 60, gold: 6, r: 11, leak: 1, tip: 'Pelari sangat cepat dan sering dodge. Jaga dekat gerbang.' },
-    kelelawar: { name: 'Kelelawar', hp: 30, dmg: 5, aspd: 1.2, dodge: 0.15, crit: 0.1, speed: 38, gold: 7, r: 11, leak: 1, fly: true, inflict: { k: 'aspd', v: -0.2, t: 3 }, tip: 'Kelelawar terbang, jadi kebal jarak dekat. Gigitannya menurunkan aspd.' },
-    raksasa: { name: 'Raksasa', hp: 170, dmg: 24, aspd: 0.8, crit: 0.1, speed: 19, gold: 18, r: 18, leak: 3, armor: 8, inflict: { k: 'taken', v: 0.25, t: 3 }, tip: 'Raksasa berzirah. Hantamannya membuat korban menerima dmg lebih besar.' },
-    pelempar: { name: 'Pelempar', hp: 48, dmg: 11, aspd: 0.6, crit: 0.1, speed: 24, gold: 10, r: 12, leak: 1, range: 130, inflict: { k: 'atk', v: -0.2, t: 3 }, tip: 'Pelempar menyerang dari jauh dan menurunkan atk. Pemburu bisa mendatanginya.' },
-    raja: { name: 'Raja Lendir', hp: 2000, dmg: 45, aspd: 0.9, crit: 0.15, speed: 14, gold: 100, r: 31, leak: 20, armor: 5, rally: { k: 'atk', v: 0.3, t: 5 }, tip: 'Raja Lendir memanggil anak buah dan menaikkan atk mereka. Jangan sampai lolos!' },
+    lendir: { name: 'Slime', hp: 34, dmg: 6, aspd: 1, crit: 0.05, speed: 29, gold: 6, r: 12, leak: 1 },
+    pelari: { name: 'Runner', hp: 26, dmg: 5, aspd: 1.4, dodge: 0.25, crit: 0.1, speed: 60, gold: 6, r: 11, leak: 1, tip: 'Runners are very fast and dodge often. Guard the gate closely.' },
+    kelelawar: { name: 'Bat', hp: 30, dmg: 5, aspd: 1.2, dodge: 0.15, crit: 0.1, speed: 38, gold: 7, r: 11, leak: 1, fly: true, inflict: { k: 'aspd', v: -0.2, t: 3 }, tip: 'Bats fly, so melee cannot hit them. Their bites lower aspd.' },
+    raksasa: { name: 'Brute', hp: 170, dmg: 24, aspd: 0.8, crit: 0.1, speed: 19, gold: 18, r: 18, leak: 3, armor: 8, inflict: { k: 'taken', v: 0.25, t: 3 }, tip: 'Brutes are armored. Their slams make the target take more dmg.' },
+    pelempar: { name: 'Thrower', hp: 48, dmg: 11, aspd: 0.6, crit: 0.1, speed: 24, gold: 10, r: 12, leak: 1, range: 130, inflict: { k: 'atk', v: -0.2, t: 3 }, tip: 'Throwers attack from afar and lower atk. The Hunter can reach them.' },
+    raja: { name: 'Slime King', hp: 2000, dmg: 45, aspd: 0.9, crit: 0.15, speed: 14, gold: 100, r: 31, leak: 20, armor: 5, rally: { k: 'atk', v: 0.3, t: 5 }, tip: 'The Slime King summons minions and raises their atk. Do not let it through!' },
   };
 
   // [jenis, jumlah, jeda antar musuh, mulai detik ke-]
@@ -99,13 +99,13 @@
   const at = SkillTree.at;
   const NO_TREE = { name: '', bonus: '', effects: [], branches: [], byId: {} };
   const tree = h => SUBS[h.sub] || NO_TREE;
-  const subsOf = type => Object.values(SUBS).filter(t => t.cls === type);
+  const subsOf = type => Object.values(SUBS).filter(t => type === t.cls || HEROES[type].name.toLowerCase() === t.cls);
   const subTaken = (S, key) => S.heroes.some(h => h.sub === key);
   // Tiap karakter butuh sub class yang berbeda, jadi satu kelas tidak bisa dipakai lebih banyak dari jumlah sub class-nya.
   const classFull = (S, type) => S.heroes.filter(h => h.type === type).length >= subsOf(type).length;
   function chooseSub(S, heroId, key) {
     const h = S.heroes.find(h => h.id === heroId), t = SUBS[key];
-    if (!h || !t || h.sub || t.cls !== h.type || subTaken(S, key)) return false;
+    if (!h || !t || h.sub || !subsOf(h.type).includes(t) || subTaken(S, key)) return false;
     h.sub = key;
     syncHp(h, true);
     return true;
@@ -131,15 +131,16 @@
     return d;
   }
   // Kenapa skill ini belum bisa dipelajari; string kosong berarti bisa.
+  const NO_GOLD = 'Not enough gold';
   function blocked(S, h, id) {
     const s = tree(h).byId[id], has = h.skills;
-    if (!s) return 'Skill tidak ada';
-    if ((has[id] || 0) >= s.max) return 'Level maksimal';
+    if (!s) return 'Unknown skill';
+    if ((has[id] || 0) >= s.max) return 'Max level';
     const no = s.not.find(x => has[x]) || Object.keys(has).find(x => tree(h).byId[x]?.not.includes(id));
-    if (no) return 'Tidak bisa bersama ' + tree(h).byId[no].name;
+    if (no) return 'Cannot combine with ' + tree(h).byId[no].name;
     const need = s.needs.find(n => (has[n.id] || 0) < n.level);
-    if (need) return `Butuh ${tree(h).byId[need.id]?.name || need.id} level ${need.level}`;
-    if (S.gold < s.cost * POINT) return 'Emas belum cukup';
+    if (need) return `Requires ${tree(h).byId[need.id]?.name || need.id} level ${need.level}`;
+    if (S.gold < s.cost * POINT) return NO_GOLD;
     return '';
   }
   function learn(S, heroId, id) {
@@ -161,7 +162,7 @@
   const sellValue = h => Math.round(h.spent * 0.6);
 
   function create(seed) {
-    const S = { v: 5, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: 20, gold: 80, kills: 0, heroes: [], enemies: [], shots: [], fx: [], queue: [] };
+    const S = { v: 6, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: 20, gold: 80, kills: 0, heroes: [], enemies: [], shots: [], fx: [], queue: [] };
     starters(S);
     return S;
   }
@@ -172,7 +173,7 @@
   }
   function addHero(S, type, x, y, paid) {
     const hp = HEROES[type].hp;
-    const h = { id: S.id++, type, sub: '', skills: {}, timers: {}, spent: paid, x, y, px: x, py: y, hp, maxHp: hp, cool: 0, ko: 0, retreat: false, target: 0, act: 'Berjaga', face: 1, swing: 0, hurt: 0, walk: 0 };
+    const h = { id: S.id++, type, sub: '', skills: {}, timers: {}, spent: paid, x, y, px: x, py: y, hp, maxHp: hp, cool: 0, ko: 0, retreat: false, target: 0, act: 'Guarding', face: 1, swing: 0, hurt: 0, walk: 0 };
     if (!paid) h.free = true;
     S.heroes.push(h);
     return h;
@@ -240,6 +241,11 @@
       for (const h of [...S.heroes].reverse()) if (S.heroes.filter(o => o.type === h.type).length > subsOf(h.type).length) { S.gold += h.spent; S.heroes = S.heroes.filter(o => o !== h); }
       S.v = 5;
     }
+    if (S.v < 6) { // nama sub class berganti ke bahasa Inggris; kode skill-nya tetap
+      const EN = { benteng: 'bulwark', pengamuk: 'berserker', pembunuh: 'assassin', 'penembak jitu': 'sharpshooter', 'penembak cepat': 'quickshot', 'penyihir api': 'fire mage', 'penyihir es': 'ice mage' };
+      for (const h of S.heroes) h.sub = EN[h.sub] || h.sub;
+      S.v = 6;
+    }
     for (const h of S.heroes) {
       if (!SUBS[h.sub]) h.sub = '';
       // Skill yang sudah tidak ada di pohon dihapus dan seluruh emas skill-nya dikembalikan.
@@ -299,7 +305,7 @@
   }
   function fall(S, u, d, hero) {
     fx(S, { k: 'pop', x: u.x, y: u.y, r: hero ? 14 : d.r });
-    if (hero) { u.hp = 0; u.ko = 10; u.retreat = false; u.target = 0; u.fx = []; u.act = 'Pingsan'; }
+    if (hero) { u.hp = 0; u.ko = 10; u.retreat = false; u.target = 0; u.fx = []; u.act = 'Knocked out'; }
     else { S.gold += d.gold; S.kills++; }
   }
 
@@ -370,7 +376,7 @@
     return b;
   };
   const faceTo = (h, e) => { h.face = e.x < h.x ? -1 : 1; };
-  const goHome = (h, speed, dt) => { h.act = moveTo(h, h.px, h.py, speed, dt) ? 'Kembali ke pos' : 'Berjaga'; };
+  const goHome = (h, speed, dt) => { h.act = moveTo(h, h.px, h.py, speed, dt) ? 'Returning to post' : 'Guarding'; };
 
   // ---- Aturan tiap karakter ----
   const contact = (d, e) => d.reach + ENEMIES[e.type].r - 8;
@@ -380,13 +386,13 @@
   // Tidak ada musuh terjangkau: diam di tempat, kecuali pemain baru memindahkan posnya.
   function hold(h, d, dt) {
     h.on = false;
-    if (h.march) { goHome(h, d.speed, dt); if (h.act === 'Berjaga') h.march = false; }
-    else h.act = 'Menunggu musuh';
+    if (h.march) { goHome(h, d.speed, dt); if (h.act === 'Guarding') h.march = false; }
+    else h.act = 'Waiting for enemies';
   }
   function fight(S, h, e, d, dmg, dt) {
     h.target = e.id;
-    if (dist(h, e) > contact(d, e)) { h.act = 'Mengejar ' + ENEMIES[e.type].name; moveTo(h, e.x, e.y, d.speed, dt); return; }
-    h.act = 'Melawan ' + ENEMIES[e.type].name; faceTo(h, e);
+    if (dist(h, e) > contact(d, e)) { h.act = 'Chasing ' + ENEMIES[e.type].name; moveTo(h, e.x, e.y, d.speed, dt); return; }
+    h.act = 'Fighting ' + ENEMIES[e.type].name; faceTo(h, e);
     if (h.cool <= 0) { h.cool = 1 / d.aspd; h.swing = 0.25; hit(S, e, attack(h, dmg)); trigger(S, h, 'serang', e); }
   }
 
@@ -399,8 +405,8 @@
     pemburu(S, h, d, dmg, live, dt) {
       if (h.hp < h.maxHp * 0.35) h.retreat = true;
       if (h.retreat) {
-        h.act = 'Mundur memulihkan diri';
-        if (!moveTo(h, h.px, h.py, d.speed * 1.25, dt)) { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.16 * dt); h.act = 'Memulihkan diri'; }
+        h.act = 'Retreating to recover';
+        if (!moveTo(h, h.px, h.py, d.speed * 1.25, dt)) { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.16 * dt); h.act = 'Recovering'; }
         if (h.hp >= h.maxHp * 0.85) h.retreat = false;
         return;
       }
@@ -409,15 +415,15 @@
     },
     pemanah(S, h, d, dmg, live) {
       const e = best(inRange(h, d, live), e => e.y);
-      if (!e) { h.act = 'Menunggu musuh'; return; }
-      h.target = e.id; faceTo(h, e); h.act = 'Menembak ' + ENEMIES[e.type].name;
+      if (!e) { h.act = 'Waiting for enemies'; return; }
+      h.target = e.id; faceTo(h, e); h.act = 'Shooting ' + ENEMIES[e.type].name;
       if (h.cool <= 0) { h.cool = 1 / d.aspd; h.swing = 0.2; S.shots.push({ k: 'panah', x: h.x, y: h.y - 24, to: e.id, tx: e.x, ty: e.y, a: attack(h, dmg), v: 480 }); trigger(S, h, 'serang', e); }
     },
     penyihir(S, h, d, dmg, live) {
       const seen = inRange(h, d, live);
       const e = best(seen, e => seen.filter(o => dist(o, e) <= d.splash).length * 100 + e.y * 0.1);
-      if (!e) { h.act = 'Menunggu musuh'; return; }
-      h.target = e.id; faceTo(h, e); h.act = 'Merapal ke ' + ENEMIES[e.type].name;
+      if (!e) { h.act = 'Waiting for enemies'; return; }
+      h.target = e.id; faceTo(h, e); h.act = 'Casting at ' + ENEMIES[e.type].name;
       if (h.cool > 0) return;
       h.cool = 1 / d.aspd; h.swing = 0.35;
       S.shots.push({ k: 'sihir', x: h.x, y: h.y - 30, to: e.id, tx: e.x, ty: e.y, a: attack(h, dmg), v: 340, splash: d.splash });
@@ -538,7 +544,7 @@
     }
   }
 
-  const Sim = { W, H, GATE, MAX_HEROES, POINT, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { W, H, GATE, MAX_HEROES, POINT, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);

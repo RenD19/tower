@@ -1,4 +1,4 @@
-# Penjaga Gerbang (prototipe)
+# Gate Guardians (prototipe)
 
 Tower defense potret untuk HP. "Tower"-nya adalah karakter yang bergerak sendiri, dan musuh hanya datang dari atas.
 
@@ -12,10 +12,10 @@ Tiap kelas hanya bisa menarik sejumlah musuh; sisanya lewat menuju gerbang.
 
 | Karakter | Jenis | HP | Tarikan | Jarak | Aturan |
 |---|---|---|---|---|---|
-| Ksatria | Jarak dekat | 220 | 5 | batas maju 400 | Tank, mencegat musuh terdepan dalam batas majunya |
-| Pemburu | Jarak dekat | 130 | 2 | bebas | Mengejar musuh darat ber-HP terbesar, kembali ke pos untuk pulih saat HP di bawah 35% |
-| Pemanah | Jarak jauh | 70 | 1 | attack range 420 | Menembak musuh yang paling dekat ke gerbang |
-| Penyihir | Jarak jauh | 55 | 1 | attack range 340 | Meledakkan kerumunan terpadat, menembus zirah |
+| Knight | Jarak dekat | 220 | 5 | batas maju 400 | Tank, mencegat musuh terdepan dalam batas majunya |
+| Hunter | Jarak dekat | 130 | 2 | bebas | Mengejar musuh darat ber-HP terbesar, kembali ke pos untuk pulih saat HP di bawah 35% |
+| Archer | Jarak jauh | 70 | 1 | attack range 420 | Menembak musuh yang paling dekat ke gerbang |
+| Mage | Jarak jauh | 55 | 1 | attack range 340 | Meledakkan kerumunan terpadat, menembus zirah |
 
 ## Mekanisme tempur
 
@@ -23,16 +23,16 @@ Urutan satu serangan: dodge, crit, zirah, lalu pengali dmg yang diterima.
 
 | Unit | Aspd | Dodge | Crit | Efek |
 |---|---|---|---|---|
-| Ksatria | 1,25 | 5% | 10% x1,5 | Atk musuh -25%, 3 dtk |
-| Pemburu | 1,00 | 15% | 25% x2 | Crit: aspd sendiri +40%, 3 dtk |
-| Pemanah | 1,35 | 20% | 20% x1,8 | Aspd musuh -25%, 2 dtk |
-| Penyihir | 0,53 | 10% | 10% x1,5 | Musuh menerima dmg +25%, 4 dtk; teman jarak dekat -20%, 4 dtk |
-| Lendir | 1,00 | - | 5% x1,5 | - |
-| Pelari | 1,40 | 25% | 10% x1,5 | - |
-| Kelelawar | 1,20 | 15% | 10% x1,5 | Aspd karakter -20%, 3 dtk |
-| Raksasa | 0,80 | - | 10% x1,5 | Karakter menerima dmg +25%, 3 dtk |
-| Pelempar | 0,60 | - | 10% x1,5 | Atk karakter -20%, 3 dtk |
-| Raja Lendir | 0,90 | - | 15% x1,5 | Atk musuh di sekitarnya +30%, 5 dtk |
+| Knight | 1,25 | 5% | 10% x1,5 | Atk musuh -25%, 3 dtk |
+| Hunter | 1,00 | 15% | 25% x2 | Crit: aspd sendiri +40%, 3 dtk |
+| Archer | 1,35 | 20% | 20% x1,8 | Aspd musuh -25%, 2 dtk |
+| Mage | 0,53 | 10% | 10% x1,5 | Musuh menerima dmg +25%, 4 dtk; teman jarak dekat -20%, 4 dtk |
+| Slime | 1,00 | - | 5% x1,5 | - |
+| Runner | 1,40 | 25% | 10% x1,5 | - |
+| Bat | 1,20 | 15% | 10% x1,5 | Aspd karakter -20%, 3 dtk |
+| Brute | 0,80 | - | 10% x1,5 | Karakter menerima dmg +25%, 3 dtk |
+| Thrower | 0,60 | - | 10% x1,5 | Atk karakter -20%, 3 dtk |
+| Slime King | 0,90 | - | 15% x1,5 | Atk musuh di sekitarnya +30%, 5 dtk |
 
 Efek sejenis dan searah tidak bertumpuk: diambil yang terkuat dan waktunya diperbarui. Buff dan debuff pada stat yang sama saling mengurangi.
 
@@ -42,26 +42,31 @@ Setelah di-deploy, tiap karakter memilih satu sub class secara gratis. Pilihan i
 
 Isinya ada di `src/skills-data.js` sebagai teks biasa. **Semuanya masih placeholder.** Ganti teksnya, lalu jalankan `npm run skills` untuk melihat bagian yang belum dikenali.
 
+Teks game berbahasa Inggris, jadi isi yang tampil (nama, bonus, efek, pemicu) ditulis dalam bahasa Inggris:
+
 ```
-KELAS: Ksatria
+CLASS: Knight
 
-SUB CLASS: Benteng
-Bonus: HP +20%, tarikan +2
-Cabang: A = Bertahan, B = Menyerang
+SUBCLASS: Bulwark
+Bonus: HP +20%, aggro +2
+Branches: A = Defense, B = Taunt
 
-[A2] Teriakan Perang
-Tipe: aktif
-Syarat: A1 level 2, tidak bisa bersama B2
-Biaya: 2
-Level maks: 1
-Efek: tarikan musuh +3, dmg diterima -20%, selama 5 detik
-Pemicu: otomatis tiap 15 detik
+[B2] War Cry
+Type: active
+Requires: B1 level 2, cannot combine with A2
+Cost: 2
+Max level: 1
+Effect: aggro +3, dmg taken -20%, for 5s
+Trigger: every 15s
 ```
 
-- **Biaya:** 1 poin = 40 emas untuk tiap level (`POINT` di `src/sim.js`).
-- **Efek:** HP, atk, aspd, dodge, crit chance, crit dmg, attack range, tarikan, zirah, gerak, dmg diterima. `dmg 150% atk` memberi dmg langsung. Nilai tiap level dipisah garis miring.
-- **Sasaran** (hanya skill aktif): diri sendiri, `musuh` (yang sedang dilawan), `musuh sekitar` (radius 120), atau `teman` (seluruh tim). Tanpa `selama`, efek berlangsung 5 detik.
-- **Pemicu:** `tiap N detik`, `setiap N serangan`, `saat menyerang`, `saat crit`, `saat dodge`, `saat HP di bawah N%`. Bisa ditambah `jeda N detik` dan `peluang N%`.
+Pembacanya juga menerima kata kunci Indonesia (KELAS, SUB CLASS, Cabang, Tipe, Syarat, Biaya, Level maks, Efek, Pemicu).
+
+
+- **Cost:** 1 poin = 40 emas untuk tiap level (`POINT` di `src/sim.js`).
+- **Effect:** HP, atk, aspd, dodge, crit chance, crit dmg, attack range, aggro (tarikan), armor, move speed, dmg taken. `deal 150% atk` memberi dmg langsung, `heal 5%` memulihkan HP. Nilai tiap level dipisah garis miring.
+- **Sasaran** (hanya skill aktif): diri sendiri, `enemy` (yang sedang dilawan), `nearby enemies` (radius 120), atau `ally`/`allies` (seluruh tim). Tanpa `for Ns`, efek berlangsung 5 detik.
+- **Trigger:** `every Ns`, `every N attacks`, `on attack`, `on crit`, `on dodge`, `when HP below N%`. Bisa ditambah `cooldown Ns` dan `N% chance`.
 - Efek atau pemicu di luar daftar ini perlu ditambahkan di `src/skilltree.js` dan `src/sim.js`.
 
 - `src/sim.js`: aturan, angka, dan gelombang (tanpa DOM). Ubah keseimbangan di sini.

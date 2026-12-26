@@ -1,287 +1,287 @@
-// Sub class tiap kelas beserta skill tree-nya. Cukup ganti teks di bawah; format dan daftar efeknya ada di README.
+// Sub class tiap kelas beserta skill tree-nya. Teks ini tampil di game, jadi tulis dalam bahasa Inggris. Cukup ganti teks di bawah; format dan daftar efeknya ada di README.
 // SEMUA ISI INI MASIH PLACEHOLDER, menunggu rancangan asli dari pemilik proyek.
 (function (root) {
   const SKILL_TEXT = `
-KELAS: Ksatria
+CLASS: Knight
 
-SUB CLASS: Benteng
-Bonus: HP +20%, tarikan +2
-Cabang: A = Bertahan, B = Memancing
+SUBCLASS: Bulwark
+Bonus: HP +20%, aggro +2
+Branches: A = Defense, B = Taunt
 
-[A1] Kulit Baja
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: HP +10% / +20% / +30%
+[A1] Iron Skin
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: HP +10% / +20% / +30%
 
-[A2] Benteng Hidup
-Tipe: aktif
-Syarat: A1 level 2
-Biaya: 2
-Level maks: 1
-Efek: dmg diterima -40% selama 6 detik
-Pemicu: saat HP di bawah 40%, jeda 15 detik
+[A2] Living Fortress
+Type: active
+Requires: A1 level 2
+Cost: 2
+Max level: 1
+Effect: dmg taken -40% for 6s
+Trigger: when HP below 40%, cooldown 15s
 
-[B1] Zirah Tebal
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: zirah +2 / +4 / +6
+[B1] Heavy Armor
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: armor +2 / +4 / +6
 
-[B2] Teriakan Perang
-Tipe: aktif
-Syarat: B1 level 2
-Biaya: 2
-Level maks: 1
-Efek: tarikan musuh +3, dmg diterima -20%, selama 5 detik
-Pemicu: otomatis tiap 15 detik
+[B2] War Cry
+Type: active
+Requires: B1 level 2
+Cost: 2
+Max level: 1
+Effect: aggro +3, dmg taken -20%, for 5s
+Trigger: every 15s
 
-SUB CLASS: Paladin
+SUBCLASS: Paladin
 Bonus: atk +20%, dodge +5%
-Cabang: A = Menyerang, B = Melindungi
+Branches: A = Offense, B = Protection
 
-[A1] Tebasan Tajam
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: atk +15% / +30% / +45%
+[A1] Keen Slash
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +15% / +30% / +45%
 
-[A2] Hantaman Suci
-Tipe: aktif
-Syarat: A1 level 2
-Biaya: 2
-Level maks: 1
-Efek: dmg 150% atk ke musuh sekitar
-Pemicu: setiap 4 serangan
+[A2] Holy Smash
+Type: active
+Requires: A1 level 2
+Cost: 2
+Max level: 1
+Effect: deal 150% atk to nearby enemies
+Trigger: every 4 attacks
 
-[B1] Doa Penyembuh
-Tipe: aktif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: HP teman +4% / +6% / +8%
-Pemicu: otomatis tiap 10 detik
+[B1] Healing Prayer
+Type: active
+Requires: -
+Cost: 1
+Max level: 3
+Effect: heal allies 4% / 6% / 8% HP
+Trigger: every 10s
 
-[B2] Berkah Perisai
-Tipe: aktif
-Syarat: B1 level 2
-Biaya: 2
-Level maks: 1
-Efek: dmg diterima teman -20% selama 5 detik
-Pemicu: otomatis tiap 14 detik
+[B2] Shield Blessing
+Type: active
+Requires: B1 level 2
+Cost: 2
+Max level: 1
+Effect: ally dmg taken -20% for 5s
+Trigger: every 14s
 
-KELAS: Pemburu
+CLASS: Hunter
 
-SUB CLASS: Pengamuk
+SUBCLASS: Berserker
 Bonus: atk +15%, HP +10%
-Cabang: A = Amarah, B = Ketahanan
+Branches: A = Rage, B = Toughness
 
-[A1] Kapak Berat
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: atk +15% / +30% / +45%
+[A1] Heavy Axe
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +15% / +30% / +45%
 
-[A2] Amukan
-Tipe: aktif
-Syarat: A1 level 2
-Biaya: 2
-Level maks: 1
-Efek: atk +50% selama 5 detik
-Pemicu: saat HP di bawah 60%, jeda 12 detik
+[A2] Rampage
+Type: active
+Requires: A1 level 2
+Cost: 2
+Max level: 1
+Effect: atk +50% for 5s
+Trigger: when HP below 60%, cooldown 12s
 
-[B1] Tubuh Kekar
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: HP +10% / +20% / +30%
+[B1] Sturdy Body
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: HP +10% / +20% / +30%
 
-[B2] Haus Darah
-Tipe: aktif
-Syarat: B1 level 2
-Biaya: 2
-Level maks: 1
-Efek: HP +8%
-Pemicu: saat crit, jeda 2 detik
+[B2] Bloodthirst
+Type: active
+Requires: B1 level 2
+Cost: 2
+Max level: 1
+Effect: HP +8%
+Trigger: on crit, cooldown 2s
 
-SUB CLASS: Pembunuh
+SUBCLASS: Assassin
 Bonus: crit chance +10%, dodge +10%
-Cabang: A = Mematikan, B = Lincah
+Branches: A = Lethality, B = Agility
 
-[A1] Titik Vital
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: crit dmg +25% / +50% / +75%
+[A1] Vital Point
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: crit dmg +25% / +50% / +75%
 
-[A2] Insting
-Tipe: pasif
-Syarat: A1 level 2
-Biaya: 2
-Level maks: 1
-Efek: crit chance +15%
+[A2] Instinct
+Type: passive
+Requires: A1 level 2
+Cost: 2
+Max level: 1
+Effect: crit chance +15%
 
-[B1] Langkah Ringan
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: dodge +5% / +10% / +15%
+[B1] Light Step
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: dodge +5% / +10% / +15%
 
-[B2] Serangan Balik
-Tipe: aktif
-Syarat: B1 level 2
-Biaya: 2
-Level maks: 1
-Efek: dmg 150% atk
-Pemicu: saat dodge
+[B2] Counterattack
+Type: active
+Requires: B1 level 2
+Cost: 2
+Max level: 1
+Effect: deal 150% atk to the enemy
+Trigger: on dodge
 
-KELAS: Pemanah
+CLASS: Archer
 
-SUB CLASS: Penembak Jitu
+SUBCLASS: Sharpshooter
 Bonus: crit dmg +40%, attack range +15%
-Cabang: A = Bidikan, B = Kelemahan
+Branches: A = Precision, B = Weakness
 
-[A1] Mata Elang
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: crit chance +8% / +16% / +24%
+[A1] Eagle Eye
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: crit chance +8% / +16% / +24%
 
-[A2] Panah Berat
-Tipe: pasif
-Syarat: A1 level 2
-Biaya: 2
-Level maks: 1
-Efek: atk +30%
+[A2] Heavy Arrow
+Type: passive
+Requires: A1 level 2
+Cost: 2
+Max level: 1
+Effect: atk +30%
 
-[B1] Panah Tajam
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: atk +10% / +20% / +30%
+[B1] Sharp Arrow
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +10% / +20% / +30%
 
-[B2] Titik Lemah
-Tipe: aktif
-Syarat: B1 level 2
-Biaya: 2
-Level maks: 1
-Efek: dmg diterima musuh +20% selama 3 detik
-Pemicu: saat crit
+[B2] Weak Spot
+Type: active
+Requires: B1 level 2
+Cost: 2
+Max level: 1
+Effect: enemy dmg taken +20% for 3s
+Trigger: on crit
 
-SUB CLASS: Penembak Cepat
+SUBCLASS: Quickshot
 Bonus: aspd +20%
-Cabang: A = Kecepatan, B = Hujan Panah
+Branches: A = Speed, B = Arrow Rain
 
-[A1] Tangan Cepat
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: aspd +12% / +24% / +36%
+[A1] Quick Hands
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: aspd +12% / +24% / +36%
 
-[A2] Napas Panjang
-Tipe: aktif
-Syarat: A1 level 2
-Biaya: 2
-Level maks: 1
-Efek: aspd +60% selama 4 detik
-Pemicu: otomatis tiap 12 detik
+[A2] Second Wind
+Type: active
+Requires: A1 level 2
+Cost: 2
+Max level: 1
+Effect: aspd +60% for 4s
+Trigger: every 12s
 
-[B1] Panah Ringan
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: atk +10% / +20% / +30%
+[B1] Balanced Arrow
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +10% / +20% / +30%
 
-[B2] Hujan Panah
-Tipe: aktif
-Syarat: B1 level 2
-Biaya: 2
-Level maks: 1
-Efek: dmg 120% atk ke musuh sekitar
-Pemicu: setiap 5 serangan
+[B2] Arrow Rain
+Type: active
+Requires: B1 level 2
+Cost: 2
+Max level: 1
+Effect: deal 120% atk to nearby enemies
+Trigger: every 5 attacks
 
-KELAS: Penyihir
+CLASS: Mage
 
-SUB CLASS: Penyihir Api
+SUBCLASS: Fire Mage
 Bonus: atk +20%
-Cabang: A = Ledakan, B = Bara
+Branches: A = Explosion, B = Embers
 
-[A1] Mantra Kuat
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: atk +15% / +30% / +45%
+[A1] Strong Spell
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +15% / +30% / +45%
 
-[A2] Ledakan Susulan
-Tipe: aktif
-Syarat: A1 level 2
-Biaya: 2
-Level maks: 1
-Efek: dmg 100% atk ke musuh sekitar
-Pemicu: setiap 3 serangan
+[A2] Aftershock
+Type: active
+Requires: A1 level 2
+Cost: 2
+Max level: 1
+Effect: deal 100% atk to nearby enemies
+Trigger: every 3 attacks
 
-[B1] Api Cepat
-Tipe: pasif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: aspd +8% / +16% / +24%
+[B1] Swift Flame
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: aspd +8% / +16% / +24%
 
-[B2] Badai Api
-Tipe: aktif
-Syarat: B1 level 2
-Biaya: 2
-Level maks: 1
-Efek: aspd +60% selama 5 detik
-Pemicu: otomatis tiap 15 detik
+[B2] Firestorm
+Type: active
+Requires: B1 level 2
+Cost: 2
+Max level: 1
+Effect: aspd +60% for 5s
+Trigger: every 15s
 
-SUB CLASS: Penyihir Es
+SUBCLASS: Ice Mage
 Bonus: attack range +10%, dodge +10%
-Cabang: A = Beku, B = Dukungan
+Branches: A = Frost, B = Support
 
-[A1] Kabut Dingin
-Tipe: aktif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: gerak musuh sekitar -15% / -25% / -35%, selama 3 detik
-Pemicu: setiap 2 serangan
+[A1] Cold Mist
+Type: active
+Requires: -
+Cost: 1
+Max level: 3
+Effect: nearby enemies move speed -15% / -25% / -35%, for 3s
+Trigger: every 2 attacks
 
-[A2] Beku Total
-Tipe: aktif
-Syarat: A1 level 2
-Biaya: 2
-Level maks: 1
-Efek: aspd musuh sekitar -40% selama 3 detik
-Pemicu: setiap 4 serangan
+[A2] Deep Freeze
+Type: active
+Requires: A1 level 2
+Cost: 2
+Max level: 1
+Effect: nearby enemies aspd -40% for 3s
+Trigger: every 4 attacks
 
-[B1] Berkah
-Tipe: aktif
-Syarat: -
-Biaya: 1
-Level maks: 3
-Efek: atk teman +10% / +20% / +30%, selama 5 detik
-Pemicu: otomatis tiap 12 detik
+[B1] Blessing
+Type: active
+Requires: -
+Cost: 1
+Max level: 3
+Effect: ally atk +10% / +20% / +30%, for 5s
+Trigger: every 12s
 
-[B2] Embun Penyembuh
-Tipe: aktif
-Syarat: B1 level 2
-Biaya: 2
-Level maks: 1
-Efek: HP teman +10%
-Pemicu: otomatis tiap 10 detik
+[B2] Healing Dew
+Type: active
+Requires: B1 level 2
+Cost: 2
+Max level: 1
+Effect: heal allies 10% HP
+Trigger: every 10s
 `;
   if (typeof module !== 'undefined' && module.exports) module.exports = SKILL_TEXT;
   else root.SKILL_TEXT = SKILL_TEXT;

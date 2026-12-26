@@ -4,46 +4,49 @@
 
   // Urutan penting: yang lebih spesifik diperiksa lebih dulu.
   const STATS = [
-    ['taken', /dmg (yang )?diterima|damage (yang )?diterima|damage taken/],
+    ['taken', /dmg (yang )?diterima|damage (yang )?diterima|(dmg|damage) taken/],
     ['crit', /crit(ical)?( hit)? (chance|rate)|(peluang|chance) crit/],
     ['critDmg', /crit(ical)?( hit)? (dmg|damage)|(dmg|damage) crit/],
     ['range', /attack range|jarak serang|jangkauan|\brange\b/],
-    ['pull', /tarikan( musuh)?/],
+    ['pull', /tarikan( musuh)?|\baggro\b/],
     ['aspd', /\baspd\b|attack speed|kecepatan serang/],
     ['dodge', /\bdodge\b/],
     ['armor', /\bzirah\b|\barmor\b/],
     ['speed', /kecepatan gerak|move(ment)? speed|\bgerak\b/],
-    ['hit', /^(dmg|damage)\s+[\d.,%\s/]+(dari\s+)?(atk|attack)\b/],
+    ['hit', /^(dmg|damage|deal)\s+[\d.,%\s/]+(dari\s+|of\s+)?(atk|attack)\b/],
     ['atk', /\batk\b|\battack\b|\bdmg\b|\bdamage\b/],
-    ['hp', /\bhp\b|\bpulih/],
+    ['hp', /\bhp\b|\bpulih|\bheal/],
   ];
   const ADDITIVE = ['pull', 'armor']; // ditulis sebagai angka biasa, bukan persen
 
   // "atk +10% / +20%, aspd musuh -15%, selama 5 detik" -> daftar { stat, target, area, values }
   function parseEffect(text) {
     const out = { effects: [], duration: null, unknown: [] };
-    const clean = text.toLowerCase().replace(/selama\s+([\d.,\s/]+?)\s*(detik|dtk)/, (_, n) => { out.duration = n.split('/').map(num); return ''; });
-    for (const raw of clean.split(/,(?!\d)|;|\s+dan\s+/)) {
+    const clean = text.toLowerCase().replace(/(?:selama|\bfor)\s+([\d.,\s/]+?)\s*(detik|dtk|seconds?|secs?|s\b)/, (_, n) => { out.duration = n.split('/').map(num); return ''; });
+    for (const raw of clean.split(/,(?!\d)|;|\s+(?:dan|and)\s+/)) {
       const clause = raw.trim();
       if (!clause) continue;
       const stat = STATS.find(([, re]) => re.test(clause));
       const nums = [...clause.matchAll(/([+-]?)\s*(\d+(?:[.,]\d+)?)\s*(%?)/g)];
       if (!stat || !nums.length) { out.unknown.push(clause); continue; }
-      const [key, re] = stat, down = /turun|berkurang|lebih kecil/.test(clause);
+      const [key, re] = stat, down = /turun|berkurang|lebih kecil|reduced|decreased|lower/.test(clause);
       const values = nums.map(([, sign, n, pct]) => {
         let v = num(n);
         if (pct || !(ADDITIVE.includes(key) || key === 'critDmg')) v /= 100;
         return sign === '-' || (!sign && down) ? -v : v;
       });
       const rest = clause.replace(re, ' ');
-      const target = key === 'hit' || /musuh/.test(rest) ? 'foe' : /teman|sekutu|\btim\b/.test(rest) ? 'ally' : 'self';
-      out.effects.push({ stat: key, target, area: /sekitar|\barea\b|semua musuh/.test(rest), values });
+      const target = key === 'hit' || /musuh|enem(y|ies)/.test(rest) ? 'foe' : /teman|sekutu|\btim\b|\ball(y|ies)\b|\bteam\b/.test(rest) ? 'ally' : 'self';
+      out.effects.push({ stat: key, target, area: /sekitar|\barea\b|semua musuh|nearby|all enemies/.test(rest), values });
     }
     return out;
   }
 
   function parseTrigger(text) {
-    const t = text.toLowerCase(), m = re => (t.match(re) || [])[1];
+    // Istilah Inggris disamakan dulu dengan istilah Indonesia.
+    const t = text.toLowerCase().replace(/\bevery\b/g, 'tiap').replace(/(\d)\s*(?:seconds?|secs?|s)\b/g, '$1 detik').replace(/\battack(s|ing)?\b/g, 'serang')
+      .replace(/\bbelow\b/g, 'di bawah').replace(/\bcooldown\b/g, 'jeda').replace(/([\d.,]+)\s*%\s*chance/g, 'peluang $1%');
+    const m = re => (t.match(re) || [])[1];
     const extra = { gap: num(m(/jeda\s+([\d.,]+)/) || 0), chance: num(m(/peluang\s+([\d.,]+)\s*%/) || 100) / 100 };
     if (m(/(?:se)?tiap\s+(\d+)\s+(?:kali\s+)?serang/)) return { on: 'serang', every: num(m(/(?:se)?tiap\s+(\d+)/)), ...extra };
     if (m(/hp\s+(?:di\s*bawah|<)\s*([\d.,]+)/)) return { on: 'hp', below: num(m(/hp\s+(?:di\s*bawah|<)\s*([\d.,]+)/)) / 100, ...extra, gap: extra.gap || 10 };
@@ -56,15 +59,18 @@
 
   function parseNeeds(text) {
     const needs = [], not = [];
-    for (const part of text.split(/,|;|\s+dan\s+/)) {
+    for (const part of text.split(/,|;|\s+(?:dan|and)\s+/)) {
       const id = (part.match(/\b([A-Z]\d+)\b/i) || [])[1];
       if (!id) continue;
-      if (/tidak/i.test(part)) not.push(id.toUpperCase());
+      if (/tidak|\bnot\b|cannot|can't/i.test(part)) not.push(id.toUpperCase());
       else needs.push({ id: id.toUpperCase(), level: parseInt((part.match(/level\s+(\d+)/i) || [])[1] || 1, 10) });
     }
     return { needs, not };
   }
 
+  const FIELD = { type: 'tipe', require: 'syarat', requires: 'syarat', cost: 'biaya', 'max level': 'level maks', effect: 'efek', trigger: 'pemicu' };
+
+  // Kata kunci boleh berbahasa Inggris (CLASS, SUBCLASS, Effect, ...) atau Indonesia (KELAS, SUB CLASS, Efek, ...).
   // Hasil: { subs: { benteng: { key, name, cls, bonus, effects, branches: [{ id, name, skills }], byId } }, problems: [teks] }
   function parse(text) {
     const subs = {}, problems = [];
@@ -73,7 +79,7 @@
       const line = lineRaw.trim();
       let m;
       if (!line || line.startsWith('```')) continue;
-      if ((m = line.match(/^KELAS\s*:\s*(.+)$/i))) { cls = m[1].trim(); tree = null; skill = null; continue; }
+      if ((m = line.match(/^(?:KELAS|CLASS)\s*:\s*(.+)$/i))) { cls = m[1].trim(); tree = null; skill = null; continue; }
       if ((m = line.match(/^SUB\s*-?\s*(?:CLASS|KELAS)\s*:\s*(.+)$/i))) {
         const name = m[1].trim(), key = name.toLowerCase();
         if (!cls) problems.push(`${name}: tulis KELAS sebelum SUB CLASS`);
@@ -82,7 +88,7 @@
       }
       if (!tree) { problems.push(`Baris sebelum SUB CLASS: "${line}"`); continue; }
       if (!skill && (m = line.match(/^Bonus\s*:\s*(.*)$/i))) { tree.bonus = m[1].trim(); continue; }
-      if ((m = line.match(/^Cabang\s*:\s*(.+)$/i))) { for (const p of m[1].split(',')) { const [k, v] = p.split('='); if (v) tree.names[k.trim().toUpperCase()] = v.trim(); } continue; }
+      if ((m = line.match(/^(?:Cabang|Branch(?:es)?)\s*:\s*(.+)$/i))) { for (const p of m[1].split(',')) { const [k, v] = p.split('='); if (v) tree.names[k.trim().toUpperCase()] = v.trim(); } continue; }
       if ((m = line.match(/^\[([A-Z])(\d+)\]\s*(.*)$/i))) {
         const id = (m[1] + m[2]).toUpperCase();
         if (tree.byId[id]) problems.push(`${tree.name} ${id}: kode dipakai dua kali`);
@@ -90,7 +96,7 @@
         continue;
       }
       if (!skill) { problems.push(`${tree.name}: baris tidak dikenali "${line}"`); continue; }
-      if ((m = line.match(/^(Tipe|Syarat|Biaya|Level maks|Efek|Pemicu)\s*:\s*(.*)$/i))) skill.raw[last = m[1].toLowerCase()] = m[2].trim();
+      if ((m = line.match(/^(Tipe|Syarat|Biaya|Level maks|Efek|Pemicu|Type|Requires?|Cost|Max level|Effect|Trigger)\s*:\s*(.*)$/i))) { last = m[1].toLowerCase(); skill.raw[last = FIELD[last] || last] = m[2].trim(); }
       else if (last) skill.raw[last] += ' ' + line; // sambungan baris sebelumnya
     }
     for (const t of Object.values(subs)) {
@@ -100,7 +106,7 @@
       if (b.effects.some(x => x.target !== 'self' || x.stat === 'hit')) problems.push(`${t.name}: bonus hanya bisa mengubah diri sendiri`);
       for (const s of Object.values(t.byId)) {
         const at = `${t.name} ${s.id}`, r = s.raw, e = parseEffect(r.efek || '');
-        s.active = /aktif/i.test(r.tipe || '');
+        s.active = /aktif|\bactive/i.test(r.tipe || '');
         s.cost = Math.max(1, parseInt(r.biaya, 10) || 1);
         s.max = Math.max(1, parseInt(r['level maks'], 10) || 1);
         Object.assign(s, parseNeeds(r.syarat || ''), { text: r.efek || '', effects: e.effects, duration: e.duration });
@@ -113,7 +119,7 @@
         for (const id of [...s.needs.map(n => n.id), ...s.not]) if (!t.byId[id]) problems.push(`${at}: syarat ${id} tidak ada`);
       }
       const ids = [...new Set(Object.values(t.byId).map(s => s.branch))].sort();
-      t.branches = ids.map(id => ({ id, name: t.names[id] || 'Cabang ' + id, skills: Object.values(t.byId).filter(s => s.branch === id).sort((a, b) => a.order - b.order) }));
+      t.branches = ids.map(id => ({ id, name: t.names[id] || 'Branch ' + id, skills: Object.values(t.byId).filter(s => s.branch === id).sort((a, b) => a.order - b.order) }));
     }
     return { subs, problems };
   }
