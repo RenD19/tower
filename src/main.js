@@ -49,7 +49,7 @@
 
   function dialog(title, text, main, alt, legend) {
     put('dtitle', title); put('dtext', text); put('dmain', main); put('dalt', alt || '');
-    $('dalt').hidden = !alt; $('legend').hidden = !legend; $('dialog').hidden = false; $('dmain').focus();
+    $('dalt').hidden = !alt; $('legend').hidden = $('cheat').hidden = !legend; $('dialog').hidden = false; $('dmain').focus();
   }
   const resume = () => { paused = asking = false; $('dialog').hidden = true; };
   let asking = false; // dialog konfirmasi mengulang dari gelombang 1 sedang terbuka
@@ -58,6 +58,7 @@
   $('dalt').onclick = () => (asking ? resume() : askRestart());
   $('restart').onclick = () => (over ? reset() : askRestart());
   const pause = () => { if (over || paused) return; paused = true; dialog('Paused', 'The game is on hold.', 'Resume', 'Restart', true); };
+  document.querySelectorAll('#cheat button').forEach(b => { b.onclick = () => { S.gold += +b.dataset.gold; save(); }; }); // untuk playtest
   $('pause').onclick = pause;
   document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.phase === 'wave') pause(); });
   $('speed').onclick = () => { speed = speed === 1 ? 2 : 1; };
