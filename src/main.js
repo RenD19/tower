@@ -77,7 +77,7 @@
     const h = hero(), t = Sim.tree(h), box = $('tcols');
     put('tgold', S.gold + ' gold');
     if (!h.sub) return drawSubs(h, box);
-    put('ttitle', t.name + ' skills'); put('tnote', `${HEROES[h.type].name} subclass. Bonus: ${t.bonus}. Placeholder content.`);
+    put('ttitle', t.name + ' skills'); put('tnote', `${HEROES[h.type].name} subclass. Bonus: ${t.bonus}.${t.placeholder ? ' Placeholder content.' : ''}`);
     box.replaceChildren(...t.branches.map(b => {
       const col = el('div', 'col'); col.append(el('h2', '', b.name));
       for (const s of b.skills) {
@@ -90,7 +90,7 @@
       }
       return col;
     }));
-    box.style.gridTemplateColumns = `repeat(${Math.max(1, t.branches.length)}, minmax(0, 1fr))`;
+    const n = t.branches.length; box.style.gridTemplateColumns = `repeat(${n > 3 ? 2 : Math.max(1, n)}, minmax(0, 1fr))`; // 4 cabang jadi 2 x 2 supaya muat di HP
     const s = t.byId[picked]; $('tinfo').hidden = !s;
     if (!s) return;
     const why = Sim.blocked(S, h, s.id);
@@ -177,7 +177,7 @@
     $('detail').hidden = !h || !!ui.place; $('cards').hidden = !$('detail').hidden;
     if (h) {
       put('hname', h.sub ? Sim.tree(h).name : HEROES[h.type].name); put('hact', h.act); put('hrule', HEROES[h.type].skill); battle(h);
-      put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, aggro ${Sim.pulledBy(S, h)}/${Sim.pullMax(h)}, ${reachText(h.type, Sim.def(h))}`);
+      put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, aggro ${Sim.pulledBy(S, h)}/${Sim.pullMax(h)}, ${reachText(h.type, Sim.def(h))}${Sim.def(h).targets > 1 ? `, ${Sim.def(h).targets} targets` : ''}`);
       put('up', h.sub ? 'Skill tree' : 'Pick subclass');
       put('sell', `Sell ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Cancel' : 'Move post'); $('move').disabled = !Sim.canMove(S, h);
     }
@@ -217,7 +217,7 @@
 
   // Permainan yang sedang berjalan tetap lanjut saat halaman artifact diperbarui.
   const hot = window.claude?.hot;
-  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 5; Sim.refresh(S); if (old) say('Subclasses are here. Your skill gold was refunded, so pick a subclass for each character.', 8); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
+  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 5, lost = S.heroes.filter(h => h.sub).length; Sim.refresh(S); if (S.heroes.filter(h => h.sub).length < lost) say('The Archer has new subclasses. Your skill gold was refunded, so pick again.', 8); if (old) say('Subclasses are here. Your skill gold was refunded, so pick a subclass for each character.', 8); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
   hot?.snapshot?.(() => ({ S, speed }));
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
   window.__game = { get S() { return S; }, ui };

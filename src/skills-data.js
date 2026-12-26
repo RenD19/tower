@@ -1,10 +1,12 @@
 // Sub class tiap kelas beserta skill tree-nya. Teks ini tampil di game, jadi tulis dalam bahasa Inggris. Cukup ganti teks di bawah; format dan daftar efeknya ada di README.
-// SEMUA ISI INI MASIH PLACEHOLDER, menunggu rancangan asli dari pemilik proyek.
+// Archer memakai rancangan asli. Sub class dengan "Status: placeholder" masih menunggu rancangan.
+// Code: menunjuk aturan khusus di sim.js (SPECIAL); angkanya di sini harus sama dengan yang tertulis di Effect.
 (function (root) {
   const SKILL_TEXT = `
 CLASS: Knight
 
 SUBCLASS: Bulwark
+Status: placeholder
 Bonus: HP +20%, aggro +2
 Branches: A = Defense, B = Taunt
 
@@ -39,6 +41,7 @@ Effect: aggro +3, dmg taken -20%, for 5s
 Trigger: every 15s
 
 SUBCLASS: Paladin
+Status: placeholder
 Bonus: atk +20%, dodge +5%
 Branches: A = Offense, B = Protection
 
@@ -73,9 +76,10 @@ Max level: 1
 Effect: ally dmg taken -20% for 5s
 Trigger: every 14s
 
-CLASS: Hunter
+CLASS: Fighter
 
 SUBCLASS: Berserker
+Status: placeholder
 Bonus: atk +15%, HP +10%
 Branches: A = Rage, B = Toughness
 
@@ -110,6 +114,7 @@ Effect: HP +8%
 Trigger: on crit, cooldown 2s
 
 SUBCLASS: Assassin
+Status: placeholder
 Bonus: crit chance +10%, dodge +10%
 Branches: A = Lethality, B = Agility
 
@@ -144,76 +149,152 @@ Trigger: on dodge
 
 CLASS: Archer
 
-SUBCLASS: Sharpshooter
-Bonus: crit dmg +40%, attack range +15%
-Branches: A = Precision, B = Weakness
+SUBCLASS: Inferno Hunter
+Bonus: atk +20%, heal 3% HP per kill
+Branches: A = Demon Pact, B = Barrage, C = Fire Arrows, D = Magic Arrows
 
-[A1] Eagle Eye
+[A1] Demon Eye
 Type: passive
 Requires: -
 Cost: 1
-Max level: 3
-Effect: crit chance +8% / +16% / +24%
+Max level: 2
+Effect: targets +1 / +2, attack range +50 / +100
 
-[A2] Heavy Arrow
-Type: passive
-Requires: A1 level 2
-Cost: 2
-Max level: 1
-Effect: atk +30%
-
-[B1] Sharp Arrow
-Type: passive
-Requires: -
-Cost: 1
-Max level: 3
-Effect: atk +10% / +20% / +30%
-
-[B2] Weak Spot
+[A2] Blood Pact
 Type: active
-Requires: B1 level 2
+Requires: A1 level 1
 Cost: 2
-Max level: 1
-Effect: enemy dmg taken +20% for 3s
-Trigger: on crit
+Max level: 2
+Effect: one ally loses 20% HP, then you and that ally gain atk +50% / +100% for 10s
+Trigger: every 20s
+Code: bloodPact cost=20% atk=50%/100% secs=10
 
-SUBCLASS: Quickshot
-Bonus: aspd +20%
-Branches: A = Speed, B = Arrow Rain
-
-[A1] Quick Hands
+[B1] Reckless Aim
 Type: passive
 Requires: -
 Cost: 1
 Max level: 3
-Effect: aspd +12% / +24% / +36%
+Effect: each attack: 70% chance for crit chance +10% / +15% / +25%, otherwise crit chance -10%
+Code: recklessAim chance=70% up=10%/15%/25% down=10%
 
-[A2] Second Wind
+[B2] Wild Barrage
 Type: active
-Requires: A1 level 2
-Cost: 2
-Max level: 1
-Effect: aspd +60% for 4s
+Requires: B1 level 2, cannot combine with A2
+Cost: 3
+Max level: 2
+Effect: next 3 / 4 attacks: 70% chance for atk +30% / +50%, otherwise atk -20%
 Trigger: every 12s
+Code: wildBarrage chance=70% up=30%/50% down=20% attacks=3/4
 
-[B1] Balanced Arrow
+[C1] Ember Trail
 Type: passive
 Requires: -
 Cost: 1
 Max level: 3
-Effect: atk +10% / +20% / +30%
+Effect: slain enemies leave a burning area for 2s / 3s / 5s
+Code: emberTrail secs=2/3/5 dps=30% radius=45
 
-[B2] Arrow Rain
+[C2] Fire Arrow
 Type: active
-Requires: B1 level 2
+Requires: C1 level 2
 Cost: 2
-Max level: 1
-Effect: deal 120% atk to nearby enemies
+Max level: 2
+Effect: hits every enemy in the arrow's path for 150% / 220% atk and burns them for 5s
+Trigger: every 8 attacks
+Code: fireArrow dmg=150%/220% secs=5 dps=20%
+
+[D1] Open Wound
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: each hit makes the enemy take +1% / +2% dmg, up to 25 stacks
+Code: openWound per=1%/2% max=25
+
+[D2] Magic Arrows
+Type: active
+Requires: D1 level 1, cannot combine with C2
+Cost: 3
+Max level: 2
+Effect: fires 4 / 5 extra arrows for 20% / 30% atk each, costs 1% of own HP
+Trigger: every attack, when HP above 50%
+Code: extraArrows count=4/5 dmg=20%/30% cost=1% magic=1
+
+SUBCLASS: Ranger
+Bonus: targets +2, atk -10%
+Branches: A = Multishot, B = Focus, C = Ricochet, D = Arrow Rain
+
+[A1] Multishot
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: targets +1 / +2
+
+[A2] Rapid Volley
+Type: active
+Requires: A1 level 1
+Cost: 2
+Max level: 2
+Effect: fires 5 extra arrows for 20% / 30% atk each
+Trigger: every attack, 30% chance
+Code: extraArrows count=5 dmg=20%/30%
+
+[B1] Concentration
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: each attack grants atk +1% for 4s, up to 25 / 50 stacks
+Code: concentration per=1% max=25/50 secs=4
+
+[B2] Pinning Arrow
+Type: active
+Requires: B1 level 1, cannot combine with A2
+Cost: 3
+Max level: 2
+Effect: hits the current target for 150% / 220% atk and pins it in place for 2s
 Trigger: every 5 attacks
+Code: pinningArrow dmg=150%/220% secs=2
+
+[C1] Ricochet
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: attacks bounce to 1 / 2 other enemies for 30% atk each
+Code: ricochet count=1/2 dmg=30%
+
+[C2] Piercing Ricochet
+Type: active
+Requires: C1 level 1
+Cost: 2
+Max level: 2
+Effect: an arrow bounces to 3 / 4 enemies for 80% / 120% atk, piercing 1 extra enemy per bounce
+Trigger: every 6 attacks
+Code: piercingRicochet count=3/4 dmg=80%/120%
+
+[D1] Slowing Arrow
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: each hit lowers enemy move speed by 10% / 20% for 2s
+Code: slowingArrow slow=10%/20% secs=2
+
+[D2] Arrow Rain
+Type: active
+Requires: D1 level 1, cannot combine with C2
+Cost: 3
+Max level: 2
+Effect: strikes a random area for 100% / 150% atk and lowers move speed by 50% for 3s
+Trigger: every 12s
+Code: arrowRain dmg=100%/150% slow=50% secs=3 radius=90
 
 CLASS: Mage
 
 SUBCLASS: Fire Mage
+Status: placeholder
 Bonus: atk +20%
 Branches: A = Explosion, B = Embers
 
@@ -248,6 +329,7 @@ Effect: aspd +60% for 5s
 Trigger: every 15s
 
 SUBCLASS: Ice Mage
+Status: placeholder
 Bonus: attack range +10%, dodge +10%
 Branches: A = Frost, B = Support
 

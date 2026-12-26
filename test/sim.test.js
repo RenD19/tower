@@ -264,7 +264,7 @@ test('Sub class: hanya milik kelasnya, sekali pilih, dan tidak boleh sama dalam 
   assert.equal(Sim.chooseSub(S, k.id, 'paladin'), false);
   const k2 = Sim.buy(S, 'ksatria', 100, 400);
   assert.equal(Sim.chooseSub(S, k2.id, 'bulwark'), false); assert.ok(Sim.chooseSub(S, k2.id, 'paladin'));
-  assert.equal(Sim.buy(S, 'ksatria', 400, 400), null); assert.ok(Sim.chooseSub(S, a.id, 'sharpshooter'));
+  assert.equal(Sim.buy(S, 'ksatria', 400, 400), null); assert.ok(Sim.chooseSub(S, a.id, 'ranger'));
   Sim.sell(S, k.id); const k3 = Sim.buy(S, 'ksatria', 400, 400); assert.ok(Sim.chooseSub(S, k3.id, 'bulwark')); // dijual, jadi bebas lagi
 });
 test('Setiap sub class memakai pohonnya sendiri', () => {
@@ -282,8 +282,8 @@ test('Setiap skill aktif di semua sub class benar-benar aktif dalam pertarungan'
   for (const type of Object.keys(Sim.HEROES)) for (const sub of Sim.subsOf(type)) for (const s of Object.values(sub.byId).filter(s => s.active)) {
     const { S, h } = arena(type); Sim.spawn(S, 'pelari', h.x, h.y - 50); const e = S.enemies[0];
     const low = s.trigger.on !== 'hp' ? 9e5 : type === 'pemburu' ? 5e5 : 3e5;
-    e.hp = e.maxHp = 1e9; h.sub = sub.key; h.skills = { [s.id]: s.max }; h.maxHp = 1e6; h.hp = low;
-    let seen = false; run(S, 30, () => { h.hp = low; seen = seen || S.fx.some(f => f.k === 'skill' && f.name === s.name); });
+    e.hp = e.maxHp = 1e9; Sim.buy(S, 'ksatria', 60, 400); h.sub = sub.key; h.skills = { [s.id]: s.max }; h.maxHp = 1e6; h.hp = low;
+    let seen = false; run(S, 30, () => { h.hp = low; seen = seen || !!(h.casts && h.casts[s.id]); });
     assert.ok(seen, `${sub.name} ${s.id}`);
   }
 });
@@ -296,6 +296,71 @@ test('Simpanan sebelum sub class: emas skill kembali dan karakter berlebih dijua
   const a = S.heroes[1]; a.skills = { A1: 2 }; a.spent = 80;
   S.heroes.push({ ...a, id: 91, free: false, skills: {}, spent: 50, px: 90, x: 90 }, { ...a, id: 92, free: false, skills: {}, spent: 50, px: 420, x: 420 });
   Sim.refresh(S); assert.equal(S.heroes.length, 3); assert.equal(S.gold, 130); assert.ok(S.heroes.every(h => h.sub === '' && !Object.keys(h.skills).length));
+});
+// ---- Skill Archer ----
+// Archer di panggung tengah melawan musuh diam ber-HP besar di posisi tertentu.
+function range(sub, skills, spots) {
+  const { S, h } = arena('pemanah', 255, 575); h.sub = sub; h.skills = skills; h.maxHp = Sim.def(h).hp; h.hp = h.maxHp;
+  for (const [x, y] of spots) Sim.spawn(S, 'lendir', x, y);
+  for (const e of S.enemies) { e.hp = e.maxHp = 1e7; e.fx = [{ k: 'root', v: -1, t: 1e6, id: 'uji' }]; }
+  return { S, h, e: S.enemies };
+}
+const LINE = [[255, 400], [255, 340], [255, 280], [255, 220], [255, 180]];
+const lostHp = e => e.maxHp - e.hp;
+test('Bonus dan target: Inferno Hunter 1 + 2, Ranger 3 + 2, attack range tambahan bersifat datar', () => {
+  const hit = (sub, skills) => { const { S, h, e } = range(sub, skills, LINE); run(S, 1.6); return [e.filter(e => lostHp(e) > 0).length, Sim.def(h)]; };
+  assert.equal(hit('inferno hunter', {})[0], 1); const [n, d] = hit('inferno hunter', { A1: 2 }); assert.equal(n, 3); assert.equal(d.range, 520); near(d.dmg, 9 * 1.2, 0.01);
+  assert.equal(hit('ranger', {})[0], 3); assert.equal(hit('ranger', { A1: 2 })[0], 5); near(hit('ranger', {})[1].dmg, 9 * 0.9, 0.01);
+});
+test('Inferno Hunter memulihkan 3% HP tiap membunuh', () => {
+  const { S, h, e } = range('inferno hunter', {}, [[255, 400]]); e[0].hp = 1; h.hp = 30; run(S, 4);
+  assert.equal(S.kills, 1); near(h.hp, 30 + 70 * 0.03, 0.01);
+});
+test('Blood Pact: teman kehilangan 20% HP, keduanya mendapat atk', () => {
+  const { S, h } = range('inferno hunter', { A2: 2 }, [[255, 400]]), k = Sim.buy(S, 'ksatria', 60, 500); k.hp = k.maxHp = 1000; run(S, 0.1);
+  near(k.hp, 800, 1); for (const u of [h, k]) near(Sim.mult(u, 'atk'), 2, 0.01);
+  k.hp = 100; h.timers = {}; run(S, 0.1); assert.ok(k.hp >= 100 - 1); // tidak mengorbankan teman yang akan pingsan
+});
+test('Reckless Aim dan Wild Barrage mengubah serangan sesuai peluang', () => {
+  const sample = skills => { const { S, h } = range('inferno hunter', skills, [[255, 400]]); const seen = []; let last = 0; run(S, 600, () => { for (const s of S.shots) if (!s.logged) { s.logged = true; seen.push(s.a); } h.hp = h.maxHp; }); return seen; };
+  const aim = sample({ B1: 3 }).map(a => +a.crit.toFixed(2)); near(aim.filter(c => c === 0.45).length / aim.length, 0.7, 0.06); assert.ok(aim.every(c => c === 0.45 || c === 0.1));
+  const wild = sample({ B2: 2 }).map(a => +(a.dmg / 10.8).toFixed(2)); assert.ok(wild.every(m => [1, 1.5, 0.8].includes(m))); assert.ok(wild.includes(1.5) && wild.includes(0.8) && wild.includes(1));
+});
+test('Ember Trail meninggalkan api yang melukai musuh lain', () => {
+  const { S, e } = range('inferno hunter', { C1: 3 }, [[255, 400], [270, 395]]); e[0].hp = 1; const other = e[1]; run(S, 1.2);
+  assert.equal(S.fires.length, 1); near(S.fires[0].t, 5, 1.2); const before = lostHp(other); run(S, 0.6); assert.ok(lostHp(other) > before); run(S, 5); assert.equal(S.fires.length, 0);
+});
+test('Fire Arrow menembus semua musuh di jalurnya dan membakar 5 detik', () => {
+  const { S, h, e } = range('inferno hunter', { C2: 1 }, [...LINE, [60, 300]]); h.counts = { C2: 7 }; run(S, 1.6);
+  assert.ok(e.slice(0, 5).every(e => e.burn)); assert.ok(!e[5].burn); assert.equal(lostHp(e[5]), 0); run(S, 5); assert.ok(!e[4].burn);
+});
+test('Open Wound menumpuk sampai 25 dan berlaku untuk semua dmg', () => {
+  const { S, e } = range('inferno hunter', { D1: 2, D2: 2 }, [[255, 400]]); run(S, 12); near(Sim.mult(e[0], 'taken'), 1.5, 0.001);
+});
+test('Magic Arrows: 5 panah tambahan, memakai 1% HP, berhenti di 50% HP', () => {
+  const { S, h } = range('inferno hunter', { D2: 2 }, [[255, 400]]); run(S, 0.02); assert.equal(S.shots.length, 6); near(h.hp, 70 * 0.99, 0.01);
+  run(S, 90); assert.ok(h.hp >= 70 * 0.49 && h.hp <= 70 * 0.5);
+});
+test('Rapid Volley aktif sekitar 30% serangan', () => {
+  const { S, h } = range('ranger', { A2: 1 }, [[255, 400]]); let n = 0, was = 0; run(S, 400, () => { if (h.swing > was) n++; was = h.swing; }); near(h.casts.A2 / n, 0.3, 0.07);
+});
+test('Concentration menumpuk sampai batasnya dan habis setelah 4 detik tanpa menyerang', () => {
+  const { S, h, e } = range('ranger', { B1: 2 }, [[255, 400]]); run(S, 60); near(Sim.mult(h, 'atk'), 1.5, 0.001); e[0].hp = 0; run(S, 4.2); assert.equal(Sim.mult(h, 'atk'), 1);
+});
+test('Pinning Arrow menghentikan musuh yang dilawan selama 2 detik', () => {
+  const { S, h, e } = range('ranger', { B2: 1 }, [[255, 300]]); e[0].fx = []; h.counts = { B2: 4 };
+  let still = 0, y = e[0].y; run(S, 4, () => { if (e[0].y === y) still++; y = e[0].y; }); near(still / 60, 2, 0.1);
+});
+test('Ricochet dan Piercing Ricochet mengenai musuh di luar target utama', () => {
+  const near4 = [[255, 400], [300, 330], [210, 270], [300, 215], [215, 175]];
+  const count = (skills, prep) => { const { S, h, e } = range('ranger', skills, near4); if (prep) h.counts = { C2: 5 }; run(S, 1.1); return e.filter(e => lostHp(e) > 0).length; };
+  assert.equal(count({}), 3); assert.ok(count({ C1: 1 }) >= 4);
+  const one = range('inferno hunter', {}, near4); one.h.sub = 'ranger'; one.h.skills = { C2: 2 }; one.h.counts = { C2: 5 }; let shots = 0; const seen = new Set();
+  run(one.S, 2, () => { for (const s of one.S.shots) if (s.bounce) (s.seen || []).forEach(x => seen.add(x)); }); assert.equal(seen.size, 5);
+});
+test('Slowing Arrow dan Arrow Rain memperlambat musuh', () => {
+  const a = range('ranger', { D1: 2 }, [[255, 400]]); run(a.S, 1); near(Sim.mult(a.e[0], 'speed'), 0.8, 0.001);
+  const b = range('ranger', { D2: 2 }, [[255, 400], [265, 390]]); run(b.S, 0.1); assert.ok(b.h.casts.D2); near(Sim.mult(b.e.find(e => lostHp(e) > 0) || b.e[0], 'speed'), 0.5, 0.001);
 });
 test('Keseimbangan: campuran menang, satu jenis jarak dekat kalah', () => {
   const mix = [1, 2, 3].map(s => play(['penyihir', 'pemburu'], s).phase);

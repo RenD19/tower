@@ -35,7 +35,7 @@ const Render = (() => {
       c.save(); c.translate(8, -9); c.rotate(-0.5 + sw * 2.4); stroke([[0, 5], [0, -18]], '#7a4a22', 3.4); poly([[-1, -20], [9, -23], [11, -14], [8, -8], [-1, -11]], '#dfe8ec', 1.8); c.restore();
     },
     pemanah(h, sw) {
-      body(tint(h, '#f0a51e', '#3f8f3a', '#3aa0c9'), h.walk);
+      body(tint(h, '#f0a51e', '#8a1f2e', '#3f8f3a'), h.walk);
       poly([[-10, -19], [-7, -29], [2, -32], [10, -22], [3, -25], [-3, -23]], '#c26d0c', 1.8);
       c.save(); c.translate(9, -10);
       c.beginPath(); c.arc(-3, 0, 11, -1.15, 1.15); c.strokeStyle = LINE; c.lineWidth = 4.4; c.stroke(); c.strokeStyle = '#8a4b1d'; c.lineWidth = 2.2; c.stroke();
@@ -154,6 +154,10 @@ const Render = (() => {
     c.fillStyle = 'rgba(255,255,255,.17)'; c.fillRect(-W, y, W * 3, GATE - y);
     if (HEROES[type].advance < GATE) { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y); c.lineTo(W * 2, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label(HEROES[type].name + ' advance limit', W / 2, y - 7, 17, '#fff'); }
   }
+  function flame(x, y, k, t) {
+    const h = (13 + Math.sin(t) * 3) * k;
+    poly([[x - 5 * k, y], [x - 4 * k, y - h * .5], [x, y - h], [x + 4 * k, y - h * .5], [x + 5 * k, y]], '#f0641e'); poly([[x - 2.4 * k, y], [x, y - h * .55], [x + 2.4 * k, y]], '#ffd35c');
+  }
   // Panggung kayu untuk karakter jarak jauh.
   function platform(x, y) {
     dot(x, y + 14, 36, 11, 'rgba(43,29,46,.28)');
@@ -181,6 +185,12 @@ const Render = (() => {
       }
       if (ui.at) { const p = at || ui.at; dot(p.x, p.y, 16, 7, at ? '#7ff06a' : '#ff6a3d', 1.6); }
     }
+    for (const f of S.fires || []) { // api dari Ember Trail
+      c.globalAlpha = Math.min(1, f.t * 2);
+      dot(f.x, f.y, f.r, f.r * .55, 'rgba(240,106,30,.4)');
+      for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; flame(f.x + Math.cos(a) * f.r * .55, f.y + Math.sin(a) * f.r * .3, 1, S.t * 9 + i * 2); }
+      c.globalAlpha = 1;
+    }
     for (const h of S.heroes) { // penanda pos
       const on = h === sel;
       if (Sim.isRange(h.type) && !on) continue;
@@ -205,6 +215,7 @@ const Render = (() => {
       }
       sprite(c, o.type, o, S.t);
       c.restore();
+      if (o.burn) { flame(o.x - r * .5, o.y + 2, .9, S.t * 10); flame(o.x + r * .5, o.y + 2, .9, S.t * 11 + 2); }
       if (hero) {
         const top = o.y - (o.type === 'penyihir' ? 64 : 52);
         bar(o.x, top, 30, o.hp / o.maxHp, o.hp < o.maxHp * .35 ? '#ff6a3d' : '#7ff06a');
@@ -219,13 +230,15 @@ const Render = (() => {
     }
     for (const h of S.heroes) if (h.ko) { shadow(h.px, h.py, 9); label(Math.ceil(h.ko), h.px, h.py + 6, 22, '#fff'); }
     for (const s of S.shots) {
-      if (s.k === 'panah') { const x = Math.cos(s.dir || 0) * 7, y = Math.sin(s.dir || 0) * 7; stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], LINE, 3.4); stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], '#fff3d6', 1.6); }
+      if (s.k === 'panah') { const k = s.big ? 1.7 : s.small ? .75 : 1, x = Math.cos(s.dir || 0) * 7 * k, y = Math.sin(s.dir || 0) * 7 * k; stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], LINE, 3.4 * k); stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], s.magic ? '#ff7ad9' : s.big ? '#ffd35c' : '#fff3d6', 1.6 * k); }
+      else if (s.k === 'api') { const x = Math.cos(s.dir || 0), y = Math.sin(s.dir || 0); stroke([[s.x - x * 34, s.y - y * 34], [s.x, s.y]], 'rgba(240,100,30,.5)', 14); stroke([[s.x - x * 20, s.y - y * 20], [s.x + x * 6, s.y + y * 6]], '#ffd35c', 5); }
       else if (s.k === 'sihir') { dot(s.x, s.y, 7, null, 'rgba(95,240,224,.5)'); dot(s.x, s.y, 4.2, null, '#5ff0e0', 1.6); }
       else dot(s.x, s.y, 4.5, null, '#8f8a86', 1.6);
     }
     for (const f of S.fx) {
       const p = f.t / .6; c.globalAlpha = 1 - p;
-      if (f.k === 'num') label(f.crit ? f.n + '!' : f.n, f.x, f.y - p * 18, f.crit ? 25 : 15, f.foe ? '#ff8a6b' : f.crit ? '#ffd35c' : '#fff');
+      if (f.k === 'num') label(f.crit ? f.n + '!' : f.n, f.x, f.y - p * 18, f.crit ? 25 : 15, f.fire ? '#ffb04a' : f.foe ? '#ff8a6b' : f.crit ? '#ffd35c' : '#fff');
+      else if (f.k === 'rain') { dot(f.x, f.y, f.r, f.r * .7, 'rgba(255,255,255,.25)'); for (let i = 0; i < 14; i++) { const x = f.x + Math.cos(i * 2.4) * f.r * Math.sqrt(i / 14), y = f.y + Math.sin(i * 2.4) * f.r * .7 * Math.sqrt(i / 14) - (1 - Math.min(1, p * 2)) * 70; stroke([[x, y - 18], [x, y]], LINE, 3.4); stroke([[x, y - 18], [x, y]], '#fff3d6', 1.6); } }
       else if (f.k === 'skill') label(f.name, f.x, f.y - p * 14, 16, '#5ff0e0');
       else if (f.k === 'heal') label('+' + f.n, f.x, f.y - p * 18, 16, '#8df07a');
       else if (f.k === 'dodge') label('Dodge', f.x, f.y - p * 18, 16, '#bfe9ff');

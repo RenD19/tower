@@ -73,3 +73,4 @@ footer>#detail{position:absolute;bottom:0;left:0;right:0;height:auto;min-height:
 .sub canvas{width:86px;height:80px}
 .sub+.sub{margin-top:0}
 .sub+.sub::before{display:none}
+#teffect::first-letter{text-transform:uppercase}

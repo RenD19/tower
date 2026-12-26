@@ -16,6 +16,8 @@
   //   atk   : dmg yang diberikan     (+ buff, - debuff)
   //   aspd  : kecepatan serang       (+ buff, - debuff)
   //   taken : dmg yang diterima      (- buff, + debuff)
+  //   root  : tidak bisa bergerak
+  // Tumpukan (id: 'focus', 'wound') dihitung terpisah dari efek biasa.
   // Efek sejenis dan searah tidak bertumpuk: diambil yang terkuat dan waktunya diperbarui.
   // Buff dan debuff pada stat yang sama saling mengurangi.
   const isBuff = f => (f.k === 'taken' ? f.v < 0 : f.v > 0);
@@ -33,15 +35,15 @@
       skill: 'Hits lower enemy atk by 25% for 3s.',
     },
     pemburu: {
-      name: 'Hunter', kind: 'melee', cost: 90, hp: 130, dmg: 26, aspd: 1, dodge: 0.15, crit: 0.25, critDmg: 2,
+      name: 'Fighter', kind: 'melee', cost: 90, hp: 130, dmg: 26, aspd: 1, dodge: 0.15, crit: 0.25, critDmg: 2,
       speed: 88, reach: 30, pull: 2, advance: Infinity, onCrit: { k: 'aspd', v: 0.4, t: 3 },
       rule: 'Chases the ground enemy with the most HP anywhere. Recovers at its post when HP drops below 35%.',
       skill: 'Each crit raises its own aspd by 40% for 3s.',
     },
     pemanah: {
       name: 'Archer', kind: 'range', cost: 50, hp: 70, dmg: 9, aspd: 1.35, dodge: 0.2, crit: 0.2, critDmg: 1.8,
-      speed: 74, range: 420, pull: 1, inflict: { k: 'aspd', v: -0.25, t: 2 },
-      rule: 'Holds its platform and shoots the enemy closest to the gate.',
+      speed: 74, range: 420, pull: 1, targets: 1, killHeal: 0, inflict: { k: 'aspd', v: -0.25, t: 2 },
+      rule: 'Holds its platform and shoots the enemies closest to the gate.',
       skill: 'Arrows lower enemy aspd by 25% for 2s.',
     },
     penyihir: {
@@ -75,7 +77,7 @@
     [['raksasa', 8, 2.4, 0], ['kelelawar', 13, 0.8, 5], ['pelempar', 6, 1.6, 9]],
     [['lendir', 15, 0.8, 0], ['raja', 1, 1, 6], ['raksasa', 5, 4, 9], ['kelelawar', 13, 1.1, 12]],
   ];
-  const hpScale = n => Math.pow(1.065, n - 1);
+  const hpScale = n => Math.pow(1.11, n - 1);
 
   // Garis batas maju tiap kelas (koordinat y; makin kecil makin jauh dari gerbang).
   const isRange = type => HEROES[type].kind === 'range';
@@ -110,19 +112,22 @@
     syncHp(h, true);
     return true;
   }
+  const argsAt = (code, level) => Object.fromEntries(Object.entries(code.args).map(([k, v]) => [k, at(v, level)]));
   const cache = new Map();
   // Angka dasar kelas ditambah bonus sub class dan semua skill pasif yang sudah dipelajari.
   function def(h) {
     if (!HEROES[h.type]) return ENEMIES[h.type];
     const key = h.type + '|' + (h.sub || '') + JSON.stringify(h.skills || {});
     if (cache.has(key)) return cache.get(key);
-    const d = { taken: 1, armor: 0, ...HEROES[h.type] };
+    const d = { taken: 1, armor: 0, codes: {}, ...HEROES[h.type] };
     const passive = Object.entries(h.skills || {}).map(([id, level]) => [tree(h).byId[id], level]).filter(([s]) => s && !s.active);
     for (const [s, level] of [[tree(h), 1], ...passive]) {
+      if (s.code) d.codes[s.code.name] = argsAt(s.code, level);
       for (const e of s.effects) {
         const v = at(e.values, level);
-        if (e.stat === 'atk') d.dmg *= 1 + v;
-        else if (['dodge', 'crit', 'critDmg', 'pull', 'armor'].includes(e.stat)) d[e.stat] += v;
+        if (e.flat) d[e.stat] += v;
+        else if (e.stat === 'atk') d.dmg *= 1 + v;
+        else if (['dodge', 'crit', 'critDmg', 'pull', 'armor', 'targets', 'killHeal'].includes(e.stat)) d[e.stat] = (d[e.stat] || 0) + v;
         else if (d[e.stat]) d[e.stat] *= 1 + v;
       }
     }
@@ -264,7 +269,7 @@
   const mult = (u, k) => Math.max(0.2, (u.fx || []).reduce((m, f) => (f.k === k ? m + f.v : m), 1));
   function addEffect(u, e) {
     u.fx = u.fx || [];
-    const old = u.fx.find(f => f.k === e.k && f.v > 0 === e.v > 0);
+    const old = u.fx.find(f => f.k === e.k && f.id === e.id && f.v > 0 === e.v > 0);
     if (!old) return void u.fx.push({ ...e });
     if (Math.abs(e.v) > Math.abs(old.v)) old.v = e.v;
     old.t = Math.max(old.t, e.t);
@@ -293,21 +298,123 @@
     }
     const crit = rand(S) < a.crit;
     let n = a.dmg * (crit ? a.critDmg : 1);
-    if (!a.magic) n = Math.max(2, n - (d.armor || 0) - plus(u, 'armor'));
+    if (!a.magic) n = Math.max(Math.min(2, n), n - (d.armor || 0) - plus(u, 'armor'));
     n = Math.max(1, Math.round(n * (d.taken || 1) * mult(u, 'taken')));
     u.hp -= n; u.hurt = 0.14;
     if (!hero || crit) fx(S, { k: 'num', x: u.x, y: top, n, crit, foe: hero });
     if (a.inflict) addEffect(u, a.inflict);
-    if (u.hp <= 0) fall(S, u, d, hero);
+    if (by && a.arrow && u.hp > 0) arrowHit(u, def(by).codes);
+    if (u.hp <= 0) fall(S, u, d, hero, by);
     if (!by || a.skill) return; // dmg dari skill tidak memicu skill lain
     if (crit && def(by).onCrit) addEffect(by, def(by).onCrit);
     if (crit) trigger(S, by, 'crit', u);
   }
-  function fall(S, u, d, hero) {
+  // Dmg terus-menerus dari api: tidak bisa di-dodge atau crit dan menembus zirah.
+  function scorch(S, u, n, byId) {
+    if (u.hp <= 0) return;
+    n = Math.max(1, Math.round(n * mult(u, 'taken')));
+    u.hp -= n;
+    fx(S, { k: 'num', x: u.x, y: u.y - def(u).r - 8, n, fire: true });
+    if (u.hp <= 0) fall(S, u, def(u), false, S.heroes.find(h => h.id === byId && !h.ko));
+  }
+  function fall(S, u, d, hero, by) {
+    if (by && !hero) {
+      const b = def(by), trail = b.codes.emberTrail;
+      if (b.killHeal) heal(S, by, b.killHeal);
+      if (trail) (S.fires = S.fires || []).push({ x: u.x, y: u.y, r: trail.radius, t: trail.secs, dps: b.dmg * trail.dps, by: by.id, next: 0.5 });
+    }
     fx(S, { k: 'pop', x: u.x, y: u.y, r: hero ? 14 : d.r });
     if (hero) { u.hp = 0; u.ko = 10; u.retreat = false; u.target = 0; u.fx = []; u.act = 'Knocked out'; }
     else { S.gold += d.gold; S.kills++; }
   }
+
+  function heal(S, u, part) {
+    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * part);
+    fx(S, { k: 'heal', x: u.x, y: u.y - 40, n: Math.max(1, Math.round(u.maxHp * part)) });
+  }
+
+  // ---- Aturan khusus skill (Code di skills-data.js) ----
+  // Efek pasif pada setiap panah yang kena, termasuk panah tambahan dan pantulan.
+  function arrowHit(e, codes) {
+    const wound = codes.openWound, slow = codes.slowingArrow;
+    if (wound) {
+      const old = (e.fx || []).find(f => f.id === 'wound'), v = Math.min(wound.max * wound.per, (old ? old.v : 0) + wound.per);
+      addEffect(e, { k: 'taken', v, t: 9999, id: 'wound' }); // sampai musuh kalah
+    }
+    if (slow) addEffect(e, { k: 'speed', v: -slow.slow, t: slow.secs });
+  }
+  const arrow = (h, e, a, more) => ({ k: 'panah', x: h.x, y: h.y - 24, to: e.id, tx: e.x, ty: e.y, a: { ...a, arrow: true }, v: 480, ...more });
+  // dmg skill = bagian dari atk, tanpa debuff bawaan kelas.
+  const skillHit = (h, part) => ({ ...attack(h, def(h).dmg * part), inflict: null, skill: true });
+  // Satu serangan Archer: satu panah untuk tiap target.
+  function shoot(S, h, d, targets) {
+    const c = d.codes, a = attack(h, d.dmg);
+    if (c.recklessAim) a.crit = Math.max(0, a.crit + (rand(S) < c.recklessAim.chance ? c.recklessAim.up : -c.recklessAim.down));
+    if (h.wild && h.wild.left > 0) { a.dmg *= 1 + (rand(S) < h.wild.chance ? h.wild.up : -h.wild.down); h.wild.left--; }
+    const bounce = c.ricochet && { left: c.ricochet.count, a: { ...skillHit(h, c.ricochet.dmg), arrow: true } };
+    for (const e of targets) S.shots.push(arrow(h, e, a, bounce && { bounce, seen: [e.id] }));
+    if (c.concentration) {
+      const old = (h.fx || []).find(f => f.id === 'focus');
+      addEffect(h, { k: 'atk', v: Math.min(c.concentration.max * c.concentration.per, (old ? old.v : 0) + c.concentration.per), t: c.concentration.secs, id: 'focus' });
+    }
+  }
+  // Panah pantul: lompat ke musuh terdekat yang belum kena.
+  const BOUNCE = 170;
+  function bounceOn(S, s) {
+    const b = s.bounce, from = { x: s.tx, y: s.ty };
+    if (!b || b.left <= 0) return;
+    const next = best(S.enemies.filter(e => e.hp > 0 && !s.seen.includes(e.id) && dist(e, from) <= BOUNCE), e => -dist(e, from));
+    if (!next) return;
+    S.shots.push({ k: 'panah', x: from.x, y: from.y, fromX: from.x, fromY: from.y, to: next.id, tx: next.x, ty: next.y, a: b.a, v: 480, bounce: { ...b, left: b.left - 1 }, seen: [...s.seen, next.id] });
+  }
+  // Jarak titik ke garis dari a ke b yang diperpanjang sejauh extra.
+  function offLine(p, a, b, extra) {
+    const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, along = ((p.x - a.x) * dx + (p.y - a.y) * dy) / l;
+    return along < 0 || along > l + extra ? Infinity : Math.abs((p.x - a.x) * dy - (p.y - a.y) * dx) / l;
+  }
+  // Setiap fungsi mengembalikan true kalau skill jadi dipakai.
+  const SPECIAL = {
+    bloodPact(S, h, p) {
+      // Teman dengan HP terbanyak yang tidak akan pingsan karena pengorbanan ini.
+      const ally = best(S.heroes.filter(o => o !== h && !o.ko && o.hp > o.maxHp * p.cost), o => o.hp);
+      if (!ally) return false;
+      ally.hp -= ally.maxHp * p.cost; ally.hurt = 0.2;
+      for (const u of [h, ally]) addEffect(u, { k: 'atk', v: p.atk, t: p.secs });
+      return true;
+    },
+    wildBarrage(S, h, p) { h.wild = { left: p.attacks, chance: p.chance, up: p.up, down: p.down }; return true; },
+    fireArrow(S, h, p, foe) {
+      const y = h.y - 24, l = Math.hypot(foe.x - h.x, foe.y - y) || 1;
+      S.shots.push({ k: 'api', x: h.x, y, dx: (foe.x - h.x) / l, dy: (foe.y - y) / l, a: { ...skillHit(h, p.dmg), arrow: true }, v: 420, seen: [], burn: { t: p.secs, dps: def(h).dmg * p.dps, by: h.id } });
+      return true;
+    },
+    // Panah tambahan dibagi rata ke musuh terdepan dalam jangkauan.
+    extraArrows(S, h, p, foe) {
+      const near = inRange(h, def(h), S.enemies.filter(e => e.hp > 0)).sort((a, b) => b.y - a.y).slice(0, p.count);
+      if (!near.length) return false;
+      if (p.cost) h.hp = Math.max(1, h.hp - h.maxHp * p.cost);
+      const a = { ...skillHit(h, p.dmg), ...(p.magic && { magic: true }) };
+      for (let i = 0; i < p.count; i++) S.shots.push(arrow(h, near[i % near.length], a, { small: true, magic: !!p.magic, v: 380 + i * 30 }));
+      return true;
+    },
+    pinningArrow(S, h, p, foe) {
+      S.shots.push(arrow(h, foe, { ...skillHit(h, p.dmg), inflict: { k: 'root', v: -1, t: p.secs } }, { big: true }));
+      return true;
+    },
+    piercingRicochet(S, h, p, foe) {
+      const a = { ...skillHit(h, p.dmg), arrow: true };
+      S.shots.push(arrow(h, foe, a, { big: true, seen: [foe.id], bounce: { left: p.count, a, pierce: true } }));
+      return true;
+    },
+    arrowRain(S, h, p) {
+      const c = inRange(h, def(h), S.enemies.filter(e => e.hp > 0)), mid = c[Math.floor(rand(S) * c.length)];
+      if (!mid) return false;
+      const x = mid.x + (rand(S) - 0.5) * p.radius, y = mid.y + (rand(S) - 0.5) * p.radius;
+      fx(S, { k: 'rain', x, y, r: p.radius });
+      for (const e of S.enemies) if (e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= p.radius) hit(S, e, { ...skillHit(h, p.dmg), arrow: true, inflict: { k: 'speed', v: -p.slow, t: p.secs } });
+      return true;
+    },
+  };
 
   // ---- Skill aktif ----
   const AREA = 120;
@@ -324,18 +431,20 @@
       for (const u of targets) {
         used = true;
         if (e.stat === 'hit') hit(S, u, { ...attack(h, def(h).dmg * v), inflict: null, skill: true });
-        else if (e.stat === 'hp') { u.hp = Math.min(u.maxHp, u.hp + u.maxHp * v); fx(S, { k: 'heal', x: u.x, y: u.y - 40, n: Math.round(u.maxHp * v) }); }
+        else if (e.stat === 'hp') heal(S, u, v);
         else addEffect(u, { k: e.stat, v, t: secs });
       }
     }
-    if (used) fx(S, { k: 'skill', x: h.x, y: h.y - 70, name: s.name });
+    if (s.code) used = SPECIAL[s.code.name](S, h, argsAt(s.code, level), foe);
+    if (used) (h.casts = h.casts || {})[s.id] = (h.casts[s.id] || 0) + 1;
+    if (used && !(s.trigger.on === 'serang' && s.trigger.every === 1)) fx(S, { k: 'skill', x: h.x, y: h.y - 70, name: s.name });
     return used;
   }
   // timers[id]: jeda tersisa. counts[id]: serangan sejak terakhir aktif.
   function trigger(S, h, on, foe) {
     for (const [s, level] of known(h)) {
       const t = s.trigger;
-      if (t.on !== on || (h.timers[s.id] || 0) > 0) continue;
+      if (t.on !== on || (h.timers[s.id] || 0) > 0 || (t.above && h.hp <= h.maxHp * t.above)) continue;
       if (on === 'serang') {
         h.counts = h.counts || {};
         h.counts[s.id] = (h.counts[s.id] || 0) + 1;
@@ -414,10 +523,10 @@
       e ? fight(S, h, e, d, dmg, dt) : hold(h, d, dt);
     },
     pemanah(S, h, d, dmg, live) {
-      const e = best(inRange(h, d, live), e => e.y);
+      const seen = inRange(h, d, live).sort((a, b) => b.y - a.y), e = seen[0];
       if (!e) { h.act = 'Waiting for enemies'; return; }
       h.target = e.id; faceTo(h, e); h.act = 'Shooting ' + ENEMIES[e.type].name;
-      if (h.cool <= 0) { h.cool = 1 / d.aspd; h.swing = 0.2; S.shots.push({ k: 'panah', x: h.x, y: h.y - 24, to: e.id, tx: e.x, ty: e.y, a: attack(h, dmg), v: 480 }); trigger(S, h, 'serang', e); }
+      if (h.cool <= 0) { h.cool = 1 / d.aspd; h.swing = 0.2; shoot(S, h, d, seen.slice(0, d.targets)); trigger(S, h, 'serang', e); }
     },
     penyihir(S, h, d, dmg, live) {
       const seen = inRange(h, d, live);
@@ -437,6 +546,7 @@
   // ---- Tarikan: musuh meninggalkan jalurnya untuk menyerang karakter ----
   const pulledBy = (S, h) => S.enemies.filter(e => e.hp > 0 && e.held === h.id).length;
   const canPull = (h, e) => !h.ko && !h.retreat && !(ENEMIES[e.type].fly && HEROES[h.type].kind === 'melee');
+  const pace = e => ((e.fx || []).some(f => f.k === 'root') ? 0 : mult(e, 'speed'));
   const pullMax = h => Math.max(0, Math.round(def(h).pull + plus(h, 'pull')));
   function pull(S) {
     const count = {};
@@ -475,7 +585,7 @@
         continue;
       }
       h.target = live.some(e => e.id === h.target && e.hp > 0) ? h.target : 0;
-      if (S.phase === 'prep') { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.5 * dt); h.retreat = h.march = h.on = false; h.fx = []; h.timers = {}; h.counts = {}; goHome(h, d.speed, dt); continue; }
+      if (S.phase === 'prep') { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.5 * dt); h.retreat = h.march = h.on = false; h.fx = []; h.timers = {}; h.counts = {}; h.wild = null; goHome(h, d.speed, dt); continue; }
       h.on = !isRange(h.type);
       AI[h.type](S, h, d, d.dmg, live.filter(e => e.hp > 0), dt);
       tickSkills(S, h, dt);
@@ -489,9 +599,9 @@
       tickEffects(e, dt); e.cool -= dt * mult(e, 'aspd'); e.hurt = Math.max(0, e.hurt - dt);
       const foe = e.held && S.heroes.find(h => h.id === e.held && !h.ko);
       const gap = foe ? dist(foe, e) : 0, hitAt = d.range || d.r + 16;
-      if (!foe) { e.y += d.speed * mult(e, 'speed') * dt; e.walk += d.speed * mult(e, 'speed') * dt * 0.25; }
+      if (!foe) { e.y += d.speed * pace(e) * dt; e.walk += d.speed * pace(e) * dt * 0.25; }
       else if (gap > hitAt) {
-        const s = Math.min(d.speed * mult(e, 'speed') * dt, gap - hitAt + 0.5);
+        const s = Math.min(d.speed * pace(e) * dt, gap - hitAt + 0.5);
         e.x += (foe.x - e.x) / gap * s; e.y += (foe.y - e.y) / gap * s; e.walk += s * 0.25;
       }
       if (e.type === 'raja' && e.y > 0 && (e.summon -= dt) <= 0) {
@@ -521,7 +631,29 @@
         if (b.on !== false) b.x = clamp(b.x - ux * p, 12, W - 12);
       }
 
-    for (const s of S.shots) {
+    for (const e of live) if (e.burn && e.hp > 0) {
+      const b = e.burn; b.t -= dt; b.next -= dt;
+      if (b.next <= 0) { b.next += 0.5; scorch(S, e, b.dps / 2, b.by); }
+      if (b.t <= 0) e.burn = null;
+    }
+    for (const f of S.fires || []) {
+      f.t -= dt; f.next -= dt;
+      if (f.next > 0) continue;
+      f.next += 0.5;
+      for (const e of [...live]) if (e.hp > 0 && !ENEMIES[e.type].fly && Math.hypot(e.x - f.x, e.y - f.y) <= f.r) scorch(S, e, f.dps / 2, f.by);
+    }
+    S.fires = (S.fires || []).filter(f => f.t > 0);
+
+    for (const s of [...S.shots]) {
+      if (s.k === 'api') { // panah api menembus semua musuh di jalurnya sampai keluar lapangan
+        s.x += s.dx * s.v * dt; s.y += s.dy * s.v * dt; s.dir = Math.atan2(s.dy, s.dx);
+        for (const e of live) if (e.hp > 0 && !s.seen.includes(e.id) && Math.hypot(e.x - s.x, e.y - s.y) <= ENEMIES[e.type].r + 14) {
+          s.seen.push(e.id); hit(S, e, s.a);
+          if (e.hp > 0) e.burn = { ...s.burn, next: 0.5 };
+        }
+        if (s.x < -20 || s.x > W + 20 || s.y < -30 || s.y > H) s.done = true;
+        continue;
+      }
       const o = (s.foe ? S.heroes.filter(h => !h.ko) : live.filter(e => e.hp > 0)).find(o => o.id === s.to);
       if (o) { s.tx = o.x; s.ty = o.y; }
       const dx = s.tx - s.x, dy = s.ty - s.y, l = Math.hypot(dx, dy), m = s.v * dt;
@@ -532,19 +664,27 @@
         fx(S, { k: 'boom', x: s.tx, y: s.ty, r: s.splash });
         for (const e of live) if (e.hp > 0 && Math.hypot(e.x - s.tx, e.y - s.ty) <= s.splash) hit(S, e, s.a);
       } else if (o) hit(S, o, s.a);
+      if (s.bounce) {
+        if (s.bounce.pierce && s.fromX != null) { // tiap pantulan menembus satu musuh lain di sekitar garisnya
+          const from = { x: s.fromX, y: s.fromY }, end = { x: s.tx, y: s.ty };
+          const extra = best(live.filter(e => e.hp > 0 && !s.seen.includes(e.id) && offLine(e, from, end, 80) < 34), e => -dist(e, end));
+          if (extra) { s.seen.push(extra.id); hit(S, extra, s.a); }
+        }
+        bounceOn(S, s);
+      }
     }
     S.shots = S.shots.filter(s => !s.done);
     S.enemies = S.enemies.filter(e => e.hp > 0);
 
     if (S.base <= 0) S.phase = 'lost';
     else if (S.phase === 'wave' && !S.queue.length && !S.enemies.length) {
-      S.shots = [];
+      S.shots = []; S.fires = [];
       if (S.wave === WAVES.length) S.phase = 'won';
       else { S.phase = 'prep'; S.gold += 25 + S.wave * 5; }
     }
   }
 
-  const Sim = { W, H, GATE, MAX_HEROES, POINT, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { W, H, GATE, MAX_HEROES, POINT, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, SPECIAL, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);

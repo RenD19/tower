@@ -13,8 +13,8 @@ Tiap kelas hanya bisa menarik sejumlah musuh; sisanya lewat menuju gerbang.
 | Karakter | Jenis | HP | Tarikan | Jarak | Aturan |
 |---|---|---|---|---|---|
 | Knight | Jarak dekat | 220 | 5 | batas maju 400 | Tank, mencegat musuh terdepan dalam batas majunya |
-| Hunter | Jarak dekat | 130 | 2 | bebas | Mengejar musuh darat ber-HP terbesar, kembali ke pos untuk pulih saat HP di bawah 35% |
-| Archer | Jarak jauh | 70 | 1 | attack range 420 | Menembak musuh yang paling dekat ke gerbang |
+| Fighter | Jarak dekat | 130 | 2 | bebas | Mengejar musuh darat ber-HP terbesar, kembali ke pos untuk pulih saat HP di bawah 35% |
+| Archer | Jarak jauh | 70 | 1 | attack range 420 | Menembak musuh yang paling dekat ke gerbang; sub class dan skill menambah jumlah target |
 | Mage | Jarak jauh | 55 | 1 | attack range 340 | Meledakkan kerumunan terpadat, menembus zirah |
 
 ## Mekanisme tempur
@@ -24,7 +24,7 @@ Urutan satu serangan: dodge, crit, zirah, lalu pengali dmg yang diterima.
 | Unit | Aspd | Dodge | Crit | Efek |
 |---|---|---|---|---|
 | Knight | 1,25 | 5% | 10% x1,5 | Atk musuh -25%, 3 dtk |
-| Hunter | 1,00 | 15% | 25% x2 | Crit: aspd sendiri +40%, 3 dtk |
+| Fighter | 1,00 | 15% | 25% x2 | Crit: aspd sendiri +40%, 3 dtk |
 | Archer | 1,35 | 20% | 20% x1,8 | Aspd musuh -25%, 2 dtk |
 | Mage | 0,53 | 10% | 10% x1,5 | Musuh menerima dmg +25%, 4 dtk; teman jarak dekat -20%, 4 dtk |
 | Slime | 1,00 | - | 5% x1,5 | - |
@@ -40,7 +40,7 @@ Efek sejenis dan searah tidak bertumpuk: diambil yang terkuat dan waktunya diper
 
 Setelah di-deploy, tiap karakter memilih satu sub class secara gratis. Pilihan itu tetap sampai karakter dijual dan tidak boleh sama dalam satu tim, jadi satu kelas hanya bisa dipakai sebanyak jumlah sub class-nya. Tiap sub class punya bonus dan skill tree sendiri.
 
-Isinya ada di `src/skills-data.js` sebagai teks biasa. **Semuanya masih placeholder.** Ganti teksnya, lalu jalankan `npm run skills` untuk melihat bagian yang belum dikenali.
+Isinya ada di `src/skills-data.js` sebagai teks biasa. Archer (Inferno Hunter dan Ranger) sudah memakai rancangan asli. Sub class dengan `Status: placeholder` masih menunggu rancangan. Ganti teksnya, lalu jalankan `npm run skills` untuk melihat bagian yang belum dikenali.
 
 Teks game berbahasa Inggris, jadi isi yang tampil (nama, bonus, efek, pemicu) ditulis dalam bahasa Inggris:
 
@@ -64,9 +64,10 @@ Pembacanya juga menerima kata kunci Indonesia (KELAS, SUB CLASS, Cabang, Tipe, S
 
 
 - **Cost:** 1 poin = 40 emas untuk tiap level (`POINT` di `src/sim.js`).
-- **Effect:** HP, atk, aspd, dodge, crit chance, crit dmg, attack range, aggro (tarikan), armor, move speed, dmg taken. `deal 150% atk` memberi dmg langsung, `heal 5%` memulihkan HP. Nilai tiap level dipisah garis miring.
+- **Effect:** HP, atk, aspd, dodge, crit chance, crit dmg, attack range, aggro (tarikan), armor, move speed, dmg taken, targets (jumlah musuh per serangan), heal per kill. `attack range +50` berarti 50 satuan, `+10%` berarti persen. `deal 150% atk` memberi dmg langsung, `heal 5%` memulihkan HP. Nilai tiap level dipisah garis miring.
 - **Sasaran** (hanya skill aktif): diri sendiri, `enemy` (yang sedang dilawan), `nearby enemies` (radius 120), atau `ally`/`allies` (seluruh tim). Tanpa `for Ns`, efek berlangsung 5 detik.
-- **Trigger:** `every Ns`, `every N attacks`, `on attack`, `on crit`, `on dodge`, `when HP below N%`. Bisa ditambah `cooldown Ns` dan `N% chance`.
+- **Trigger:** `every Ns`, `every N attacks`, `on attack`, `on crit`, `on dodge`, `when HP below N%`, `when HP above N%`. Bisa ditambah `cooldown Ns` dan `N% chance`.
+- **Code** (opsional): menunjuk aturan khusus di `src/sim.js`, misalnya `Code: ricochet count=1/2 dmg=30%`. Kalau ada, angka yang berlaku diambil dari sini dan `Effect` hanya teks tampilan, jadi ubah keduanya bersamaan.
 - Efek atau pemicu di luar daftar ini perlu ditambahkan di `src/skilltree.js` dan `src/sim.js`.
 
 - `src/sim.js`: aturan, angka, dan gelombang (tanpa DOM). Ubah keseimbangan di sini.
