@@ -43,8 +43,8 @@
   const say = (s, sec = 4) => { note = s; noteT = sec; };
   const put = (id, s) => { const e = $(id); if (e.textContent !== String(s)) e.textContent = s; };
 
-  function save() { try { S.phase === 'prep' ? localStorage.setItem(KEY, JSON.stringify(S)) : /won|lost/.test(S.phase) && localStorage.removeItem(KEY); } catch {} }
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 9 && s.phase === 'prep' ? s : null; } catch { return null; } }
+  function save() { try { /won|lost/.test(S.phase) ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 10 && /prep|wave/.test(s.phase) ? s : null; } catch { return null; } }
   function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = menu = false; $('tree').hidden = true; note = ''; $('dialog').hidden = true; save(); }
 
   function dialog(title, text, main, alt, legend) {
@@ -57,14 +57,14 @@
   $('dmain').onclick = () => { if (over || asking) { asking = false; reset(); } else resume(); };
   $('dalt').onclick = () => (asking ? resume() : askRestart());
   $('restart').onclick = () => (over ? reset() : askRestart());
-  const pause = () => { if (over || paused) return; paused = true; dialog('Paused', 'The game is on hold.', 'Resume', 'Restart', true); };
+  const pause = () => { if (over || paused) return; paused = true; save(); dialog('Paused', 'The game is on hold.', 'Resume', 'Restart', true); };
   document.querySelectorAll('#cheat button').forEach(b => { b.onclick = () => { S.gold += +b.dataset.gold; save(); }; }); // untuk playtest
   $('pause').onclick = pause;
-  document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.phase === 'wave') pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.wave) pause(); });
   $('speed').onclick = () => { speed = speed === 1 ? 2 : 1; };
   $('start').onclick = () => {
     if (!S.heroes.length && S.gold >= Sim.COST) return say('Deploy a character first. Pick a class below.');
-    ui.place = null; ui.moving = false; Sim.startWave(S); note = ''; const t = newTip(S.wave); if (t) say(t, 7);
+    ui.place = null; ui.moving = false; Sim.startWave(S); save();
   };
 
   const newTip = n => {
@@ -153,7 +153,6 @@
   cv.addEventListener('pointermove', ev => {
     if (grab && !grab.on && Math.hypot(ev.clientX - grab.px, ev.clientY - grab.py) > 10) {
       if (paused || over || !hero()) grab = null;
-      else if (!Sim.canMove(S, hero())) { grab = null; say('Ranged characters can only move between waves.'); }
       else { grab.on = ui.moving = true; note = ''; }
     }
     if (grab) { if (grab.on) ui.at = held(ev); } else if (ui.at) ui.at = point(ev);
@@ -213,14 +212,14 @@
   }
   const reachText = (t, d = HEROES[t]) => d.range ? 'attack range ' + Math.round(d.range) : HEROES[t].advance === Infinity ? 'engages at ' + HEROES[t].engage : 'advance limit ' + HEROES[t].advance;
   function hud() {
-    put('base', Math.ceil(S.base)); $('base').classList.toggle('low', S.base < Sim.GATE_HP * .25); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('speed', speed + 'x');
+    put('base', Math.ceil(S.base)); $('base').classList.toggle('low', S.base < Sim.GATE_HP * .25); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('timer', S.wave && choosing() ? 'On hold' : S.next > 0 ? `Next ${Math.ceil(S.next)}s` : 'Wave'); $('timer').classList.toggle('soon', S.next > 0 && S.next <= 5); put('speed', speed + 'x');
     const h = hero(), prep = S.phase === 'prep';
     $('detail').hidden = !h || !!ui.place; $('cards').hidden = !$('detail').hidden;
     if (h) {
       put('hname', h.sub ? Sim.tree(h).name : HEROES[h.type].name); put('hact', h.act); put('hrule', HEROES[h.type].skill); battle(h); skillRow(h);
       put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, aggro ${Sim.pulledBy(S, h)}/${Sim.pullMax(h)}, ${reachText(h.type, Sim.def(h))}${Sim.def(h).targets > 1 ? `, ${Sim.def(h).targets} targets` : ''}`);
       put('up', h.sub ? 'Skill tree' : 'Pick subclass');
-      put('sell', `Sell ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Cancel' : 'Move post'); $('move').disabled = !Sim.canMove(S, h);
+      put('sell', `Sell ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Cancel' : 'Move post');
     }
     document.querySelectorAll('.card').forEach(b => {
       b.classList.toggle('poor', S.gold < HEROES[b.dataset.type].cost || S.heroes.length >= Sim.MAX_HEROES || Sim.classFull(S, b.dataset.type) || (Sim.isRange(b.dataset.type) && !Sim.freeSlots(S).length));
@@ -234,17 +233,21 @@
     else if (!hint && prep) {
       const n = {}; for (const [t, k] of WAVES[S.wave]) n[t] = (n[t] || 0) + k;
       if (!S.heroes.length && S.gold >= Sim.COST) hint = `Pick a class below to deploy your first character. Each costs ${Sim.COST} gold.`;
-      else hint = 'Next: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + `. Team ${S.heroes.length}/${Sim.MAX_HEROES}.` + (S.heroes.some(h => !h.sub) ? ' Tap a character marked ? to pick its subclass.' : S.heroes.length ? ' Drag a character to move its post.' : '');
+      else hint = 'Next: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + `. Team ${S.heroes.length}/${Sim.MAX_HEROES}.` + (S.heroes.length && !S.wave ? ` After this, a new wave enters every ${Sim.WAVE_TIME}s.` : '') + (S.heroes.some(h => !h.sub) ? ' Tap a character marked ? to pick its subclass.' : S.heroes.length ? ' Drag a character to move its post.' : '');
     }
     put('hint', hint);
   }
 
-  let last = 0, acc = 0;
+  let last = 0, acc = 0, seenWave = 0; // seenWave: gelombang yang tipnya sudah ditampilkan
+  // Permainan dan hitungan gelombang berhenti selama pemain memasang atau memindahkan karakter (layar sub class dan skill: menu).
+  const choosing = () => !!ui.place || ui.moving;
   function tick(now) {
     const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
-    if (!paused && !over && !menu) {
-      noteT -= dt; acc += dt * speed;
-      while (acc >= 1 / 60) { const was = S.phase; Sim.step(S, 1 / 60); acc -= 1 / 60; if (was !== S.phase) save(); }
+    if (!paused && !over && !menu) noteT -= dt;
+    if (!paused && !over && !menu && !choosing()) {
+      acc += dt * speed;
+      while (acc >= 1 / 60) { const was = S.phase, wave = S.wave; Sim.step(S, 1 / 60); acc -= 1 / 60; if (was !== S.phase || wave !== S.wave) save(); }
+      if (S.wave !== seenWave) { seenWave = S.wave; const t = S.wave && newTip(S.wave); if (t) say(t, 7); }
       const down = !S.told && S.heroes.find(h => h.ko);
       if (down) { S.told = true; say(`The ${HEROES[down.type].name} is down. Gate HP refills its HP, then it returns.`, 6); }
       if (S.phase === 'won' || S.phase === 'lost') {
@@ -261,7 +264,7 @@
 
   // Permainan yang sedang berjalan tetap lanjut saat halaman artifact diperbarui.
   const hot = window.claude?.hot;
-  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 5, had = S.heroes.filter(h => h.sub); Sim.refresh(S); const lost = had.find(h => !h.sub); if (lost) say(`The ${HEROES[lost.type].name} has new subclasses. Your skill gold was refunded, so pick again.`, 8); if (old) say('Subclasses are here. Your skill gold was refunded, so pick a subclass for each character.', 8); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
+  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 5, had = S.heroes.filter(h => h.sub); Sim.refresh(S); const lost = had.find(h => !h.sub); if (lost) say(`The ${HEROES[lost.type].name} has new subclasses. Your skill gold was refunded, so pick again.`, 8); if (old) say('Subclasses are here. Your skill gold was refunded, so pick a subclass for each character.', 8); if (d?.S) speed = d.speed; seenWave = S.wave; if (S.wave) pause(); resize(); requestAnimationFrame(tick); }
   hot?.snapshot?.(() => ({ S, speed }));
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
   window.__game = { get S() { return S; }, ui };

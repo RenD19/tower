@@ -35,15 +35,15 @@ test('Karakter jarak jauh hanya bisa di tiga panggung, satu per panggung', () =>
   assert.equal(Sim.buy(S, 'ksatria', 255, 575), null); // jarak dekat tidak boleh di panggung
   assert.ok(Sim.buy(S, 'ksatria', 255, 400)); assert.equal(Sim.buy(S, 'pemburu', 100, 300), null); // maksimal 4
 });
-test('Karakter jarak jauh tidak pernah bergerak saat gelombang, dan hanya bisa pindah di antaranya', () => {
+test('Karakter jarak jauh tidak pernah bergerak sendiri, dan bisa dipindah ke panggung lain kapan saja', () => {
   const S = duo(2); S.gold = 9999; S.base = 1e9; Sim.buy(S, 'penyihir', 90, 575); Sim.buy(S, 'ksatria', 100, 400);
-  while (S.wave < 5 || S.phase !== 'prep') {
+  while (S.wave < 5) {
     if (S.phase === 'prep') Sim.startWave(S);
     Sim.step(S, 1 / 60);
     for (const h of S.heroes) if (Sim.isRange(h.type)) assert.deepEqual([h.x, h.y], [h.px, h.py]);
   }
-  const h = S.heroes[1]; assert.ok(Sim.movePost(S, h.id, 420, 575)); Sim.startWave(S);
-  assert.equal(h.x, 420); assert.equal(Sim.movePost(S, h.id, 255, 575), false);
+  const h = S.heroes[1]; assert.equal(S.phase, 'wave'); assert.ok(Sim.movePost(S, h.id, 420, 575));
+  assert.equal(h.x, 420); assert.equal(Sim.movePost(S, h.id, 90, 575), false); // sudah ditempati
 });
 test('Setelah musuh habis karakter diam, lalu kembali ke pos saat gelombang selesai', () => {
   const { S, h } = arena('ksatria', 60);
@@ -186,7 +186,7 @@ test('Setiap efek kelas dan musuh benar-benar muncul dalam pertarungan', () => {
 });
 test('Simpanan dengan aturan deploy lama: emas kembali dan tim diulang', () => {
   const S = Sim.create(1); S.v = 2; S.gold = 10; S.wave = 4; S.heroes = Array.from({ length: 7 }, (_, i) => ({ type: 'pemanah', level: 2, spent: 95, x: 50 * i, y: 400 }));
-  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 0); assert.equal(S.wave, 4); assert.equal(S.v, 9);
+  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 0); assert.equal(S.wave, 4); assert.equal(S.v, 10);
 });
 test('Mulai tanpa karakter, biaya semua kelas sama, dan emas awal pas untuk dua', () => {
   const S = Sim.create(1); assert.equal(S.heroes.length, 0);
@@ -194,9 +194,20 @@ test('Mulai tanpa karakter, biaya semua kelas sama, dan emas awal pas untuk dua'
   assert.ok(Sim.buy(S, 'ksatria', 255, 380)); assert.ok(Sim.buy(S, 'penyihir', 255, 575)); assert.equal(S.gold, 0); assert.equal(Sim.buy(S, 'pemburu', 100, 380), null);
 });
 test('Simpanan versi 7: yang belum mulai memakai awal baru, yang sudah berjalan tetap', () => {
-  const a = duo(1); a.v = 7; a.gold = 80; Sim.refresh(a); assert.deepEqual([a.heroes.length, a.gold, a.v], [0, Sim.COST * 2, 9]);
+  const a = duo(1); a.v = 7; a.gold = 80; Sim.refresh(a); assert.deepEqual([a.heroes.length, a.gold, a.v], [0, Sim.COST * 2, 10]);
   const b = duo(1); b.v = 7; b.wave = 3; b.gold = 20; b.heroes[0].free = true; b.heroes[0].spent = 0; b.heroes[1].spent = 50;
   Sim.refresh(b); assert.deepEqual([b.heroes.length, b.gold, b.heroes[0].spent, b.heroes[1].spent], [2, 20, 0, Sim.COST]);
+});
+// ---- Hitungan mundur gelombang ----
+test('Gelombang berikutnya masuk sendiri setelah 20 detik dan musuh lama tetap ada', () => {
+  const S = Sim.create(1); S.base = 1e9; run(S, 30); assert.equal(S.wave, 0); // gelombang 1 menunggu tombol
+  Sim.startWave(S); run(S, 19.9); assert.equal(S.wave, 1); assert.equal(S.queue.length, 0); const n = S.enemies.length, gold = S.gold; assert.ok(n > 0);
+  run(S, 0.2); assert.equal(S.wave, 2); assert.equal(S.gold, gold + 30); assert.ok(S.enemies.length >= n); near(S.next, 20, 0.2);
+  assert.equal(Sim.startWave(S), false); run(S, 160); assert.equal(S.wave, 10); assert.equal(S.next, 0);
+});
+test('Lapangan bersih lebih cepat: jeda dengan hitungan tetap berjalan, hadiah hanya sekali', () => {
+  const S = Sim.create(1); Sim.startWave(S); run(S, 2); S.queue = []; S.enemies = []; const gold = S.gold; run(S, 1); assert.equal(S.phase, 'prep'); assert.equal(S.gold, gold + 30);
+  run(S, 16.9); assert.equal(S.wave, 1); run(S, 0.3); assert.equal(S.wave, 2); assert.equal(S.phase, 'wave'); assert.equal(S.gold, gold + 30);
 });
 // ---- HP gate ----
 const down = (type = 'ksatria') => { const o = arena(type); o.h.ko = 1; o.h.hp = 0; return o; };

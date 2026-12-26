@@ -31,7 +31,7 @@ function play(order, seed) {
   };
   for (let n = 0; n < 60 * 60 * 60 && S.phase !== 'won' && S.phase !== 'lost'; n++) {
     if (n % 60 === 0) shop();
-    if (S.phase === 'prep') Sim.startWave(S);
+    if (!S.wave) Sim.startWave(S);
     Sim.step(S, 1 / 60);
   }
   return S;
@@ -49,7 +49,7 @@ if (require.main === module) {
     if (only.length && !only.includes(name)) continue;
     const r = [];
     for (let s = 1; s <= 10; s++) {
-      const S = p ? play(p, s) : (() => { const S = Sim.create(s); while (!/won|lost/.test(S.phase)) { Sim.startWave(S); Sim.step(S, 1 / 60); } return S; })();
+      const S = p ? play(p, s) : (() => { const S = Sim.create(s); while (!/won|lost/.test(S.phase)) { if (!S.wave) Sim.startWave(S); Sim.step(S, 1 / 60); } return S; })();
       r.push((S.phase === 'won' ? 'M' : 'k') + S.wave + '/' + Math.round(S.base) + (process.env.GOLD ? ':' + S.gold : ''));
     }
     console.log(name.padEnd(18), r.join(' '));

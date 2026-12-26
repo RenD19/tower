@@ -85,6 +85,9 @@
     [['raksasa', 16, 2.4, 0], ['kelelawar', 26, 0.8, 5], ['pelempar', 12, 1.6, 9]],
     [['lendir', 30, 0.8, 0], ['raja', 1, 1, 6], ['raksasa', 10, 4, 9], ['kelelawar', 26, 1.1, 12]],
   ];
+  // Tiap gelombang mendapat WAVE_TIME detik sejak dimulai, lalu gelombang berikutnya masuk walaupun musuh sebelumnya masih ada.
+  // Semua musuhnya sudah keluar SPARE detik sebelum itu. Gelombang terakhir tidak dibatasi.
+  const WAVE_TIME = 20, SPARE = 2;
   const hpScale = n => Math.pow(1.11, n - 1);
 
   // Garis batas maju tiap kelas (koordinat y; makin kecil makin jauh dari gerbang).
@@ -178,7 +181,7 @@
   const sellValue = h => Math.round(h.spent * 0.6);
 
   function create(seed) {
-    const S = { v: 9, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: GATE_HP, gold: COST * 2, kills: 0, heroes: [], enemies: [], minions: [], shots: [], fx: [], queue: [] };
+    const S = { v: 10, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, next: 0, base: GATE_HP, gold: COST * 2, kills: 0, heroes: [], enemies: [], minions: [], shots: [], fx: [], queue: [] };
     return S;
   }
 
@@ -216,28 +219,41 @@
     S.heroes = S.heroes.filter(o => o !== h);
     S.minions = S.minions.filter(m => m.own !== id);
   }
-  // Karakter jarak jauh hanya boleh berganti panggung di antara gelombang.
-  const canMove = (S, h) => !isRange(h.type) || S.phase === 'prep';
   function movePost(S, id, x, y) {
-    const h = S.heroes.find(h => h.id === id), at = h && canMove(S, h) && postAt(S, h.type, x, y, id);
+    const h = S.heroes.find(h => h.id === id), at = h && postAt(S, h.type, x, y, id);
     if (!at) return false;
     h.px = at.x; h.py = at.y; h.march = true;
+    if (isRange(h.type) && S.phase === 'wave' && !h.ko) { h.x = at.x; h.y = at.y; } // di tengah gelombang langsung berpindah panggung
     return true;
   }
 
+  // Fase 'prep' = lapangan kosong (sebelum gelombang 1, atau semua musuh kalah sebelum waktunya habis). Pemain boleh memanggil gelombang lebih awal.
   function startWave(S) {
     if (S.phase !== 'prep') return false;
     for (const h of S.heroes) if (isRange(h.type)) { h.x = h.px; h.y = h.py; }
-    S.wave++; S.phase = 'wave'; S.waveT = 0;
-    S.queue = [];
-    for (const [type, n, gap, at] of WAVES[S.wave - 1])
-      for (let i = 0; i < n; i++) S.queue.push({ type, at: at + i * gap });
-    S.queue.sort((a, b) => a.at - b.at);
+    S.phase = 'wave'; S.waveT = 0; S.queue = [];
+    enter(S);
     return true;
   }
+  // Memasukkan gelombang berikutnya. waveT dan antrean musuh gelombang sebelumnya tetap berjalan.
+  function enter(S) {
+    const last = ++S.wave === WAVES.length, list = [];
+    for (const [type, n, gap, at] of WAVES[S.wave - 1])
+      for (let i = 0; i < n; i++) list.push({ type, at: at + i * gap, wave: S.wave });
+    const end = Math.max(...list.map(q => q.at)), fit = last ? 1 : Math.min(1, (WAVE_TIME - SPARE) / end);
+    for (const q of list) q.at = S.waveT + q.at * fit;
+    S.queue = S.queue.concat(list).sort((a, b) => a.at - b.at);
+    S.next = last ? 0 : WAVE_TIME;
+  }
+  const reward = S => { S.gold += 25 + S.wave * 5; }; // sekali per gelombang: saat lapangan bersih, atau saat gelombang berikutnya masuk
+  function countdown(S, dt) {
+    if (!(S.next > 0) || (S.next -= dt) > 0) return;
+    if (S.phase === 'prep') return void startWave(S);
+    reward(S); enter(S);
+  }
 
-  function spawn(S, type, x, y) {
-    const d = ENEMIES[type], hp = Math.round(d.hp * (type === 'raja' ? 1 : hpScale(S.wave)));
+  function spawn(S, type, x, y, wave = S.wave) {
+    const d = ENEMIES[type], hp = Math.round(d.hp * (type === 'raja' ? 1 : hpScale(wave)));
     S.enemies.push({ id: S.id++, type, x: x ?? LEFT + 50 + rand(S) * (RIGHT - LEFT - 100), y: y ?? TOP - 20, hp, maxHp: hp, cool: 0.4, held: 0, hurt: 0, walk: rand(S) * 6, summon: 6 });
   }
 
@@ -254,7 +270,8 @@
     }
     if (S.v < 8) for (const h of S.heroes) if (!h.free) h.spent += COST - { ksatria: 60, pemburu: 90, pemanah: 50, penyihir: 100 }[h.type]; // dulu biaya tiap kelas berbeda
     if (S.v < 9) { S.base = Math.max(1, Math.round(S.base / 20 * GATE_HP)); for (const h of S.heroes) if (h.ko) { h.ko = 0; h.hp = h.maxHp; } } // dulu gate punya 20 nyawa
-    S.v = 9; S.minions = S.minions || [];
+    if (S.v < 10) S.next = S.wave > 0 && S.wave < WAVES.length ? WAVE_TIME : 0; // dulu tidak ada hitungan mundur
+    S.v = 10; S.minions = S.minions || [];
     for (const h of S.heroes) {
       if (!SUBS[h.sub]) h.sub = '';
       // Skill yang sudah tidak ada di pohon dihapus dan seluruh emas skill-nya dikembalikan.
@@ -1122,9 +1139,10 @@
     S.fx = S.fx.filter(f => f.t < 0.6);
     if (S.phase === 'won' || S.phase === 'lost') return;
 
+    countdown(S, dt);
     if (S.phase === 'wave') {
       S.waveT += dt;
-      while (S.queue.length && S.queue[0].at <= S.waveT) spawn(S, S.queue.shift().type);
+      while (S.queue.length && S.queue[0].at <= S.waveT) { const q = S.queue.shift(); spawn(S, q.type, undefined, undefined, q.wave); }
     }
 
     const live = S.enemies;
@@ -1256,11 +1274,11 @@
     else if (S.phase === 'wave' && !S.queue.length && !S.enemies.length) {
       S.shots = []; S.fires = []; S.minions = S.minions.filter(m => m.t > FOREVER / 2);
       if (S.wave === WAVES.length) S.phase = 'won';
-      else { S.phase = 'prep'; S.gold += 25 + S.wave * 5; }
+      else { S.phase = 'prep'; reward(S); }
     }
   }
 
-  const Sim = { LEFT, RIGHT, TOP, H, GATE, MAX_HEROES, POINT, COST, GATE_HP, gateCost, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, SPECIAL, cooldown, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { LEFT, RIGHT, TOP, H, GATE, MAX_HEROES, POINT, COST, GATE_HP, gateCost, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, SPECIAL, cooldown, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, WAVE_TIME, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);
