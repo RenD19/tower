@@ -44,7 +44,7 @@
   const put = (id, s) => { const e = $(id); if (e.textContent !== String(s)) e.textContent = s; };
 
   function save() { try { S.phase === 'prep' ? localStorage.setItem(KEY, JSON.stringify(S)) : /won|lost/.test(S.phase) && localStorage.removeItem(KEY); } catch {} }
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 8 && s.phase === 'prep' ? s : null; } catch { return null; } }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 9 && s.phase === 'prep' ? s : null; } catch { return null; } }
   function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = menu = false; $('tree').hidden = true; note = ''; $('dialog').hidden = true; save(); }
 
   function dialog(title, text, main, alt, legend) {
@@ -177,6 +177,8 @@
     set('scrit', `Crit ${Math.round((d.crit + crit) * 100)}% x${num(d.critDmg + Sim.plus(h, 'critDmg'), 1)}`, crit);
     set('sdodge', `Dodge ${Math.round((d.dodge + dodge) * 100)}%`, dodge);
     set('staken', Math.abs(taken - 1) < 0.001 ? '' : `Dmg taken ${Math.round(taken * 100)}%`, 1 - taken);
+    const gate = Sim.gateCost(h); // tampil hanya kalau ada skill atau buff yang mengubahnya
+    set('sgate', Math.abs(gate - 1) < 0.001 ? '' : `Gate cost ${Math.round(gate * 100)}%`, 1 - gate);
   }
   // Skill aktif karakter ini: sisa cooldown, atau hitungan menuju pemicunya.
   function skillRow(h) {
@@ -191,7 +193,7 @@
   }
   const reachText = (t, d = HEROES[t]) => d.range ? 'attack range ' + Math.round(d.range) : HEROES[t].advance === Infinity ? 'engages at ' + HEROES[t].engage : 'advance limit ' + HEROES[t].advance;
   function hud() {
-    put('base', S.base); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('speed', speed + 'x');
+    put('base', Math.ceil(S.base)); $('base').classList.toggle('low', S.base < Sim.GATE_HP * .25); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('speed', speed + 'x');
     const h = hero(), prep = S.phase === 'prep';
     $('detail').hidden = !h || !!ui.place; $('cards').hidden = !$('detail').hidden;
     if (h) {
@@ -223,9 +225,11 @@
     if (!paused && !over && !menu) {
       noteT -= dt; acc += dt * speed;
       while (acc >= 1 / 60) { const was = S.phase; Sim.step(S, 1 / 60); acc -= 1 / 60; if (was !== S.phase) save(); }
+      const down = !S.told && S.heroes.find(h => h.ko);
+      if (down) { S.told = true; say(`The ${HEROES[down.type].name} is down. Gate HP refills its HP, then it returns.`, 6); }
       if (S.phase === 'won' || S.phase === 'lost') {
         over = true; ui.sel = 0; ui.place = null; ui.moving = false; noteT = 0;
-        S.phase === 'won' ? dialog('The gate stands!', `You held all ${WAVES.length} waves. Gate ${S.base} of 20, ${S.kills} enemies defeated.`, 'Play again')
+        S.phase === 'won' ? dialog('The gate stands!', `You held all ${WAVES.length} waves. Gate HP ${Math.ceil(S.base)} of ${Sim.GATE_HP}, ${S.kills} enemies defeated.`, 'Play again')
           : dialog('The gate has fallen', `You made it to wave ${S.wave}. ${S.kills} enemies defeated.`, 'Try again');
       }
     }

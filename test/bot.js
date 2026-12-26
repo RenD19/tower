@@ -50,7 +50,7 @@ if (require.main === module) {
     const r = [];
     for (let s = 1; s <= 10; s++) {
       const S = p ? play(p, s) : (() => { const S = Sim.create(s); while (!/won|lost/.test(S.phase)) { Sim.startWave(S); Sim.step(S, 1 / 60); } return S; })();
-      r.push((S.phase === 'won' ? 'M' : 'k') + S.wave + '/' + S.base + (process.env.GOLD ? ':' + S.gold : ''));
+      r.push((S.phase === 'won' ? 'M' : 'k') + S.wave + '/' + Math.round(S.base) + (process.env.GOLD ? ':' + S.gold : ''));
     }
     console.log(name.padEnd(18), r.join(' '));
   }

@@ -4,6 +4,7 @@
 
   // Urutan penting: yang lebih spesifik diperiksa lebih dulu.
   const STATS = [
+    ['gateCost', /gate (hp )?cost|biaya (hp )?gate/],
     ['reduce', /(dmg|damage) reduction|reduksi (dmg|damage)/],
     ['lifesteal', /(heal|pulih).*(dmg|damage) (dealt|yang diberikan)/],
     ['healing', /healing given|penyembuhan yang diberikan/],

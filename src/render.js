@@ -383,7 +383,11 @@ const Render = (() => {
       (o.fx || []).forEach((f, i, all) => icon(o.x + (i - (all.length - 1) / 2) * 17, top - 11, f.k, Sim.isBuff(f)));
     }
     for (const h of S.heroes) if (h.rise) { shadow(h.x, h.y, 12); poly([[h.x - 9, h.y], [h.x - 9, h.y - 16], [h.x, h.y - 23], [h.x + 9, h.y - 16], [h.x + 9, h.y]], '#8d9a8a', 1.8); label(Math.ceil(h.hide), h.x, h.y - 4, 17, '#c9f08a'); }
-    for (const h of S.heroes) if (h.ko) { shadow(h.px, h.py, 9); label(Math.ceil(h.ko), h.px, h.py + 6, 22, '#fff'); }
+    for (const h of S.heroes) if (h.ko) { // HP mengalir dari gate ke karakter yang pingsan
+      const flow = h.act === 'Recovering' && S.base > 1, gy = GATE + 4, l = Math.hypot(h.px - W / 2, h.py - gy);
+      if (flow) for (let i = 0; i < 5; i++) { const q = (S.t * .7 + i / 5) % 1; dot(W / 2 + (h.px - W / 2) * q, gy + (h.py - 8 - gy) * q - Math.sin(q * Math.PI) * Math.min(26, l * .2), 4, null, '#8df07a', 1.4); }
+      shadow(h.px, h.py, 12); bar(h.px, h.py - 16, 40, h.hp / h.maxHp, flow ? '#8df07a' : '#c4ccc6'); label(Math.floor(h.hp / h.maxHp * 100) + '%', h.px, h.py + 6, 17, '#fff');
+    }
     for (const s of S.shots) {
       if (s.k === 'panah') { const k = s.big ? 1.7 : s.small ? .75 : 1, x = Math.cos(s.dir || 0) * 7 * k, y = Math.sin(s.dir || 0) * 7 * k; stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], LINE, 3.4 * k); stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], s.magic ? '#ff7ad9' : s.big ? '#ffd35c' : '#fff3d6', 1.6 * k); }
       else if (s.k === 'api') { const x = Math.cos(s.dir || 0), y = Math.sin(s.dir || 0); stroke([[s.x - x * 34, s.y - y * 34], [s.x, s.y]], 'rgba(240,100,30,.5)', 14); stroke([[s.x - x * 20, s.y - y * 20], [s.x + x * 6, s.y + y * 6]], '#ffd35c', 5); }
@@ -409,6 +413,7 @@ const Render = (() => {
       else if (f.k === 'block') label('Blocked', f.x, f.y - p * 18, 16, '#ffd35c');
       else if (f.k === 'puff') for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; dot(f.x + Math.cos(a) * (8 + p * 18), f.y + Math.sin(a) * (8 + p * 14), 7 * (1 - p) + 1, null, '#cdbbe8'); }
       else if (f.k === 'smite') { stroke([[f.x, f.y - 90], [f.x, f.y]], f.col || '#ffd35c', 16 * (1 - p)); stroke([[f.x, f.y - 90], [f.x, f.y]], '#fff', 6 * (1 - p)); }
+      else if (f.k === 'paid') label('-' + f.n, W / 2 + (f.x - W / 2) * .2, GATE - 8 - p * 14, 19, '#ffb39a');
       else if (f.k === 'leak') label('-' + f.n, f.x, f.y - 14 - p * 18, 30, '#ff8a6b');
       else if (f.k === 'boom') { dot(f.x, f.y, f.r * (.5 + p * .5), null, f.col ? f.col + '66' : 'rgba(95,240,224,.55)'); c.strokeStyle = f.col || '#0f8f8a'; c.lineWidth = 2.5; c.stroke(); }
       else for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; dot(f.x + Math.cos(a) * f.r * (.5 + p * 1.5), f.y - 8 + Math.sin(a) * f.r * (.5 + p * 1.2), 4 * (1 - p) + 1, null, '#fff3d6'); }

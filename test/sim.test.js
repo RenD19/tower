@@ -1,5 +1,6 @@
 const test = require('node:test'), assert = require('node:assert');
 const Sim = require('../src/sim.js'), play = require('./bot.js');
+const SkillTree = require('../src/skilltree.js');
 const run = (S, sec, each) => { for (let i = 0; i < sec * 60; i++) { Sim.step(S, 1 / 60); each && each(); } };
 // Permainan dengan Guardian di depan dan Archer di panggung tengah.
 const duo = seed => { const S = Sim.create(seed); Sim.buy(S, 'ksatria', 255, 380); Sim.buy(S, 'pemanah', Sim.SLOTS[1].x, Sim.SLOTS[1].y); return S; };
@@ -35,7 +36,7 @@ test('Karakter jarak jauh hanya bisa di tiga panggung, satu per panggung', () =>
   assert.ok(Sim.buy(S, 'ksatria', 255, 400)); assert.equal(Sim.buy(S, 'pemburu', 100, 300), null); // maksimal 4
 });
 test('Karakter jarak jauh tidak pernah bergerak saat gelombang, dan hanya bisa pindah di antaranya', () => {
-  const S = duo(2); S.gold = 9999; S.base = 9999; Sim.buy(S, 'penyihir', 90, 575); Sim.buy(S, 'ksatria', 100, 400);
+  const S = duo(2); S.gold = 9999; S.base = 1e9; Sim.buy(S, 'penyihir', 90, 575); Sim.buy(S, 'ksatria', 100, 400);
   while (S.wave < 5 || S.phase !== 'prep') {
     if (S.phase === 'prep') Sim.startWave(S);
     Sim.step(S, 1 / 60);
@@ -95,7 +96,7 @@ test('Pemburu kembali ke pos saat HP rendah lalu pulih', () => {
   run(S, 6); assert.ok(!h.retreat);
 });
 test('Tidak ada karakter yang melewati batas majunya selama 10 gelombang', () => {
-  const S = duo(3); S.gold = 9999; S.base = 9999;
+  const S = duo(3); S.gold = 9999; S.base = 1e9;
   for (const [t, x, y] of [['pemburu', 90, 300], ['penyihir', 90, 575]]) assert.ok(Sim.buy(S, t, x, y));
   const top = {};
   while (S.phase !== 'won') {
@@ -185,7 +186,7 @@ test('Setiap efek kelas dan musuh benar-benar muncul dalam pertarungan', () => {
 });
 test('Simpanan dengan aturan deploy lama: emas kembali dan tim diulang', () => {
   const S = Sim.create(1); S.v = 2; S.gold = 10; S.wave = 4; S.heroes = Array.from({ length: 7 }, (_, i) => ({ type: 'pemanah', level: 2, spent: 95, x: 50 * i, y: 400 }));
-  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 0); assert.equal(S.wave, 4); assert.equal(S.v, 8);
+  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 0); assert.equal(S.wave, 4); assert.equal(S.v, 9);
 });
 test('Mulai tanpa karakter, biaya semua kelas sama, dan emas awal pas untuk dua', () => {
   const S = Sim.create(1); assert.equal(S.heroes.length, 0);
@@ -193,12 +194,37 @@ test('Mulai tanpa karakter, biaya semua kelas sama, dan emas awal pas untuk dua'
   assert.ok(Sim.buy(S, 'ksatria', 255, 380)); assert.ok(Sim.buy(S, 'penyihir', 255, 575)); assert.equal(S.gold, 0); assert.equal(Sim.buy(S, 'pemburu', 100, 380), null);
 });
 test('Simpanan versi 7: yang belum mulai memakai awal baru, yang sudah berjalan tetap', () => {
-  const a = duo(1); a.v = 7; a.gold = 80; Sim.refresh(a); assert.deepEqual([a.heroes.length, a.gold, a.v], [0, Sim.COST * 2, 8]);
+  const a = duo(1); a.v = 7; a.gold = 80; Sim.refresh(a); assert.deepEqual([a.heroes.length, a.gold, a.v], [0, Sim.COST * 2, 9]);
   const b = duo(1); b.v = 7; b.wave = 3; b.gold = 20; b.heroes[0].free = true; b.heroes[0].spent = 0; b.heroes[1].spent = 50;
   Sim.refresh(b); assert.deepEqual([b.heroes.length, b.gold, b.heroes[0].spent, b.heroes[1].spent], [2, 20, 0, Sim.COST]);
 });
+// ---- HP gate ----
+const down = (type = 'ksatria') => { const o = arena(type); o.h.ko = 1; o.h.hp = 0; return o; };
+test('Karakter yang pingsan terisi perlahan dan memakai HP gate sebanyak yang terisi', () => {
+  const { S, h } = down(); assert.equal(S.base, Sim.GATE_HP);
+  run(S, 5); assert.ok(h.ko); near(h.hp, 110, 1); near(S.base, Sim.GATE_HP - h.hp, 1e-6);
+  run(S, 5.1); assert.equal(h.ko, 0); assert.equal(h.hp, 220); near(S.base, Sim.GATE_HP - 220, 1e-6);
+  run(S, 3); near(S.base, Sim.GATE_HP - 220, 1e-6); // sesudah bangkit tidak memakai HP gate lagi
+});
+test('Proporsi HP gate bisa diubah buff dan skill pasif, sampai gratis', () => {
+  for (const [v, part] of [[-0.4, 0.6], [0.5, 1.5], [-2, 0]]) { const { S, h } = down(); Sim.addEffect(h, { k: 'gateCost', v, t: 99 }); run(S, 10.1); assert.equal(h.ko, 0); near(S.base, Sim.GATE_HP - 220 * part, 1e-6); }
+  const { subs, problems } = SkillTree.parse('CLASS: x\nSUBCLASS: y\nBranches: A = z\n[A1] Thrift\nType: passive\nCost: 1\nMax level: 2\nEffect: gate cost -20% / -40%\n[A2] Blessing\nType: active\nCost: 1\nMax level: 1\nEffect: allies gate cost -50% for 8s\nTrigger: cooldown 12s');
+  assert.deepEqual(problems, []); const [a, b] = [subs.y.byId.A1.effects[0], subs.y.byId.A2.effects[0]];
+  assert.deepEqual([a.stat, a.target, a.values], ['gateCost', 'self', [-0.2, -0.4]]); assert.deepEqual([b.stat, b.target, b.values], ['gateCost', 'ally', [-0.5]]);
+  const tree = Sim.tree({ sub: 'commander' }), old = tree.byId.A1; tree.byId.A1 = subs.y.byId.A1;
+  try { const o = down(); o.h.sub = 'commander'; o.h.skills = { A1: 9 }; near(Sim.gateCost(o.h), 0.6, 1e-9); } finally { tree.byId.A1 = old; }
+  assert.ok(Sim.isBuff({ k: 'gateCost', v: -0.5 }));
+  const o = arena('ksatria'); o.h.fx = [{ k: 'gateCost', v: -0.5, t: 30 }, { k: 'atk', v: 0.5, t: 30 }]; while (!o.h.ko) Sim.hit(o.S, o.h, { dmg: 1e6, crit: 0, critDmg: 1, by: 0 }); assert.deepEqual(o.h.fx.map(f => f.k), ['gateCost']); // tetap ada saat pingsan
+});
+test('Pemulihan menyisakan 1 HP gate; sisanya gratis setelah gelombang selesai', () => {
+  const { S, h } = down(); S.base = 51; run(S, 10); assert.ok(h.ko); near(S.base, 1, 1e-6); near(h.hp, 50, 1e-6); assert.equal(S.phase, 'wave');
+  S.queue = []; run(S, 9); assert.equal(S.phase, 'prep'); assert.equal(h.ko, 0); near(S.base, 1, 1e-6);
+});
+test('Musuh yang lolos mengurangi HP gate, dan simpanan lama dikonversi', () => {
+  const { S } = arena('ksatria', 60); Sim.spawn(S, 'lendir', 480, Sim.GATE - 5); run(S, 1); assert.equal(S.base, Sim.GATE_HP - 100);
+  const o = duo(1); o.v = 8; o.wave = 3; o.base = 15; Sim.refresh(o); assert.equal(o.base, Sim.GATE_HP * 0.75);
+});
 // ---- Skill tree ----
-const SkillTree = require('../src/skilltree.js');
 test('Teks terbaca seluruhnya, setiap kelas punya sub class, dan setiap sub class punya pohon', () => {
   const { subs, problems } = SkillTree.parse(require('../src/skills-data.js'));
   assert.deepEqual(problems, []); for (const type of Object.keys(Sim.HEROES)) assert.ok(Sim.subsOf(type).length >= 2);
@@ -389,8 +415,8 @@ test('Slowing Arrow dan Arrow Rain memperlambat musuh', () => {
 test('Cooldown: siap di awal, terhitung mundur, tetap berjalan saat pingsan, dan tidak terpakai tanpa sasaran', () => {
   const { S, h, e } = close('warrior', { B2: 1 }, []); run(S, 1); assert.equal(Sim.skillStatus(h)[0].left, 0); assert.ok(!h.casts);
   foe(S, h.x, h.y - 30); run(S, 0.1); assert.equal(h.casts.B2, 1); const s = Sim.skillStatus(h)[0]; assert.equal(s.total, 12); near(s.left, 12, 0.2);
-  run(S, 3); near(Sim.skillStatus(h)[0].left, 9, 0.2); h.ko = 5; run(S, 3); near(Sim.skillStatus(h)[0].left, 6, 0.2);
-  run(S, 6.3); assert.equal(h.casts.B2, 2);
+  run(S, 3); near(Sim.skillStatus(h)[0].left, 9, 0.2); h.ko = 1; h.hp = 0; run(S, 3); near(Sim.skillStatus(h)[0].left, 6, 0.2);
+  run(S, 7.5); assert.equal(h.casts.B2, 2);
 });
 test('Skill dengan hitungan serangan memakai hitungan, bukan cooldown', () => {
   const { S, h } = close('warrior', { A2: 1 }); run(S, 2.2); const s = Sim.skillStatus(h)[0]; assert.equal(s.total, undefined); assert.equal(s.every, 4); assert.equal(s.count, 3);
@@ -437,7 +463,7 @@ test('Shared Blood menyembuhkan teman; Bloodlust menumpuk sampai 10', () => {
 test('Kelelawar: maksimal 3, bisa menyerang musuh terbang, hilang setelah 15 detik', () => {
   const { S, h } = close('vampire lord', { C2: 2 }); foe(S, 200, 300, 'kelelawar'); let most = 0; run(S, 25, () => { most = Math.max(most, S.minions.length); }); assert.equal(most, 3);
   assert.equal(S.minions[0].maxHp, Math.round(h.maxHp * 0.3)); const s = Sim.create(1); assert.equal(s.minions.length, 0);
-  const m = { ...S.minions[0], t: 0.1 }; S.minions = [m]; h.ko = 9; run(S, 0.2); assert.equal(S.minions.length, 0);
+  const m = { ...S.minions[0], t: 0.1 }; S.minions = [m]; h.ko = 1; h.hp = 0; run(S, 0.2); assert.equal(S.minions.length, 0);
 });
 test('Klon Witch menarik musuh dan bisa dikalahkan', () => {
   const { S, h } = close('witch', { A2: 2 }); run(S, 0.1); assert.equal(S.minions.length, 2); const m = S.minions[0]; near(m.stat.dmg, Sim.def(h).dmg * 0.3, 0.01);

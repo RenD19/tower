@@ -23,7 +23,7 @@
   // Tumpukan (id: 'focus', 'wound', 'rage', 'soul', 'wrath', 'absorb') dihitung terpisah dari efek biasa.
   // Efek sejenis dan searah tidak bertumpuk: diambil yang terkuat dan waktunya diperbarui.
   // Buff dan debuff pada stat yang sama saling mengurangi.
-  const isBuff = f => (f.k === 'taken' ? f.v < 0 : f.v > 0);
+  const isBuff = f => (f.k === 'taken' || f.k === 'gateCost' ? f.v < 0 : f.v > 0);
 
   // aspd: serangan per detik. dodge/crit: peluang 0..1. critDmg: pengali dmg saat crit.
   // inflict: efek pada sasaran yang kena. onCrit: efek pada diri sendiri saat crit. ward: efek pada teman jarak dekat.
@@ -32,6 +32,8 @@
   // engage: musuh baru dikejar setelah jaraknya ke gerbang tinggal segini. Setelah itu geraknya bebas.
   // Jarak jauh tidak punya advance karena tidak pernah meninggalkan panggungnya.
   const COST = 75; // biaya deploy, sama untuk semua kelas; emas awal pas untuk dua karakter
+  // Karakter yang pingsan memulihkan HP dengan memakai HP gate. Proporsinya adalah stat `gateCost` (dasar 1 = 100%).
+  const GATE_HP = 3000, REVIVE = 0.1; // REVIVE: bagian HP maksimal yang terisi per detik
   const HEROES = {
     ksatria: {
       name: 'Guardian', kind: 'melee', cost: COST, hp: 220, dmg: 11, aspd: 1.25, dodge: 0.05, crit: 0.1, critDmg: 1.5,
@@ -61,12 +63,12 @@
   };
 
   const ENEMIES = {
-    lendir: { name: 'Slime', hp: 34, dmg: 6, aspd: 1, crit: 0.05, speed: 29, gold: 6, r: 12, leak: 1 },
-    pelari: { name: 'Runner', hp: 26, dmg: 5, aspd: 1.4, dodge: 0.25, crit: 0.1, speed: 60, gold: 6, r: 11, leak: 1, tip: 'Runners are very fast and dodge often. Guard the gate closely.' },
-    kelelawar: { name: 'Bat', hp: 30, dmg: 5, aspd: 1.2, dodge: 0.15, crit: 0.1, speed: 38, gold: 7, r: 11, leak: 1, fly: true, inflict: { k: 'aspd', v: -0.2, t: 3 }, tip: 'Bats bite anyone and lower aspd. They fly, so melee can only hit back at bats that attack them.' },
-    raksasa: { name: 'Brute', hp: 170, dmg: 24, aspd: 0.8, crit: 0.1, speed: 19, gold: 18, r: 18, leak: 3, armor: 8, inflict: { k: 'taken', v: 0.25, t: 3 }, tip: 'Brutes are armored. Their slams make the target take more dmg.' },
-    pelempar: { name: 'Thrower', hp: 48, dmg: 11, aspd: 0.6, crit: 0.1, speed: 24, gold: 10, r: 12, leak: 1, range: 130, inflict: { k: 'atk', v: -0.2, t: 3 }, tip: 'Throwers attack from afar and lower atk. The Fighter can reach them.' },
-    raja: { name: 'Slime King', hp: 2000, dmg: 45, aspd: 0.9, crit: 0.15, speed: 14, gold: 100, r: 31, leak: 20, armor: 5, rally: { k: 'atk', v: 0.3, t: 5 }, tip: 'The Slime King summons minions and raises their atk. Do not let it through!' },
+    lendir: { name: 'Slime', hp: 34, dmg: 6, aspd: 1, crit: 0.05, speed: 29, gold: 6, r: 12, leak: 100 },
+    pelari: { name: 'Runner', hp: 26, dmg: 5, aspd: 1.4, dodge: 0.25, crit: 0.1, speed: 60, gold: 6, r: 11, leak: 100, tip: 'Runners are very fast and dodge often. Guard the gate closely.' },
+    kelelawar: { name: 'Bat', hp: 30, dmg: 5, aspd: 1.2, dodge: 0.15, crit: 0.1, speed: 38, gold: 7, r: 11, leak: 100, fly: true, inflict: { k: 'aspd', v: -0.2, t: 3 }, tip: 'Bats bite anyone and lower aspd. They fly, so melee can only hit back at bats that attack them.' },
+    raksasa: { name: 'Brute', hp: 170, dmg: 24, aspd: 0.8, crit: 0.1, speed: 19, gold: 18, r: 18, leak: 300, armor: 8, inflict: { k: 'taken', v: 0.25, t: 3 }, tip: 'Brutes are armored. Their slams make the target take more dmg.' },
+    pelempar: { name: 'Thrower', hp: 48, dmg: 11, aspd: 0.6, crit: 0.1, speed: 24, gold: 10, r: 12, leak: 100, range: 130, inflict: { k: 'atk', v: -0.2, t: 3 }, tip: 'Throwers attack from afar and lower atk. The Fighter can reach them.' },
+    raja: { name: 'Slime King', hp: 2000, dmg: 45, aspd: 0.9, crit: 0.15, speed: 14, gold: 100, r: 31, leak: GATE_HP, armor: 5, rally: { k: 'atk', v: 0.3, t: 5 }, tip: 'The Slime King summons minions and raises their atk. Do not let it through!' },
   };
 
   // [jenis, jumlah, jeda antar musuh, mulai detik ke-]
@@ -125,7 +127,7 @@
     const key = h.type + '|' + (h.sub || '') + JSON.stringify(h.skills || {});
     if (cache.has(key)) return cache.get(key);
     if (h.stat) return h.stat; // klon, kelelawar, dan tiruan membawa angkanya sendiri
-    const d = { taken: 1, armor: 0, lifesteal: 0, healing: 0, codes: {}, ...HEROES[h.type] };
+    const d = { taken: 1, gateCost: 1, armor: 0, lifesteal: 0, healing: 0, codes: {}, ...HEROES[h.type] };
     const passive = Object.entries(h.skills || {}).map(([id, level]) => [tree(h).byId[id], level]).filter(([s]) => s && !s.active);
     for (const [s, level] of [[tree(h), 1], ...passive]) {
       if (s.code) { const p = d.codes[s.code.name] = argsAt(s.code, level); if (p.reduce) d.taken -= p.reduce; }
@@ -134,7 +136,7 @@
         if (e.flat) d[e.stat] += v;
         else if (e.stat === 'atk') d.dmg *= 1 + v;
         else if (e.stat === 'reduce') d.taken -= v;
-        else if (['dodge', 'crit', 'critDmg', 'pull', 'armor', 'targets', 'killHeal', 'lifesteal', 'healing'].includes(e.stat)) d[e.stat] = (d[e.stat] || 0) + v;
+        else if (['dodge', 'crit', 'critDmg', 'pull', 'armor', 'targets', 'killHeal', 'lifesteal', 'healing', 'gateCost'].includes(e.stat)) d[e.stat] = (d[e.stat] || 0) + v;
         else if (d[e.stat]) d[e.stat] *= 1 + v;
       }
     }
@@ -175,7 +177,7 @@
   const sellValue = h => Math.round(h.spent * 0.6);
 
   function create(seed) {
-    const S = { v: 8, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: 20, gold: COST * 2, kills: 0, heroes: [], enemies: [], minions: [], shots: [], fx: [], queue: [] };
+    const S = { v: 9, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: GATE_HP, gold: COST * 2, kills: 0, heroes: [], enemies: [], minions: [], shots: [], fx: [], queue: [] };
     return S;
   }
 
@@ -250,7 +252,8 @@
       S.v = 5;
     }
     if (S.v < 8) for (const h of S.heroes) if (!h.free) h.spent += COST - { ksatria: 60, pemburu: 90, pemanah: 50, penyihir: 100 }[h.type]; // dulu biaya tiap kelas berbeda
-    S.v = 8; S.minions = S.minions || [];
+    if (S.v < 9) { S.base = Math.max(1, Math.round(S.base / 20 * GATE_HP)); for (const h of S.heroes) if (h.ko) { h.ko = 0; h.hp = h.maxHp; } } // dulu gate punya 20 nyawa
+    S.v = 9; S.minions = S.minions || [];
     for (const h of S.heroes) {
       if (!SUBS[h.sub]) h.sub = '';
       // Skill yang sudah tidak ada di pohon dihapus dan seluruh emas skill-nya dikembalikan.
@@ -373,7 +376,7 @@
     const boss = u.kind === 'imp' && S.heroes.find(h => h.id === u.own && exposed(h));
     if (boss) heal(S, boss, u.stat.heal);
     fx(S, { k: 'pop', x: u.x, y: u.y, r: hero ? 14 : d.r });
-    if (hero) { u.hp = 0; u.ko = 10; u.retreat = false; u.target = 0; u.fx = []; calm(u); if (u.eaten) { u.eaten = 0; syncHp(u); u.hp = 0; } u.act = 'Knocked out'; }
+    if (hero) { u.hp = 0; u.ko = 1; u.paid = 0; u.retreat = false; u.target = 0; u.fx = (u.fx || []).filter(f => f.k === 'gateCost'); calm(u); if (u.eaten) { u.eaten = 0; syncHp(u); u.hp = 0; } u.act = 'Knocked out'; }
     else { S.gold += d.gold; S.kills++; if (by) trigger(S, by, 'bunuh', u); }
   }
 
@@ -920,7 +923,7 @@
     for (const e of s.effects) {
       const v = at(e.values, level);
       const near = foe || h; // area dihitung di sekitar sasaran
-      const targets = e.target === 'self' ? [h] : e.target === 'ally' ? S.heroes.filter(o => !o.ko)
+      const targets = e.target === 'self' ? [h] : e.target === 'ally' ? S.heroes.filter(o => !o.ko || e.stat === 'gateCost')
         : e.area ? S.enemies.filter(o => o.hp > 0 && dist(o, near) <= AREA) : foe && foe.hp > 0 ? [foe] : [];
       if (e.area && targets.length && e.stat === 'hit') fx(S, { k: 'boom', x: near.x, y: near.y, r: AREA });
       for (const u of targets) {
@@ -1096,6 +1099,22 @@
   // Area di tanah (S.fires). Musuh terbang hanya kena kalau areanya punya air.
   const inZone = (f, u) => (f.air || !ENEMIES[u.type]?.fly) && Math.hypot(u.x - f.x, u.y - f.y) <= f.r;
 
+  // Berapa HP gate yang terpakai untuk tiap 1 HP yang terisi: bonus dan skill pasif lewat def, buff lewat fx.
+  const gateCost = h => Math.max(0, def(h).gateCost + plus(h, 'gateCost'));
+  // Gate selalu disisakan 1 HP: hanya musuh yang bisa merobohkannya. Kalau HP gate tidak cukup, pengisian berhenti
+  // sampai gelombang selesai, lalu sisanya gratis supaya karakter tidak pingsan selamanya.
+  function revive(S, h, dt) {
+    const rate = gateCost(h), spare = Math.max(0, S.base - 1);
+    let n = Math.min(h.maxHp - h.hp, h.maxHp * REVIVE * dt);
+    if (n * rate > spare && S.phase !== 'prep') n = spare / rate;
+    const cost = Math.min(spare, n * rate);
+    h.hp += n; S.base -= cost; h.paid = (h.paid || 0) + cost;
+    h.act = n > 0 ? 'Recovering' : 'Gate HP too low';
+    const up = h.hp >= h.maxHp - 1e-6;
+    if (h.paid >= 1 && (up || h.paid >= h.maxHp * REVIVE)) { fx(S, { k: 'paid', x: h.px, y: GATE, n: Math.round(h.paid) }); h.paid = 0; }
+    if (up) { h.ko = 0; h.hp = h.maxHp; h.x = h.px; h.y = h.py; h.act = 'Guarding'; }
+  }
+
   function step(S, dt) {
     S.t += dt;
     for (const f of S.fx) f.t += dt;
@@ -1113,8 +1132,7 @@
       tickEffects(h, dt); h.cool -= dt * mult(h, 'aspd'); h.swing = Math.max(0, h.swing - dt); h.hurt = Math.max(0, h.hurt - dt);
       for (const id in h.timers) if (h.timers[id] > 0) h.timers[id] -= dt; // cooldown tetap berjalan saat pingsan
       if (h.ko) {
-        h.ko -= dt;
-        if (h.ko <= 0 || S.phase === 'prep') { h.ko = 0; h.hp = h.maxHp; h.x = h.px; h.y = h.py; }
+        revive(S, h, dt);
         continue;
       }
       h.target = live.some(e => e.id === h.target && e.hp > 0) ? h.target : 0;
@@ -1241,7 +1259,7 @@
     }
   }
 
-  const Sim = { W, H, GATE, MAX_HEROES, POINT, COST, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, SPECIAL, cooldown, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { W, H, GATE, MAX_HEROES, POINT, COST, GATE_HP, gateCost, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, SPECIAL, cooldown, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);
