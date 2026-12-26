@@ -18,7 +18,7 @@
   //   taken : dmg yang diterima      (- buff, + debuff)
   //   speed : kecepatan gerak
   //   root  : tidak bisa bergerak
-  //   stun  : tidak bisa bergerak dan menyerang
+  //   stun, freeze : tidak bisa bergerak dan menyerang
   // Tumpukan (id: 'focus', 'wound', 'rage', 'soul', 'wrath', 'absorb') dihitung terpisah dari efek biasa.
   // Efek sejenis dan searah tidak bertumpuk: diambil yang terkuat dan waktunya diperbarui.
   // Buff dan debuff pada stat yang sama saling mengurangi.
@@ -50,7 +50,7 @@
     },
     penyihir: {
       name: 'Mage', kind: 'range', cost: 100, hp: 55, dmg: 21, aspd: 0.53, dodge: 0.1, crit: 0.1, critDmg: 1.5,
-      speed: 58, range: 340, splash: 46, magic: true, pull: 1,
+      speed: 58, range: 340, splash: 46, magic: true, pull: 1, targets: 1,
       inflict: { k: 'taken', v: 0.25, t: 4 }, ward: { k: 'taken', v: -0.2, t: 4 },
       rule: 'Holds its platform. Blasts the densest crowd and ignores armor.',
       skill: 'Blasted enemies take 25% more dmg. A fighting melee ally takes 20% less dmg.',
@@ -122,7 +122,7 @@
     const key = h.type + '|' + (h.sub || '') + JSON.stringify(h.skills || {});
     if (cache.has(key)) return cache.get(key);
     if (h.stat) return h.stat; // klon, kelelawar, dan tiruan membawa angkanya sendiri
-    const d = { taken: 1, armor: 0, lifesteal: 0, codes: {}, ...HEROES[h.type] };
+    const d = { taken: 1, armor: 0, lifesteal: 0, healing: 0, codes: {}, ...HEROES[h.type] };
     const passive = Object.entries(h.skills || {}).map(([id, level]) => [tree(h).byId[id], level]).filter(([s]) => s && !s.active);
     for (const [s, level] of [[tree(h), 1], ...passive]) {
       if (s.code) { const p = d.codes[s.code.name] = argsAt(s.code, level); if (p.reduce) d.taken -= p.reduce; }
@@ -131,7 +131,7 @@
         if (e.flat) d[e.stat] += v;
         else if (e.stat === 'atk') d.dmg *= 1 + v;
         else if (e.stat === 'reduce') d.taken -= v;
-        else if (['dodge', 'crit', 'critDmg', 'pull', 'armor', 'targets', 'killHeal', 'lifesteal'].includes(e.stat)) d[e.stat] = (d[e.stat] || 0) + v;
+        else if (['dodge', 'crit', 'critDmg', 'pull', 'armor', 'targets', 'killHeal', 'lifesteal', 'healing'].includes(e.stat)) d[e.stat] = (d[e.stat] || 0) + v;
         else if (d[e.stat]) d[e.stat] *= 1 + v;
       }
     }
@@ -251,11 +251,6 @@
       for (const h of [...S.heroes].reverse()) if (S.heroes.filter(o => o.type === h.type).length > subsOf(h.type).length) { S.gold += h.spent; S.heroes = S.heroes.filter(o => o !== h); }
       S.v = 5;
     }
-    if (S.v < 6) { // nama sub class berganti ke bahasa Inggris; kode skill-nya tetap
-      const EN = { 'penyihir api': 'fire mage', 'penyihir es': 'ice mage' };
-      for (const h of S.heroes) h.sub = EN[h.sub] || h.sub;
-      S.v = 6;
-    }
     S.v = 7; S.minions = S.minions || [];
     for (const h of S.heroes) {
       if (!SUBS[h.sub]) h.sub = '';
@@ -303,7 +298,8 @@
       return;
     }
     if (u.guard && u.guard.left > 0) { u.guard.left--; fx(S, { k: 'block', x: u.x, y: top }); return; }
-    const crit = rand(S) < a.crit;
+    const late = by && !hero && def(by).codes.finalHarvest;
+    const crit = rand(S) < a.crit + (late && u.hp < u.maxHp * late.below ? late.crit : 0);
     let n = a.dmg * (crit ? a.critDmg : 1);
     if (!a.magic) n = Math.max(Math.min(2, n), n - (d.armor || 0) - plus(u, 'armor'));
     n = Math.max(1, Math.round(n * (d.taken || 1) * mult(u, 'taken') * finisher(by, u)));
@@ -318,19 +314,26 @@
     if (!hero || crit) fx(S, { k: 'num', x: u.x, y: top, n, crit, foe: hero });
     if (a.inflict) addEffect(u, a.inflict);
     if (by && a.arrow && u.hp > 0) arrowHit(u, def(by).codes);
+    if (by && a.basic && u.hp > 0) spellHit(S, by, u, def(by).codes);
     if (u.hp <= 0) fall(S, u, d, hero, by);
     if (hero) {
       const foe = S.enemies.find(e => e.id === a.by && e.hp > 0), thorns = d.codes && d.codes.thorns;
       lose(u, n / u.maxHp);
       if (foe && thorns) scorch(S, foe, u.maxHp * thorns.hp, u.id);
+      if (foe && u.spikes && foe.hp > 0) scorch(S, foe, u.spikes.dmg, u.spikes.by, 'poison');
       if (u.hp > 0) trigger(S, u, 'kena', foe);
     }
     if (!by || a.skill) return; // dmg dari skill tidak memicu skill lain
     if (crit && def(by).onCrit) addEffect(by, def(by).onCrit);
     if (crit) trigger(S, by, 'crit', u);
   }
-  // Touch of Death: dmg naik terhadap musuh yang HP-nya tinggal sedikit.
-  const finisher = (by, u) => { const p = by && def(by).codes.deathTouch; return p && u.hp < u.maxHp * p.below ? 1 + p.dmg : 1; };
+  // Dmg tambahan tergantung keadaan musuh: Touch of Death (HP sedikit) dan Cold Air (melambat atau beku).
+  const finisher = (by, u) => {
+    const c = by && def(by).codes;
+    if (!c) return 1;
+    return 1 + (c.deathTouch && u.hp < u.maxHp * c.deathTouch.below ? c.deathTouch.dmg : 0)
+      + (c.coldAir && (u.fx || []).some(f => f.k === 'freeze' || (f.k === 'speed' && f.v < 0)) ? c.coldAir.dmg : 0);
+  };
   const drink = (S, h, n) => { if (n > 0 && !h.ko) h.hp = Math.min(h.maxHp, h.hp + n); };
   // HP yang hilang dihitung untuk skill dengan pemicu "every N% HP lost".
   function lose(h, part) {
@@ -352,6 +355,7 @@
     if (by && !hero) {
       const b = def(by), trail = b.codes.emberTrail;
       if (b.killHeal) heal(S, by, b.killHeal);
+      if (b.codes.killMend) { const ally = wounded(S, by)[0]; if (ally) mend(S, by, ally, b.dmg * mult(by, 'atk') * b.codes.killMend.heal); }
       if (b.codes.soulHarvest) { const p = b.codes.soulHarvest; heal(S, by, p.heal); stack(by, 'soul', 'atk', p.atk, p.max, 1e9); }
       if (trail) (S.fires = S.fires || []).push({ x: u.x, y: u.y, r: trail.radius, t: trail.secs, dps: b.dmg * trail.dps, by: by.id, next: 0.5 });
     }
@@ -362,6 +366,10 @@
     if (!hero || u.kind === 'ghoul' || u.kind === 'ghoulPlus') for (const h of S.heroes) { // Soul Eater
       const p = !h.ko && def(h).codes.soulEater;
       if (p && (h.eaten || 0) < p.max) { h.eaten = (h.eaten || 0) + 1; syncHp(h, true); }
+    }
+    if (u.kind === 'tanamanPlus') { // tanaman Devouring Garden yang dikalahkan musuh
+      const h = S.heroes.find(h => h.id === u.own), ally = h && wounded(S, h)[0];
+      if (ally) mend(S, h, ally, h.maxHp * u.stat.heal);
     }
     const boss = u.kind === 'imp' && S.heroes.find(h => h.id === u.own && exposed(h));
     if (boss) heal(S, boss, u.stat.heal);
@@ -382,43 +390,43 @@
     addEffect(u, { k, v: Math.abs(v) > Math.abs(most) ? most : v, t: secs, id });
   }
   // Menghentikan semua skill yang sedang berjalan pada karakter ini.
-  function calm(h) { h.wild = h.guard = h.orbit = h.drain = h.flick = h.shield = h.rampage = null; h.hide = h.into = h.rise = h.bled = 0; }
+  function calm(h) { h.wild = h.guard = h.orbit = h.drain = h.flick = h.shield = h.rampage = h.spikes = null; h.hide = h.into = h.rise = h.bled = 0; }
 
   // ---- Panggilan: klon, tiruan, kelelawar, dan arwah ----
   // part = bagian HP dan atk pemiliknya. Aspd, crit, dodge, dan kecepatan sama dengan pemiliknya.
-  // Semua kecuali arwah bisa menarik dan diserang musuh. secs = FOREVER berarti sampai mati, juga antar gelombang.
+  // Semua kecuali arwah dan tornado (ghost) bisa menarik dan diserang musuh. secs = FOREVER berarti sampai mati, juga antar gelombang.
   const FOREVER = 1e9;
   const mine = (S, h, kind) => S.minions.filter(m => m.own === h.id && m.kind === kind && !m.ko).length;
   function summon(S, h, kind, part, secs, x, y, more = {}) {
     const d = def(h), hp = Math.max(1, Math.round(h.maxHp * part));
     const stat = { name: kind, hp, dmg: d.dmg * part, aspd: d.aspd, dodge: d.dodge, crit: d.crit, critDmg: d.critDmg, taken: d.taken, armor: 0, lifesteal: 0, speed: d.speed, reach: d.reach || 30, pull: 1, codes: {}, ...more };
     x = clamp(x, 14, W - 14); y = clamp(y, 20, GATE - 10);
-    S.minions.push({ id: S.id++, type: h.type, kind, sub: h.sub, own: h.id, stat, skills: {}, timers: {}, x, y, px: x, py: y, hp, maxHp: hp, t: secs, cool: 0.3, ko: 0, retreat: false, target: 0, act: '', face: h.face, swing: 0, hurt: 0, walk: 0, next: 0.5 });
+    S.minions.push({ id: S.id++, type: isRange(h.type) ? 'pemburu' : h.type, kind, sub: h.sub, own: h.id, stat, skills: {}, timers: {}, x, y, px: x, py: y, hp, maxHp: hp, t: secs, cool: 0.3, ko: 0, retreat: false, target: 0, act: '', face: h.face, swing: 0, hurt: 0, walk: 0, next: 0.5 });
     fx(S, { k: 'puff', x, y: y - 14 });
   }
   const units = S => (S.minions.length ? S.heroes.concat(S.minions) : S.heroes);
-  const exposed = u => !u.ko && !(u.hide > 0) && u.kind !== 'arwah'; // bisa dijadikan sasaran musuh
+  const exposed = u => !u.ko && !(u.hide > 0) && !(u.stat && u.stat.ghost); // bisa dijadikan sasaran musuh
   function minionStep(S, m, live, dt) {
     m.t -= dt;
     if (m.t <= 0) { m.ko = 1; fx(S, { k: 'puff', x: m.x, y: m.y - 14 }); return; }
     tickEffects(m, dt); m.cool -= dt * mult(m, 'aspd'); m.swing = Math.max(0, m.swing - dt); m.hurt = Math.max(0, m.hurt - dt);
-    const air = m.kind === 'kelelawar' || m.kind === 'arwah', d = m.stat;
+    const air = m.kind === 'kelelawar' || m.stat.ghost || m.stat.fixed, d = m.stat;
     const foes = (air ? live : inReach(m, d, live)).filter(e => e.hp > 0 && e.y > 0 && (air || !ENEMIES[e.type].fly));
     const e = foes.find(e => e.id === m.target) || best(foes, e => -dist(e, m));
-    if (m.kind === 'arwah') {
+    if (d.ghost) {
       if (e) { m.target = e.id; if (dist(e, m) > 8) moveTo(m, e.x, e.y, d.speed, dt); }
       m.next -= dt;
-      if (m.next <= 0) { m.next += 0.5; for (const o of foes) if (dist(o, m) <= d.radius) scorch(S, o, d.dps / 2, m.own, 'soul'); }
+      if (m.next <= 0) { m.next += 0.5; for (const o of foes) if (dist(o, m) <= d.radius) scorch(S, o, d.dps / 2, m.own, m.kind === 'arwah' ? 'soul' : 'blade'); }
       return;
     }
     if (!e) { // menunggu di dekat pemiliknya
       const h = S.heroes.find(h => h.id === m.own);
       if (S.phase === 'prep') m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.5 * dt);
-      if (h && dist(m, h) > 60) moveTo(m, h.x, h.y, d.speed, dt);
+      if (h && !d.fixed && m.kind !== 'tiruan' && dist(m, h) > 60) moveTo(m, h.x, h.y, d.speed, dt);
       return;
     }
     const close = dist(m, e) <= contact(d, e);
-    if (m.kind === 'tiruan' && !close) { m.target = 0; return; } // tiruan diam di tempat
+    if ((d.fixed || m.kind === 'tiruan') && !close) { m.target = 0; return; } // tiruan dan tanaman diam di tempat
     m.target = e.id; faceTo(m, e);
     if (!close) moveTo(m, e.x, e.y, d.speed, dt);
     else if (m.cool <= 0) { m.cool = 1 / d.aspd; m.swing = 0.25; hit(S, e, attack(m, d.dmg)); }
@@ -447,11 +455,57 @@
   // Teman yang terluka, dari HP terendah (dalam persen).
   const allies = (S, h) => S.heroes.filter(o => o !== h && exposed(o));
   const wounded = (S, h) => allies(S, h).filter(o => o.hp < o.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
-  const mend = (S, u, n) => heal(S, u, n / u.maxHp);
+  // h menyembuhkan u sebanyak n HP.
+  const mend = (S, h, u, n) => { if (u.hp < u.maxHp) heal(S, u, n * (1 + def(h).healing) / u.maxHp); };
+  // Efek pasif Mage pada setiap musuh yang kena serangan biasa.
+  function spellHit(S, h, e, c) {
+    if (c.emberTip && rand(S) < c.emberTip.chance) ignite(h, e, c.emberTip);
+    if (c.chill) addEffect(e, { k: 'speed', v: -c.chill.slow, t: c.chill.secs });
+    if (c.frostbite && rand(S) < c.frostbite.chance) addEffect(e, { k: 'speed', v: -c.frostbite.slow, t: c.frostbite.secs });
+    if (c.listless) addEffect(e, { k: 'aspd', v: -c.listless.aspd, t: c.listless.secs });
+    if (c.sin) addEffect(e, { k: 'atk', v: -c.sin.atk, t: c.sin.secs });
+    if (c.coldBrew && rand(S) < c.coldBrew.chance) addEffect(e, { k: 'freeze', v: -1, t: c.coldBrew.secs });
+  }
+  const ignite = (h, e, p) => { e.burn = { t: p.secs, dps: def(h).dmg * mult(h, 'atk') * p.dps, by: h.id, next: 0.5 }; };
+  // Peluru Mage yang mengejar sasaran. more: splash, burn, leave (area yang tertinggal), shatter (pecahan).
+  const bolt = (h, e, a, more) => ({ k: 'sihir', x: h.x, y: h.y - 30, to: e.id, tx: e.x, ty: e.y, a, v: 340, ...more });
+  const missile = (h, e, a, i = 0) => bolt(h, e, a, { k: 'misil', v: 300 + i * 25 });
+  const seenBy = (S, h) => inRange(h, def(h), S.enemies.filter(e => e.hp > 0));
+  // n musuh acak yang berbeda; kalau musuhnya kurang, diulang.
+  function randomFoes(S, h, n) {
+    const pool = seenBy(S, h), out = [];
+    let left = [];
+    while (pool.length && out.length < n) { if (!left.length) left = [...pool]; out.push(left.splice(Math.floor(rand(S) * left.length), 1)[0]); }
+    return out;
+  }
+  const line = (h, foe, a, more) => { const y = h.y - 24, l = Math.hypot(foe.x - h.x, foe.y - y) || 1; return { x: h.x, y, dx: (foe.x - h.x) / l, dy: (foe.y - y) / l, a, seen: [], ...more }; };
+  const zone = (S, o) => { (S.fires = S.fires || []).push({ next: 0.1, ...o }); return true; };
+  function cast1(S, h, d, targets) { // satu serangan Mage
+    const c = d.codes;
+    if (c.deathFocus) {
+      const e = targets[0];
+      if (h.aim !== e.id) h.fx = (h.fx || []).filter(f => f.id !== 'aim');
+      else stack(h, 'aim', 'atk', c.deathFocus.atk, c.deathFocus.max, 30);
+      h.aim = e.id;
+    }
+    for (const e of targets) S.shots.push(bolt(h, e, { ...attack(h, d.dmg), basic: true }, {
+      splash: d.splash,
+      ...(c.greatFireball && { outer: { r: c.greatFireball.radius, a: skillHit(h, c.greatFireball.dmg) } }),
+      ...(c.brittle && { shatter: { count: c.brittle.count, a: skillHit(h, c.brittle.dmg) } }),
+    }));
+    if (c.doubleCharge && rand(S) < c.doubleCharge.chance) S.shots.push(bolt(h, targets[0], skillHit(h, c.doubleCharge.dmg), { splash: d.splash, v: 260 }));
+    if (c.extraMissiles) { const near = seenBy(S, h).sort((a, b) => dist(a, targets[0]) - dist(b, targets[0])); for (let i = 0; i < c.extraMissiles.count; i++) S.shots.push(missile(h, near[i % near.length], skillHit(h, c.extraMissiles.dmg), i)); }
+    if (c.wildSeed) {
+      h.swings = (h.swings || 0) + 1;
+      if (h.swings >= c.wildSeed.every && mine(S, h, 'tanaman') < c.wildSeed.max) { h.swings = 0; plant(S, h, 'tanaman', targets[0], c.wildSeed, 0); }
+    }
+  }
+  // Tanaman tumbuh di dekat musuh, diam di tempat, dan menggigit apa pun yang dekat.
+  const plant = (S, h, kind, e, p, i) => summon(S, h, kind, p.part, p.secs, e.x + (i - 0.5) * 34, e.y + 30, { fixed: true, reach: 60, aspd: 1, heal: p.heal || 0 });
   function onSwing(S, h, e, c) {
     if (c.encourage || c.awakening) {
       h.swings = (h.swings || 0) + 1;
-      if (c.encourage && h.swings >= c.encourage.every) { const ally = wounded(S, h)[0]; if (ally) { h.swings = 0; mend(S, ally, h.maxHp * c.encourage.heal); } }
+      if (c.encourage && h.swings >= c.encourage.every) { const ally = wounded(S, h)[0]; if (ally) { h.swings = 0; mend(S, h, ally, h.maxHp * c.encourage.heal); } }
       if (c.awakening && h.swings >= c.awakening.every && mine(S, h, 'ghoul') < c.awakening.max) { h.swings = 0; summon(S, h, 'ghoul', c.awakening.part, FOREVER, h.x + (rand(S) - 0.5) * 60, h.y + 14); }
     }
     if (c.poison && e.hp > 0 && rand(S) < c.poison.chance) e.poison = { t: c.poison.secs, dps: def(h).dmg * mult(h, 'atk') * c.poison.dps, by: h.id, next: 0.5 };
@@ -480,10 +534,11 @@
     }
     if (h.drain) {
       const q = h.drain; q.t -= dt; q.next -= dt;
-      if (q.next <= 0) { q.next += 0.5; for (const e of S.enemies) if (q.ids.includes(e.id)) scorch(S, e, q.dps / 2, h.id, 'soul', q.heal); }
+      if (q.next <= 0) { q.next += 0.5; for (const e of S.enemies) if (q.ids.includes(e.id)) scorch(S, e, q.dps / 2, h.id, q.look || 'soul', q.heal); }
       if (q.t <= 0) h.drain = null;
     }
     if (h.shield && (h.shield.t -= dt) <= 0) h.shield = null;
+    if (h.spikes && (h.spikes.t -= dt) <= 0) h.spikes = null;
     if (h.rampage && (h.rampage.t -= dt) <= 0) h.rampage = null;
     if (!(h.hide > 0)) return false;
     h.hide -= dt;
@@ -651,7 +706,7 @@
     },
     summonWraith(S, h, p, foe) {
       const at = foe || h;
-      for (let i = 0; i < p.count; i++) summon(S, h, 'arwah', 0, p.secs, at.x + (i ? 16 : -16), at.y, { dps: power(h, p).dmg, radius: p.radius, speed: 90 });
+      for (let i = 0; i < p.count; i++) summon(S, h, 'arwah', 0, p.secs, at.x + (i ? 16 : -16), at.y, { dps: power(h, p).dmg, radius: p.radius, speed: 90, ghost: true });
       return true;
     },
     smokeBomb(S, h, p) {
@@ -672,11 +727,111 @@
       h.flick = { left: p.count, next: 0, r: p.radius, dmg: { dmg: p.dmg } }; h.hide = p.count * FLICK;
       return true;
     },
+    // ---- Mage ----
+    flameLance(S, h, p, foe) { S.shots.push(line(h, foe, power(h, p), { k: 'api', w: 14, v: 420, max: p.pierce })); return true; },
+    chainExplosion: (S, h, p, foe) => strike(S, h, foe, p.radius, p, '#ff8a3c'),
+    fireballRain(S, h, p) {
+      const list = randomFoes(S, h, p.count);
+      list.forEach((e, i) => S.shots.push(bolt(h, e, power(h, p), { splash: def(h).splash, v: 260 + i * 30 })));
+      return list.length > 0;
+    },
+    fireBlast(S, h, p, foe) {
+      const list = around(S, foe, p.radius);
+      strike(S, h, foe, p.radius, p, '#ff8a3c');
+      for (const e of list) if (e.hp > 0) addEffect(e, { k: 'stun', v: -1, t: p.secs });
+      return true;
+    },
+    arcaneSalvo(S, h, p) { const list = randomFoes(S, h, p.count); list.forEach((e, i) => S.shots.push(missile(h, e, power(h, p), i))); return list.length > 0; },
+    iceMissile(S, h, p, foe) { S.shots.push(bolt(h, foe, power(h, p), { k: 'misil', ice: true, shatter: { count: p.count, a: skillHit(h, p.shard) } })); return true; },
+    fireMissile(S, h, p, foe) { S.shots.push(bolt(h, foe, power(h, p), { splash: p.radius, col: '#ff8a3c', burn: { t: p.secs, dps: power(h, { dmg: p.dps }).dmg, by: h.id } })); return true; },
+    lightning(S, h, p, foe) {
+      const pts = [[h.x, h.y - 30]], hitList = [];
+      for (let e = foe; e && hitList.length < p.count; e = best(S.enemies.filter(o => o.hp > 0 && !hitList.includes(o) && dist(o, e) <= p.jump), o => -dist(o, e))) { hitList.push(e); pts.push([e.x, e.y - 10]); }
+      fx(S, { k: 'bolt', x: h.x, y: h.y, pts, col: '#ffe66b' });
+      for (const e of hitList) hit(S, e, power(h, p));
+      if (foe.hp > 0 && rand(S) < p.stun) addEffect(foe, { k: 'stun', v: -1, t: p.secs });
+      return true;
+    },
+    deathPulse(S, h, p, foe) { S.shots.push(line(h, foe, { ...power(h, p), inflict: { k: 'speed', v: -p.slow, t: p.secs } }, { k: 'denyut', w: 28, v: 260 })); return true; },
+    destructionBeam(S, h, p, foe) {
+      addEffect(foe, { k: 'root', v: -1, t: p.pin });
+      h.drain = { ids: [foe.id], t: p.secs, dps: power(h, p).dmg, heal: 0, look: 'poison', next: 0.5 };
+      return true;
+    },
+    skeleton(S, h, p) {
+      if (mine(S, h, 'tengkorak') >= p.max) return false;
+      summon(S, h, 'tengkorak', p.part, p.secs, h.x + (rand(S) - 0.5) * 50, h.y - 40);
+      return true;
+    },
+    splitRay(S, h, p, foe) {
+      const list = around(S, foe, p.radius).filter(e => e !== foe).sort((a, b) => dist(a, foe) - dist(b, foe)).slice(0, p.count);
+      for (const e of list) {
+        fx(S, { k: 'bolt', x: foe.x, y: foe.y, pts: [[foe.x, foe.y - 10], [e.x, e.y - 10]], col: '#8df07a' });
+        hit(S, e, power(h, p)); if (e.hp > 0 && rand(S) < p.pin) addEffect(e, { k: 'root', v: -1, t: p.secs });
+      }
+      return list.length > 0;
+    },
+    shardStorm(S, h, p, foe) { S.shots.push(bolt(h, foe, power(h, p), { k: 'misil', ice: true, shatter: { count: p.count, a: power(h, p) } })); return true; },
+    iceWind: (S, h, p, foe) => zone(S, { k: 'angin', x: foe.x, y: foe.y + 20, r: p.radius, t: p.secs, dps: power(h, p).dmg, by: h.id, air: true, look: 'blade' }),
+    iceWall(S, h, p, foe) {
+      const front = best(ground(S).filter(e => dist(e, h) <= def(h).range), e => e.y);
+      if (!front) return false;
+      return zone(S, { k: 'dinding', x: front.x, y: Math.min(front.y + 26, GATE - 40), r: p.radius, t: p.secs, dps: power(h, p).dmg, by: h.id, look: 'blade', freeze: p.freeze });
+    },
+    iceSpear(S, h, p, foe) { S.shots.push(line(h, foe, power(h, p), { k: 'tombak', w: 14, v: 460, max: p.pierce, first: { chance: p.chance, t: p.secs } })); return true; },
+    rootTangle: (S, h, p, foe) => zone(S, { k: 'akar', x: foe.x, y: foe.y + 12, r: p.radius, t: p.secs, dps: power(h, p).dmg, by: h.id, look: 'poison', pin: p.pin }),
+    thornArmor(S, h, p) {
+      const ally = best(allies(S, h), o => -o.hp / o.maxHp);
+      if (!ally) return false;
+      mend(S, h, ally, h.maxHp * p.heal);
+      ally.shield = { n: Math.max(ally.shield ? ally.shield.n : 0, Math.round(h.maxHp * p.shield)), t: p.secs };
+      ally.spikes = { t: p.secs, dmg: power(h, p).dmg, by: h.id };
+      return true;
+    },
+    garden(S, h, p, foe) { for (let i = 0; i < p.count; i++) plant(S, h, 'tanamanPlus', foe, p, i - (p.count - 2) / 2); return true; },
+    tornado(S, h, p, foe) { summon(S, h, 'tornado', 0, p.secs, foe.x, foe.y, { dps: power(h, p).dmg, radius: p.radius, speed: 80, ghost: true }); return true; },
+    firePotion(S, h, p, foe) {
+      S.shots.push(bolt(h, foe, power(h, p), { k: 'botol', splash: p.radius, col: '#ff8a3c', leave: { k: 'api', r: p.radius, t: p.secs, dps: power(h, { dmg: p.dps }).dmg, by: h.id } }));
+      return true;
+    },
+    frostPotion(S, h, p, foe) { S.shots.push(bolt(h, foe, { ...power(h, p), inflict: { k: 'speed', v: -p.slow, t: p.secs } }, { k: 'botol', splash: p.radius, col: '#9be4ff' })); return true; },
+    healingPotion(S, h, p) {
+      const list = [...wounded(S, h), ...allies(S, h).filter(o => o.hp >= o.maxHp)].slice(0, p.count);
+      for (const o of list) { mend(S, h, o, power(h, { dmg: p.heal }).dmg); stack(o, 'potion', 'atk', p.atk, p.max, p.secs); }
+      return list.length > 0;
+    },
+    slimePotion(S, h, p, foe) {
+      if (mine(S, h, 'slime') >= p.max) return false;
+      summon(S, h, 'slime', p.part, p.secs, foe.x, Math.min(foe.y + 60, h.y - 40), { pull: def(h).pull + p.pull });
+      return true;
+    },
+    holyLightning(S, h, p, foe) {
+      const list = [foe, ...seenBy(S, h).filter(e => e !== foe).sort((a, b) => b.y - a.y)].slice(0, p.count);
+      for (const e of list) { fx(S, { k: 'smite', x: e.x, y: e.y }); hit(S, e, power(h, p)); }
+      return true;
+    },
+    holyGround(S, h, p) {
+      const e = best(seenBy(S, h), e => -dist(e, h));
+      return !!e && zone(S, { k: 'suci', x: e.x, y: e.y + 10, r: p.radius, t: p.secs, dps: power(h, p).dmg, by: h.id, air: true, look: 'blade', heal: power(h, { dmg: p.heal }).dmg, inflict: [{ k: 'aspd', v: -p.aspd, t: 0.7 }] });
+    },
+    consecration(S, h, p) {
+      const ally = wounded(S, h)[0];
+      if (!ally || ally.hp >= ally.maxHp * p.below) return false;
+      h.hp = Math.max(1, h.hp - h.maxHp * p.cost);
+      mend(S, h, ally, h.maxHp * p.heal);
+      for (const o of [h, ally]) addEffect(o, { k: 'atk', v: p.atk, t: p.secs });
+      return true;
+    },
+    healingEnergy(S, h, p) {
+      const list = [...wounded(S, h), ...allies(S, h).filter(o => o.hp >= o.maxHp)].slice(0, p.count);
+      for (const o of list) { mend(S, h, o, power(h, { dmg: p.heal }).dmg); strike(S, h, o, p.radius, p, '#ffe9a0'); }
+      return list.length > 0;
+    },
     // ---- Guardian ----
     command(S, h, p) {
       const list = wounded(S, h);
       if (!list.length) return false; // ditahan sampai ada teman yang terluka
-      for (const o of [...list, ...allies(S, h).filter(o => !list.includes(o))].slice(0, p.count)) { mend(S, o, h.maxHp * p.heal); addEffect(o, { k: 'speed', v: p.speed, t: p.secs }); }
+      for (const o of [...list, ...allies(S, h).filter(o => !list.includes(o))].slice(0, p.count)) { mend(S, h, o, h.maxHp * p.heal); addEffect(o, { k: 'speed', v: p.speed, t: p.secs }); }
       return true;
     },
     safeguard(S, h, p) {
@@ -882,12 +1037,19 @@
     },
     penyihir(S, h, d, dmg, live) {
       const seen = inRange(h, d, live);
-      const e = best(seen, e => seen.filter(o => dist(o, e) <= d.splash).length * 100 + e.y * 0.1);
+      const worth = e => seen.filter(o => dist(o, e) <= d.splash).length * 100 + e.y * 0.1 + (d.codes.deathFocus && e.id === h.aim ? 150 : 0);
+      const e = best(seen, worth);
       if (!e) { h.act = 'Waiting for enemies'; return; }
       h.target = e.id; faceTo(h, e); h.act = 'Casting at ' + ENEMIES[e.type].name;
       if (h.cool > 0) return;
       h.cool = 1 / d.aspd; h.swing = 0.35;
-      S.shots.push({ k: 'sihir', x: h.x, y: h.y - 30, to: e.id, tx: e.x, ty: e.y, a: attack(h, dmg), v: 340, splash: d.splash });
+      const targets = [e];
+      while (targets.length < d.targets) { // sasaran tambahan: utamakan yang di luar ledakan sasaran sebelumnya
+        const next = best(seen.filter(o => !targets.includes(o)), o => worth(o) - (targets.some(t => dist(t, o) <= d.splash) ? 1000 : 0));
+        if (!next) break;
+        targets.push(next);
+      }
+      cast1(S, h, d, targets);
       trigger(S, h, 'serang', e);
       // Lindungi teman jarak dekat yang sedang bertarung dan paling banyak menarik musuh.
       const ally = best(S.heroes.filter(o => !isRange(o.type) && !o.ko && !o.retreat && o.target), o => pulledBy(S, o) * 1000 - dist(h, o));
@@ -898,8 +1060,8 @@
   // ---- Tarikan: musuh meninggalkan jalurnya untuk menyerang karakter ----
   const pulledBy = (S, h) => S.enemies.filter(e => e.hp > 0 && e.held === h.id).length;
   const canPull = (h, e) => exposed(h) && !h.retreat && !(ENEMIES[e.type].fly && HEROES[h.type].kind === 'melee' && h.kind !== 'kelelawar');
-  const stunned = e => (e.fx || []).some(f => f.k === 'stun');
-  const pace = e => ((e.fx || []).some(f => f.k === 'root' || f.k === 'stun') ? 0 : mult(e, 'speed'));
+  const stunned = e => (e.fx || []).some(f => f.k === 'stun' || f.k === 'freeze');
+  const pace = e => ((e.fx || []).some(f => f.k === 'root' || f.k === 'stun' || f.k === 'freeze') ? 0 : mult(e, 'speed'));
   const pullMax = h => Math.max(0, Math.round(def(h).pull + plus(h, 'pull')));
   function pull(S) {
     const count = {}, all = units(S);
@@ -916,6 +1078,9 @@
       if (h) { e.held = h.id; count[h.id] = (count[h.id] || 0) + 1; }
     }
   }
+
+  // Area di tanah (S.fires). Musuh terbang hanya kena kalau areanya punya air.
+  const inZone = (f, u) => (f.air || !ENEMIES[u.type]?.fly) && Math.hypot(u.x - f.x, u.y - f.y) <= f.r;
 
   function step(S, dt) {
     S.t += dt;
@@ -940,6 +1105,7 @@
       }
       h.target = live.some(e => e.id === h.target && e.hp > 0) ? h.target : 0;
       if (S.phase === 'prep') { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.5 * dt); h.retreat = h.march = h.on = false; h.fx = (h.fx || []).filter(f => f.id === 'soul'); h.timers = {}; h.counts = {}; calm(h); goHome(h, d.speed, dt); continue; }
+      if (d.codes.regrowth) h.hp = Math.min(h.maxHp, h.hp + h.maxHp * d.codes.regrowth.heal / d.codes.regrowth.every * dt);
       h.on = !isRange(h.type);
       if (!busy(S, h, dt)) AI[h.type](S, h, d, d.dmg, live.filter(e => e.hp > 0), dt);
       tickSkills(S, h, dt);
@@ -955,12 +1121,13 @@
       const d = ENEMIES[e.type];
       tickEffects(e, dt); e.cool -= dt * mult(e, 'aspd'); e.hurt = Math.max(0, e.hurt - dt);
       const foe = e.held && units(S).find(h => h.id === e.held && exposed(h));
-      const gap = foe ? dist(foe, e) : 0, hitAt = d.range || d.r + 16;
+      const gap = foe ? dist(foe, e) : 0, hitAt = d.range || d.r + 16, y0 = e.y;
       if (!foe) { e.y += d.speed * pace(e) * dt; e.walk += d.speed * pace(e) * dt * 0.25; }
       else if (gap > hitAt) {
         const s = Math.min(d.speed * pace(e) * dt, gap - hitAt + 0.5);
         e.x += (foe.x - e.x) / gap * s; e.y += (foe.y - e.y) / gap * s; e.walk += s * 0.25;
       }
+      if (!d.fly) for (const f of S.fires || []) if (f.k === 'dinding' && Math.abs(e.x - f.x) <= f.r && y0 <= f.y - 8 && e.y > f.y - 8) e.y = f.y - 8; // tertahan Ice Wall
       if (e.type === 'raja' && e.y > 0 && (e.summon -= dt) <= 0) {
         e.summon = 6;
         for (const s of [-1, 1]) spawn(S, 'lendir', clamp(e.x + s * 42, 20, W - 20), e.y + 14);
@@ -995,9 +1162,11 @@
     }
     for (const f of S.fires || []) {
       f.t -= dt; f.next -= dt;
-      if (f.next > 0) continue;
+      if (f.t <= 0 && f.freeze) for (const e of live) if (e.hp > 0 && inZone(f, e)) addEffect(e, { k: 'freeze', v: -1, t: f.freeze });
+      if (f.next > 0 || f.t <= 0) continue;
+      if (f.heal) { const by = S.heroes.find(h => h.id === f.by); if (by) for (const h of S.heroes) if (exposed(h) && inZone(f, h)) mend(S, by, h, f.heal / 2); }
       f.next += 0.5;
-      for (const e of [...live]) if (e.hp > 0 && !ENEMIES[e.type].fly && Math.hypot(e.x - f.x, e.y - f.y) <= f.r) { scorch(S, e, f.dps / 2, f.by, f.k === 'darah' ? 'blood' : 'fire'); for (const i of f.inflict || []) addEffect(e, i); }
+      for (const e of [...live]) if (e.hp > 0 && inZone(f, e)) { scorch(S, e, f.dps / 2, f.by, f.look || (f.k === 'darah' ? 'blood' : 'fire')); if (f.pin && rand(S) < f.pin / 2) addEffect(e, { k: 'root', v: -1, t: 1 }); for (const i of f.inflict || []) addEffect(e, i); }
     }
     S.fires = (S.fires || []).filter(f => f.t > 0);
 
@@ -1016,6 +1185,7 @@
         for (const e of live) if (e.hp > 0 && !s.seen.includes(e.id) && Math.hypot(e.x - s.x, e.y - s.y) <= ENEMIES[e.type].r + s.w && !(s.cast && e.ring === s.cast)) {
           s.seen.push(e.id); if (s.cast) e.ring = s.cast;
           hit(S, e, s.a);
+          if (s.first && s.seen.length === 1 && e.hp > 0 && rand(S) < s.first.chance) addEffect(e, { k: 'freeze', v: -1, t: s.first.t });
           if (s.max && s.seen.length >= s.max) { s.done = true; break; }
           if (s.burn && e.hp > 0) e.burn = { ...s.burn, next: 0.5 };
         }
@@ -1030,8 +1200,14 @@
       s.done = true;
       if (s.splash) {
         fx(S, { k: 'boom', x: s.tx, y: s.ty, r: s.splash, ...(s.col && { col: s.col }) });
-        for (const e of live) if (e.hp > 0 && Math.hypot(e.x - s.tx, e.y - s.ty) <= s.splash) hit(S, e, s.a);
+        for (const e of live) if (e.hp > 0 && Math.hypot(e.x - s.tx, e.y - s.ty) <= s.splash) { hit(S, e, s.a); if (s.burn && e.hp > 0) e.burn = { ...s.burn, next: 0.5 }; }
+        if (s.outer) for (const e of live) if (e.hp > 0 && e.id !== s.to && Math.hypot(e.x - s.tx, e.y - s.ty) <= s.outer.r) hit(S, e, s.outer.a);
+        if (s.leave) zone(S, { x: s.tx, y: s.ty, ...s.leave });
       } else if (o) hit(S, o, s.a);
+      if (s.shatter) {
+        const from = { x: s.tx, y: s.ty }, near = live.filter(e => e.hp > 0 && e.id !== s.to && dist(e, from) <= BOUNCE).sort((a, b) => dist(a, from) - dist(b, from)).slice(0, s.shatter.count);
+        for (const e of near) S.shots.push({ k: 'misil', ice: true, x: s.tx, y: s.ty, to: e.id, tx: e.x, ty: e.y, a: s.shatter.a, v: 380 });
+      }
       if (s.bounce) {
         if (s.bounce.pierce && s.fromX != null) { // tiap pantulan menembus satu musuh lain di sekitar garisnya
           const from = { x: s.fromX, y: s.fromY }, end = { x: s.tx, y: s.ty };

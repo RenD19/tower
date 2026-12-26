@@ -40,34 +40,44 @@ Efek sejenis dan searah tidak bertumpuk: diambil yang terkuat dan waktunya diper
 
 Setelah di-deploy, tiap karakter memilih satu sub class secara gratis. Pilihan itu tetap sampai karakter dijual dan tidak boleh sama dalam satu tim, jadi satu kelas hanya bisa dipakai sebanyak jumlah sub class-nya. Tiap sub class punya bonus dan skill tree sendiri.
 
-Isinya ada di `src/skills-data.js` sebagai teks biasa. Archer (Inferno Hunter dan Ranger) sudah memakai rancangan asli. Sub class dengan `Status: placeholder` masih menunggu rancangan. Ganti teksnya, lalu jalankan `npm run skills` untuk melihat bagian yang belum dikenali.
+Semua isinya rancangan asli pemilik proyek, dan ada di `src/skills-data.js` sebagai teks biasa. Setelah mengubah teksnya, jalankan `npm run skills` untuk melihat bagian yang belum dikenali.
+
+| Kelas | Sub class |
+|---|---|
+| Guardian | Commander, Ghoul King, Abyss Lord |
+| Fighter | Warrior, Vampire Lord, Witch, Specter, Nightshade |
+| Archer | Inferno Hunter, Ranger |
+| Mage | Pyromancer, Archmage, Lich, Frost Mage, Druid, Alchemist, Bishop |
 
 Teks game berbahasa Inggris, jadi isi yang tampil (nama, bonus, efek, pemicu) ditulis dalam bahasa Inggris:
 
 ```
 CLASS: Guardian
 
-SUBCLASS: Bulwark
-Bonus: HP +20%, aggro +2
-Branches: A = Defense, B = Taunt
+SUBCLASS: Commander
+Bonus: HP +15%, dmg reduction +5%
+Branches: A = Command, C = Charge
 
-[B2] War Cry
+[A2] Command
 Type: active
-Requires: B1 level 2, cannot combine with A2
+Requires: A1 level 1, cannot combine with B2
 Cost: 2
-Max level: 1
-Effect: aggro +3, dmg taken -20%, for 5s
-Trigger: every 15s
+Max level: 2
+Effect: heals 1 / 3 allies for 8% of own HP and grants move speed +50% for 5s
+Trigger: cooldown 12s
+Code: command count=1/3 heal=8% speed=50% secs=5
 ```
 
 Pembacanya juga menerima kata kunci Indonesia (KELAS, SUB CLASS, Cabang, Tipe, Syarat, Biaya, Level maks, Efek, Pemicu).
 
 
 - **Cost:** 1 poin = 40 emas untuk tiap level (`POINT` di `src/sim.js`).
-- **Effect:** HP, atk, aspd, dodge, crit chance, crit dmg, attack range, aggro (tarikan), armor, move speed, dmg taken, targets (jumlah musuh per serangan), heal per kill. `attack range +50` berarti 50 satuan, `+10%` berarti persen. `deal 150% atk` memberi dmg langsung, `heal 5%` memulihkan HP. Nilai tiap level dipisah garis miring.
+- **Effect:** HP, atk, aspd, dodge, crit chance, crit dmg, attack range, aggro (tarikan), armor, move speed, dmg taken, dmg reduction, `heal 5% of dmg dealt`, healing given, targets (jumlah musuh per serangan), heal per kill. `attack range +50` berarti 50 satuan, `+10%` berarti persen. `deal 150% atk` memberi dmg langsung, `heal 5%` memulihkan HP. Nilai tiap level dipisah garis miring.
 - **Sasaran** (hanya skill aktif): diri sendiri, `enemy` (yang sedang dilawan), `nearby enemies` (radius 120), atau `ally`/`allies` (seluruh tim). Tanpa `for Ns`, efek berlangsung 5 detik.
-- **Trigger:** `every Ns`, `every N attacks`, `on attack`, `on crit`, `on dodge`, `when HP below N%`, `when HP above N%`. Bisa ditambah `cooldown Ns` dan `N% chance`.
-- **Code** (opsional): menunjuk aturan khusus di `src/sim.js`, misalnya `Code: ricochet count=1/2 dmg=30%`. Kalau ada, angka yang berlaku diambil dari sini dan `Effect` hanya teks tampilan, jadi ubah keduanya bersamaan.
+- **Trigger:** `cooldown Ns` (sama dengan `every Ns`), `every N attacks`, `when hit`, `after taking N hits`, `on kill`, `every N% HP lost`, `on lethal dmg`, `on attack`, `on crit`, `on dodge`, `when HP below N%`, `when HP above N%`. Bisa ditambah `cooldown Ns` dan `N% chance`.
+- **Code** (opsional): menunjuk aturan khusus di `src/sim.js`, misalnya `Code: ricochet count=1/2 dmg=30%`. Kalau ada, angka yang berlaku diambil dari sini dan `Effect` hanya teks tampilan, jadi ubah keduanya bersamaan. `Code:` juga boleh ditulis di bawah `Bonus:`; saat itu bagian bonus setelah titik koma hanya teks tampilan.
+- **Cooldown:** siap di awal gelombang, tetap berjalan saat pingsan, dan tidak terpakai kalau skill tidak punya sasaran. Skill dengan hitungan (serangan, HP yang hilang) tidak memakai cooldown.
+- **% HP** pada dmg dan penyembuhan berarti HP maksimal karakter itu sendiri. **Stat panggilan** (`part=30%`) berlaku untuk HP dan atk.
 - Efek atau pemicu di luar daftar ini perlu ditambahkan di `src/skilltree.js` dan `src/sim.js`.
 
 - `src/sim.js`: aturan, angka, dan gelombang (tanpa DOM). Ubah keseimbangan di sini.

@@ -20,7 +20,7 @@ const Render = (() => {
     dot(0, -20, 8.5, 8, skin, 1.8);
     eyes(2.5, -19.5, 3);
   }
-  // Warna baju menandai sub class: belum memilih, sub class pertama, sub class kedua.
+  // Warna baju Archer menandai sub class: belum memilih, sub class pertama, sub class kedua.
   const tint = (h, ...cols) => cols[Math.min(cols.length - 1, h.sub ? Sim.subsOf(h.type).findIndex(t => t.key === h.sub) + 1 : 0)];
   // Satu tampilan untuk tiap sub class Fighter, urutannya sama dengan skills-data.js.
   const held = (sw, draw, x = 8, y = -9) => { c.save(); c.translate(x, y); c.rotate(-0.5 + sw * 2.4); draw(); c.restore(); };
@@ -76,6 +76,22 @@ const Render = (() => {
       held(sw, () => { stroke([[0, 6], [0, -18]], LINE, 4.8); stroke([[0, 6], [0, -18]], '#6d4c33', 2.4); box(-8, -27, 16, 11, 3, '#4b4450', 1.8); stroke([[-5, -21.5], [5, -21.5]], '#ff7a3c', 2.6); });
     },
   ];
+  // Tujuh sub class Mage: warna jubah, kulit, hiasan kepala, dan warna sihirnya.
+  const cap = (col, band) => { poly([[-13, -23], [13, -23], [6, -27], [-3, -43], [-7, -27]], col, 1.8); stroke([[-7, -26], [6, -26]], band, 2.4); };
+  const MAGES = [
+    { robe: '#e8582a', gem: '#ff8a3c', head: () => { cap('#8f1d1d', '#ffd35c'); flame(-3, -40, .7, 0); } },
+    { robe: '#4a3fb0', gem: '#b48cff', head: () => { cap('#2b2470', '#ffd35c'); for (const [x, y] of [[-2, -34], [3, -30]]) dot(x, y, 1.5, null, '#ffd35c'); } },
+    { robe: '#2b3a34', skin: '#e6ecd8', gem: '#8df07a', head: () => { poly([[-11, -12], [-10, -26], [0, -34], [10, -26], [11, -12], [7, -24], [-6, -25]], '#1d2622', 1.8); poly([[-7, -28], [-7, -36], [-3, -31], [0, -38], [3, -31], [7, -36], [7, -28]], '#ffd35c', 1.5); } },
+    { robe: '#8fd3f5', gem: '#9be4ff', head: () => { poly([[-10, -19], [-9, -29], [0, -33], [9, -29], [10, -19], [6, -24], [-6, -24]], '#eaf8ff', 1.8); for (const x of [-6, 0, 6]) poly([[x - 3, -29], [x, -38], [x + 3, -29]], '#9be4ff', 1.4); } },
+    { robe: '#5f8f3a', gem: '#a6e34d', head: () => { poly([[-9, -21], [-8, -29], [8, -29], [9, -21], [0, -25]], '#7a4a22', 1.8); for (const s of [-1, 1]) { stroke([[s * 5, -28], [s * 9, -38], [s * 14, -40]], LINE, 4); stroke([[s * 5, -28], [s * 9, -38], [s * 14, -40]], '#b98a55', 2); } } },
+    { robe: '#c79a2c', gem: '#ffd35c', head: () => { poly([[-9, -20], [-9, -28], [0, -31], [9, -28], [9, -20], [0, -25]], '#7a3416', 1.8); stroke([[-6, -27], [6, -27]], LINE, 3); dot(-3, -27, 3.4, null, '#bfe9ff', 1.5); dot(4, -27, 3.4, null, '#bfe9ff', 1.5); } },
+    { robe: '#fbf7ea', gem: '#ffe9a0', head: () => { poly([[-9, -24], [-9, -33], [0, -43], [9, -33], [9, -24]], '#fff', 1.8); stroke([[0, -38], [0, -28]], '#ffb52e', 2.2); stroke([[-3.5, -34], [3.5, -34]], '#ffb52e', 2.2); } },
+  ];
+  function mage(h, sw, look) {
+    body(look.robe, h.walk, look.skin); look.head();
+    stroke([[10, 0], [10, -24]], LINE, 4.6); stroke([[10, 0], [10, -24]], '#8a5a30', 2.2); dot(10, -27, 4.5 + sw * 3, null, look.gem, 1.8);
+  }
+  const magicColor = (S, s) => { const h = S.heroes.find(h => h.id === s.a.by), i = h && h.sub ? Sim.subsOf('penyihir').findIndex(t => t.key === h.sub) : -1; return s.ice ? '#9be4ff' : MAGES[i] ? MAGES[i].gem : '#5ff0e0'; };
   const SPRITES = {
     ksatria(h, sw) {
       const kind = h.sub ? Sim.subsOf('ksatria').findIndex(t => t.key === h.sub) : -1;
@@ -103,7 +119,9 @@ const Render = (() => {
       c.restore();
     },
     penyihir(h, sw) {
-      body(tint(h, '#f4f1ea', '#f07a2a', '#8fd3f5'), h.walk);
+      const kind = h.sub ? Sim.subsOf('penyihir').findIndex(t => t.key === h.sub) : -1;
+      if (kind >= 0) return mage(h, sw, MAGES[kind]);
+      body('#f4f1ea', h.walk);
       poly([[-13, -23], [13, -23], [6, -27], [-3, -43], [-7, -27]], '#0f8f8a', 1.8);
       stroke([[-7, -26], [6, -26]], '#ffd35c', 2.4);
       stroke([[10, 0], [10, -24]], LINE, 4.6); stroke([[10, 0], [10, -24]], '#8a5a30', 2.2);
@@ -140,6 +158,15 @@ const Render = (() => {
       poly([[-6, -25], [-10, -33], [-2, -28]], '#3b1620', 1.4); poly([[6, -25], [10, -33], [2, -28]], '#3b1620', 1.4);
       stroke([[-7, -5], [-14, -9], [-13, -14]], '#d9482a', 2.4); held(sw, () => blade(11, 2.4, '#ffd35c'));
     },
+    tengkorak(m, sw) {
+      body('#e6e2d2', m.walk, '#f5f2e4'); dot(-.5, -20, 2.4, 2.8, LINE); dot(5.5, -20, 2.4, 2.8, LINE);
+      for (const y of [-12, -9, -6]) stroke([[-4, y], [4, y]], LINE, 1.4);
+      held(sw, () => blade(16, 2.8, '#cfd8da'));
+    },
+    slime(m) { blob(m, 13, '#5fae3c', '#b9f08a'); },
+    tanaman(m, sw) { sprout(sw, '#c2477f'); },
+    tanamanPlus(m, sw) { sprout(sw, '#d9431f'); },
+    tornado(m, sw, t) { for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse(Math.sin(t * 9 + i) * 4, -4 - i * 8, 7 + i * 5, 3 + i * 1.4, 0, 0, TAU); c.strokeStyle = i % 2 ? '#e8f4ee' : '#8fb5a4'; c.lineWidth = 4; c.stroke(); } },
     raksasa(e) {
       const s = Math.sin(e.walk * 1.5) * 2;
       dot(-7, -2 + s, 5, 4, LINE); dot(7, -2 - s, 5, 4, LINE);
@@ -154,6 +181,10 @@ const Render = (() => {
       stroke([[8, -13], [13, -22]], LINE, 3.4); dot(14, -25, 5, null, '#8f8a86', 1.6);
     },
   };
+  function sprout(sw, col) {
+    stroke([[0, 0], [-2, -9], [1, -16]], LINE, 5); stroke([[0, 0], [-2, -9], [1, -16]], '#5d9438', 2.8); dot(-7, -3, 6, 3, '#5d9438', 1.4); dot(7, -3, 6, 3, '#5d9438', 1.4);
+    c.save(); c.translate(1 + sw * 7, -20); dot(0, 0, 8.5, null, col, 1.8); poly([[1, 0], [10, -5 + sw * 3], [10, 6 - sw * 3]], '#fff3d6', 1.4); dot(-1, -4, 1.6, null, LINE); c.restore();
+  }
   function ghoul(m, sw, col) {
     body(col, m.walk, col); dot(-.5, -20, 2.4, 3, '#efe6cf'); dot(5.5, -20, 2.4, 3, '#efe6cf'); eyes(2.5, -19.5, 3, 1.2);
     held(sw, () => { for (const x of [-2, 2]) stroke([[x, 0], [x + 1, -8]], '#efe6cf', 2.2); });
@@ -251,6 +282,7 @@ const Render = (() => {
   // Perisai, pedang yang mengitari, dan kerasukan.
   function aura(S, h) {
     if (h.shield) { dot(h.x, h.y - 18, 23, 28, 'rgba(143,199,255,.28)'); c.strokeStyle = '#8fc7ff'; c.lineWidth = 2.5; c.stroke(); }
+    if (h.spikes) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + S.t, x = h.x + Math.cos(a) * 22, y = h.y - 16 + Math.sin(a) * 26; poly([[x - 3, y - 3], [x + Math.cos(a) * 9, y + Math.sin(a) * 9], [x + 3, y + 3]], '#7fbf45', 1.2); }
     if (h.rampage) { c.beginPath(); c.ellipse(h.x, h.y, 24, 10, 0, 0, TAU); c.strokeStyle = '#ff4d3d'; c.lineWidth = 3; c.stroke(); }
     if (h.guard) { dot(h.x, h.y - 18, 25, 30, 'rgba(255,211,92,.25)'); c.strokeStyle = '#ffd35c'; c.lineWidth = 2.5; c.stroke(); label(h.guard.left, h.x + 24, h.y + 4, 15, '#ffd35c'); }
     if (h.orbit) for (let i = 0; i < h.orbit.n; i++) {
@@ -259,7 +291,14 @@ const Render = (() => {
     }
     if (S.heroes.some(o => o.into === h.id && !o.ko)) { dot(h.x, h.y - 16, 22, 28, 'rgba(143,240,220,.35)'); c.strokeStyle = '#8ff0dc'; c.lineWidth = 2; c.stroke(); }
   }
-  const SMALL = { prajurit: .82, ghoul: .72, ghoulPlus: .8, imp: .66 }; // ukuran panggilan
+  // Area di tanah milik Mage.
+  const ZONES = {
+    angin(f, t) { dot(f.x, f.y, f.r, f.r * .75, 'rgba(155,228,255,.3)'); for (let i = 0; i < 5; i++) { const a = t * 3 + i * 1.26; c.beginPath(); c.ellipse(f.x, f.y, f.r * (.25 + i * .15), f.r * (.18 + i * .11), 0, a, a + 1.6); c.strokeStyle = '#fff'; c.lineWidth = 2.6; c.lineCap = 'round'; c.stroke(); } },
+    akar(f, t) { dot(f.x, f.y, f.r, f.r * .75, 'rgba(70,110,40,.4)'); for (let i = 0; i < 9; i++) { const a = i * .7, r = f.r * (.35 + (i % 3) * .25), x = f.x + Math.cos(a) * r, y = f.y + Math.sin(a) * r * .75, w = Math.sin(t * 4 + i) * 3; stroke([[x - 6, y + 4], [x + w, y - 5], [x + 5, y - 13]], '#4a3216', 4.4); stroke([[x - 6, y + 4], [x + w, y - 5], [x + 5, y - 13]], '#8a6a35', 2.2); } },
+    suci(f, t) { dot(f.x, f.y, f.r, f.r * .75, 'rgba(255,233,160,.4)'); c.beginPath(); c.ellipse(f.x, f.y, f.r * .9, f.r * .67, 0, 0, TAU); c.strokeStyle = '#ffd35c'; c.lineWidth = 2.6; c.stroke(); for (let i = 0; i < 6; i++) { const q = (t * .7 + i / 6) % 1; stroke([[f.x + Math.cos(i * 1.05) * f.r * .6, f.y + Math.sin(i * 1.05) * f.r * .4 - q * 26], [f.x + Math.cos(i * 1.05) * f.r * .6, f.y + Math.sin(i * 1.05) * f.r * .4 - q * 26 - 8]], 'rgba(255,255,255,' + (1 - q) + ')', 3); } },
+    dinding(f) { for (let i = -3; i <= 3; i++) { const x = f.x + i * f.r / 3.4, h = 34 + (i * i * 7) % 11; poly([[x - 13, f.y + 4], [x - 10, f.y - h * .7], [x, f.y - h], [x + 10, f.y - h * .6], [x + 13, f.y + 4]], '#a9e2f7', 1.8); stroke([[x - 4, f.y - h * .6], [x - 2, f.y - 8]], '#fff', 2.4); } },
+  };
+  const SMALL = { tengkorak: .82, prajurit: .82, ghoul: .72, ghoulPlus: .8, imp: .66 }; // ukuran panggilan
   // Panggung kayu untuk karakter jarak jauh.
   function platform(x, y) {
     dot(x, y + 14, 36, 11, 'rgba(43,29,46,.28)');
@@ -289,6 +328,7 @@ const Render = (() => {
     }
     for (const f of S.fires || []) { // api dari Ember Trail dan genangan Blood Pool
       c.globalAlpha = Math.min(1, f.t * 2);
+      if (ZONES[f.k]) { ZONES[f.k](f, S.t); c.globalAlpha = 1; continue; }
       if (f.k === 'darah') {
         dot(f.x, f.y, f.r, f.r * .7, 'rgba(160,15,45,.5)');
         for (let i = 0; i < 6; i++) { const a = i * 1.05 + 1, q = (S.t * 1.2 + i * .37) % 1; dot(f.x + Math.cos(a) * f.r * .6, f.y + Math.sin(a) * f.r * .4, 7 * q, 4 * q, 'rgba(255,107,132,' + (.8 - q * .8) + ')'); }
@@ -309,14 +349,14 @@ const Render = (() => {
       for (const e of S.enemies) if (e.held === sel.id && !sel.ko) stroke([[e.x, e.y - 6], [sel.x, sel.y - 6]], 'rgba(217,67,31,.75)', 2);
       if (t && !sel.ko) { c.setLineDash([3, 5]); stroke([[sel.x, sel.y - 10], [t.x, t.y - 10]], '#fff', 2); c.setLineDash([]); }
     }
-    for (const h of S.heroes) if (h.drain && !h.ko) for (const e of S.enemies) if (h.drain.ids.includes(e.id)) { stroke([[e.x, e.y - 10], [h.x, h.y - 16]], 'rgba(143,240,220,.4)', 6); stroke([[e.x, e.y - 10], [h.x, h.y - 16]], '#d8fff6', 1.6); }
+    for (const h of S.heroes) if (h.drain && !h.ko) for (const e of S.enemies) if (h.drain.ids.includes(e.id)) { stroke([[e.x, e.y - 10], [h.x, h.y - 16]], h.drain.look ? 'rgba(120,230,90,.55)' : 'rgba(143,240,220,.4)', h.drain.look ? 11 : 6); stroke([[e.x, e.y - 10], [h.x, h.y - 16]], '#d8fff6', 1.6); }
     const all = [...S.heroes.filter(h => !h.ko && !(h.hide > 0)).map(o => ({ o, hero: true })), ...S.minions.map(o => ({ o, hero: true, mini: true })), ...S.enemies.map(o => ({ o }))].sort((a, b) => a.o.y - b.o.y);
     for (const { o, hero, mini } of all) {
       const r = hero ? 12 : ENEMIES[o.type].r;
       shadow(o.x, o.y, r);
       c.save(); c.translate(o.x, o.y);
       if (mini) c.scale(SMALL[o.kind] || 1, SMALL[o.kind] || 1);
-      if (mini) c.globalAlpha = o.kind === 'klon' ? .6 : o.kind === 'arwah' ? .8 : o.kind === 'tiruan' ? .85 : 1;
+      if (mini) c.globalAlpha = o.kind === 'klon' ? .6 : o.stat.ghost ? .8 : o.kind === 'tiruan' ? .85 : 1;
       if (hero) { c.scale(o.face * 1.32, 1.32); if (/^(Chasing|Returning|Retreating)/.test(o.act)) c.translate(0, -Math.abs(Math.sin(o.walk)) * 1.5); } else c.scale(1.2, 1.2);
       if (o.hurt > 0) c.translate(Math.sin(o.hurt * 90) * 1.6, 0);
       if (o.bite > 0) { // sentakan saat musuh memukul
@@ -325,9 +365,10 @@ const Render = (() => {
       }
       sprite(c, mini && SPRITES[o.kind] ? o.kind : o.type, o, S.t);
       c.restore();
-      if (mini) { if (o.kind !== 'arwah') bar(o.x, o.y - 50, 20, o.hp / o.maxHp, '#bfe9ff'); continue; }
+      if (mini) { if (!o.stat.ghost) bar(o.x, o.y - 50, 20, o.hp / o.maxHp, '#bfe9ff'); continue; }
       if (hero) aura(S, o);
       if (o.poison) for (let i = 0; i < 3; i++) { const q = (S.t * 1.5 + i / 3) % 1; dot(o.x + (i - 1) * r * .6, o.y - 6 - q * 20, 3 * (1 - q) + 1, null, '#a6e34d', 1); }
+      if (!hero && (o.fx || []).some(f => f.k === 'freeze')) { poly([[o.x - r - 4, o.y + 3], [o.x - r, o.y - r * 2 - 4], [o.x + r, o.y - r * 2 - 6], [o.x + r + 4, o.y + 3]], 'rgba(155,228,255,.55)', 1.6); }
       if (o.burn) { flame(o.x - r * .5, o.y + 2, .9, S.t * 10); flame(o.x + r * .5, o.y + 2, .9, S.t * 11 + 2); }
       if (hero) {
         const top = o.y - (o.type === 'penyihir' ? 64 : 52);
@@ -350,7 +391,11 @@ const Render = (() => {
       else if (s.k === 'jarum' || s.k === 'bilah') { const x = Math.cos(s.dir || 0) * 9, y = Math.sin(s.dir || 0) * 9; stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], LINE, 6); stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], s.red ? '#ff6b5a' : s.k === 'jarum' ? '#ff9ae0' : '#8ff0dc', 3); }
       else if (s.k === 'sabit') { c.save(); c.translate(s.x, s.y); c.rotate(S.t * 18); poly([[-18, 4], [-8, -12], [10, -14], [20, 0], [8, -5], [-6, -2]], '#dfe9e4', 2); c.restore(); }
       else if (s.k === 'darah') { dot(s.x, s.y, 8, null, 'rgba(208,33,63,.45)'); dot(s.x, s.y, 5, null, '#d0213f', 1.6); }
-      else if (s.k === 'sihir') { dot(s.x, s.y, 7, null, 'rgba(95,240,224,.5)'); dot(s.x, s.y, 4.2, null, '#5ff0e0', 1.6); }
+      else if (s.k === 'sihir') { const col = magicColor(S, s); dot(s.x, s.y, 7.5, null, col + '80'); dot(s.x, s.y, 4.4, null, col, 1.6); }
+      else if (s.k === 'misil') { const col = magicColor(S, s), x = Math.cos(s.dir || 0) * 8, y = Math.sin(s.dir || 0) * 8; stroke([[s.x - x * 1.6, s.y - y * 1.6], [s.x, s.y]], col + '80', 5); stroke([[s.x - x * .5, s.y - y * .5], [s.x + x * .5, s.y + y * .5]], LINE, 6); stroke([[s.x - x * .5, s.y - y * .5], [s.x + x * .5, s.y + y * .5]], col, 3); }
+      else if (s.k === 'denyut') { const a = Math.atan2(s.dy, s.dx); for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(s.x - s.dx * (30 + i * 12), s.y - s.dy * (30 + i * 12), 32, a - 1, a + 1); c.strokeStyle = ['#d8ffc9', '#8df07a', 'rgba(141,240,122,.45)'][i]; c.lineWidth = 5; c.lineCap = 'round'; c.stroke(); } }
+      else if (s.k === 'tombak') { const x = s.dx, y = s.dy; stroke([[s.x - x * 34, s.y - y * 34], [s.x, s.y]], LINE, 9); stroke([[s.x - x * 34, s.y - y * 34], [s.x, s.y]], '#9be4ff', 5.4); stroke([[s.x - x * 12, s.y - y * 12], [s.x + x * 6, s.y + y * 6]], '#fff', 4); }
+      else if (s.k === 'botol') { c.save(); c.translate(s.x, s.y); c.rotate(S.t * 10); box(-2.5, -11, 5, 6, 1, '#fff3d6', 1.4); dot(0, 0, 6.5, null, s.col, 1.8); c.restore(); }
       else dot(s.x, s.y, 4.5, null, '#8f8a86', 1.6);
     }
     for (const f of S.fx) {
@@ -360,6 +405,7 @@ const Render = (() => {
       else if (f.k === 'skill') label(f.name, f.x, f.y - p * 14, 16, '#5ff0e0');
       else if (f.k === 'heal') label('+' + f.n, f.x, f.y - p * 18, 16, '#8df07a');
       else if (f.k === 'dodge') label('Dodge', f.x, f.y - p * 18, 16, '#bfe9ff');
+      else if (f.k === 'bolt') { const pts = f.pts.flatMap((q, i) => i ? [[(q[0] + f.pts[i - 1][0]) / 2 + (i % 2 ? 9 : -9), (q[1] + f.pts[i - 1][1]) / 2 + 5], q] : [q]); stroke(pts, f.col, 7 * (1 - p)); stroke(pts, '#fff', 2.6 * (1 - p)); }
       else if (f.k === 'block') label('Blocked', f.x, f.y - p * 18, 16, '#ffd35c');
       else if (f.k === 'puff') for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; dot(f.x + Math.cos(a) * (8 + p * 18), f.y + Math.sin(a) * (8 + p * 14), 7 * (1 - p) + 1, null, '#cdbbe8'); }
       else if (f.k === 'smite') { stroke([[f.x, f.y - 90], [f.x, f.y]], f.col || '#ffd35c', 16 * (1 - p)); stroke([[f.x, f.y - 90], [f.x, f.y]], '#fff', 6 * (1 - p)); }

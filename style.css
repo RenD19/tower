@@ -53,7 +53,7 @@ footer>#detail{position:absolute;bottom:0;left:0;right:0;height:auto;min-height:
 .thead h1{flex:1;margin:0;font:400 26px/1.05 "Lilita One",Nunito,sans-serif}
 .thead b{color:var(--gold)}
 #tclose{background:var(--mid)}
-#tcols{flex:1;min-height:0;overflow-y:auto;display:grid;gap:10px;align-content:start;padding:3px}
+#tcols{grid-auto-rows:max-content;flex:1;min-height:0;overflow-y:auto;display:grid;gap:10px;align-content:start;padding:3px}
 .col{display:flex;flex-direction:column;align-items:stretch}
 .col h2{margin:0 0 8px;text-align:center;font:400 18px/1.1 "Lilita One",Nunito,sans-serif}
 .node{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;min-height:66px;padding:8px 6px;background:var(--cream);color:var(--ink);position:relative}
@@ -77,3 +77,5 @@ footer>#detail{position:absolute;bottom:0;left:0;right:0;height:auto;min-height:
 #hskills{display:flex;flex-wrap:wrap;gap:5px}
 .chip{padding:2px 9px;border-radius:8px;font-weight:800;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,#2f7a78 var(--p),var(--mid) var(--p))}
 .chip.on{background:var(--gold);color:var(--ink)}
+.many .sub{min-height:140px}
+.many .sub canvas{width:65px;height:60px}

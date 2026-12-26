@@ -6,6 +6,7 @@
   const STATS = [
     ['reduce', /(dmg|damage) reduction|reduksi (dmg|damage)/],
     ['lifesteal', /(heal|pulih).*(dmg|damage) (dealt|yang diberikan)/],
+    ['healing', /healing given|penyembuhan yang diberikan/],
     ['taken', /dmg (yang )?diterima|damage (yang )?diterima|(dmg|damage) taken/],
     ['crit', /crit(ical)?( hit)? (chance|rate)|(peluang|chance) crit/],
     ['critDmg', /crit(ical)?( hit)? (dmg|damage)|(dmg|damage) crit/],
@@ -107,6 +108,7 @@
       if (!tree) { problems.push(`Baris sebelum SUB CLASS: "${line}"`); continue; }
       if (!skill && (m = line.match(/^Status\s*:\s*(.*)$/i))) { tree.placeholder = /placeholder/i.test(m[1]); continue; }
       if (!skill && (m = line.match(/^Bonus\s*:\s*(.*)$/i))) { tree.bonus = m[1].trim(); continue; }
+      if (!skill && (m = line.match(/^Code\s*:\s*(.+)$/i))) { tree.code = parseCode(m[1]); continue; }
       if ((m = line.match(/^(?:Cabang|Branch(?:es)?)\s*:\s*(.+)$/i))) { for (const p of m[1].split(',')) { const [k, v] = p.split('='); if (v) tree.names[k.trim().toUpperCase()] = v.trim(); } continue; }
       if ((m = line.match(/^\[([A-Z])(\d+)\]\s*(.*)$/i))) {
         const id = (m[1] + m[2]).toUpperCase();
@@ -119,7 +121,7 @@
       else if (last) skill.raw[last] += ' ' + line; // sambungan baris sebelumnya
     }
     for (const t of Object.values(subs)) {
-      const b = parseEffect(t.bonus);
+      const b = parseEffect(t.code ? t.bonus.split(';')[0] : t.bonus); // dengan Code, bagian setelah titik koma hanya teks tampilan
       t.effects = b.effects;
       b.unknown.forEach(u => problems.push(`${t.name}: bonus belum dikenali "${u}"`));
       if (b.effects.some(x => x.target !== 'self' || x.stat === 'hit')) problems.push(`${t.name}: bonus hanya bisa mengubah diri sendiri`);
@@ -134,7 +136,7 @@
         s.triggerText = s.active ? r.pemicu || '' : '';
         if (!r.efek) problems.push(`${at}: Efek kosong`);
         e.unknown.forEach(u => problems.push(`${at}: efek belum dikenali "${u}"`));
-        if (s.active && s.effects.some(x => ['lifesteal', 'killHeal', 'targets'].includes(x.stat))) problems.push(`${at}: efek ini hanya bisa dipakai pada skill pasif`);
+        if (s.active && s.effects.some(x => ['lifesteal', 'killHeal', 'targets', 'healing'].includes(x.stat))) problems.push(`${at}: efek ini hanya bisa dipakai pada skill pasif`);
         if (s.active && !s.trigger) problems.push(`${at}: Pemicu belum dikenali "${r.pemicu || ''}"`);
         if (!s.active) for (const x of s.effects) if (x.target !== 'self' || x.stat === 'hit') problems.push(`${at}: skill pasif hanya bisa mengubah diri sendiri`);
         for (const id of [...s.needs.map(n => n.id), ...s.not]) if (!t.byId[id]) problems.push(`${at}: syarat ${id} tidak ada`);

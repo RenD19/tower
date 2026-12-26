@@ -280,7 +280,7 @@ test('Setiap skill aktif di semua sub class benar-benar aktif dalam pertarungan'
     const { S, h } = arena(type); Sim.spawn(S, 'pelari', h.x, h.y - 50); const e = S.enemies[0];
     const low = s.trigger.on !== 'hp' ? 9e5 : type === 'pemburu' ? 5e5 : 3e5;
     e.hp = e.maxHp = 1e9; Sim.buy(S, 'ksatria', 60, 400); h.sub = sub.key; h.skills = { [s.id]: s.max }; h.maxHp = 1e6; h.hp = low;
-    const on = s.trigger.on; if (on === 'hilang') h.counts = { [s.id]: s.trigger.every }; if (on === 'bunuh') e.hp = 1; if (on === 'mati') h.hp = 1;
+    const on = s.trigger.on; if (on === 'hilang') h.counts = { [s.id]: s.trigger.every }; if (on === 'bunuh') e.hp = 1; if (type === 'penyihir') { Sim.spawn(S, 'raksasa', h.x + 30, h.y - 50); S.enemies[1].hp = S.enemies[1].maxHp = 1e9; } if (on === 'mati') h.hp = 1;
     const ally = S.heroes[1]; ally.maxHp = 5000; ally.hp = 2000;
     let seen = false; run(S, 30, () => { if (on !== 'mati') h.hp = low; seen = seen || !!(h.casts && h.casts[s.id]); });
     assert.ok(seen, `${sub.name} ${s.id}`);
@@ -467,6 +467,72 @@ test('Abyss Lord: gempa, serapan, gema, imp, kulit membara, dan meteor', () => {
   const c = guard('abyss lord', { B2: 2 }, [[255, 400], [60, 100], [450, 100]]); let stun = false; run(c.S, 60, () => { stun = stun || c.e.some(e => e.fx.some(f => f.k === 'stun' && !f.id)); }); assert.ok(c.e.every(e => lostHp(e) > 0)); assert.ok(stun);
   const d = guard('abyss lord', { C2: 2 }); run(d.S, 0.05); assert.equal(d.S.minions.length, 4); d.h.hp = 100; const m = d.S.minions[0]; while (!m.ko) Sim.hit(d.S, m, { dmg: 1e6, crit: 0, critDmg: 1, by: 0 }); near(d.h.hp, 100 + 0.06 * d.h.maxHp, 0.5);
   const e = guard('abyss lord', { D1: 2, D2: 2 }, spread); e.h.counts = { D2: 4 }; run(e.S, 0.05); assert.equal(e.S.fx.filter(f => f.k === 'smite').length, 5);
+});
+// ---- Skill Mage ----
+function mage(sub, skills, spots = [[255, 400]]) {
+  const { S, h } = arena('penyihir', 255, 575); h.sub = sub; h.skills = skills; h.maxHp = h.hp = Sim.def(h).hp;
+  return { S, h, e: spots.map(([x, y]) => foe(S, x, y)) };
+}
+const pack = [[255, 400], [320, 390], [190, 390], [255, 320], [330, 310], [180, 310], [255, 240]], hurt = o => o.e.filter(e => lostHp(e) > 0).length;
+const ready = (o, id, n) => { o.h.counts = { [id]: n - 1 }; return o; };
+test('Bonus Mage: jangkauan datar, target, HP, regen, dan penyembuhan', () => {
+  const d = (sub, skills = {}) => Sim.def({ type: 'penyihir', sub, skills });
+  assert.equal(d('pyromancer').range, 390); assert.equal(d('lich').range, 440); assert.equal(d('archmage').targets, 2); near(d('bishop', { D1: 2 }).healing, 0.3, 1e-9); near(d('frost mage', { C1: 2 }).taken, 0.9, 1e-9); near(d('frost mage').dmg, 23.1, 1e-6);
+  const o = mage('druid', {}, []); o.h.hp = 20; run(o.S, 10); near(o.h.hp, 20 + 0.02 * o.h.maxHp, 0.05);
+  const a = mage('archmage', {}, [[255, 400], [150, 300]]); run(a.S, 1.2); assert.equal(hurt(a), 2);
+});
+test('Pyromancer: terbakar, tombak api, ledakan, ledakan berantai, hujan bola api, dan pingsan', () => {
+  let o = mage('pyromancer', { A1: 2 }), burnt = false; run(o.S, 20, () => { burnt = burnt || !!o.e[0].burn; }); assert.ok(burnt);
+  o = mage('pyromancer', { A2: 1 }, [[255, 450], [255, 400], [255, 350], [255, 300], [255, 250]]); run(o.S, 0.02); if (!o.h.casts) { run(o.S, 12); } assert.ok(o.h.casts.A2);
+  o = mage('pyromancer', { B1: 2 }, [[255, 400], [315, 400], [255, 300]]); run(o.S, 1); assert.ok(lostHp(o.e[1]) >= 9 && lostHp(o.e[1]) <= 25); assert.equal(lostHp(o.e[2]), 0);
+  o = mage('pyromancer', { B2: 1 }, [[255, 400], [310, 400]]); o.e[0].hp = 1; run(o.S, 1); assert.ok(lostHp(o.e[1]) >= 19); assert.equal(o.h.casts.B2, 1);
+  o = mage('pyromancer', { C2: 2 }, pack); run(o.S, 0.02); assert.equal(o.S.shots.length, 6);
+  o = mage('pyromancer', { D2: 2 }, pack); o.e.forEach(e => { e.fx = [{ k: 'root', v: -1, t: 99, id: 'uji' }]; }); run(o.S, 0.05); assert.ok(o.e[0].fx.some(f => f.k === 'stun')); assert.ok(lostHp(o.e[0]) >= Math.floor(21 * 1.15 * 3.75));
+});
+test('Archmage: misil tambahan, salvo, pecahan es, misil api, dan petir berantai', () => {
+  let o = mage('archmage', { A1: 2 }, pack); run(o.S, 0.02); assert.equal(o.S.shots.length, 4);
+  o = mage('archmage', { B1: 2 }); run(o.S, 1.2); near(Sim.mult(o.e[0], 'speed'), 0.7, 1e-9);
+  o = ready(mage('archmage', { B2: 2 }, pack), 'B2', 4); run(o.S, 1.6); assert.equal(hurt(o), 7);
+  o = ready(mage('archmage', { C2: 2 }), 'C2', 4); run(o.S, 1.2); assert.ok(o.e[0].burn);
+  o = ready(mage('archmage', { D2: 1 }, pack), 'D2', 4); run(o.S, 0.02); assert.equal(hurt(o), 3);
+});
+test('Lich: lesu, denyut, fokus, sinar, tengkorak, panen, dan sinar belah', () => {
+  let o = mage('lich', { A1: 2, A2: 2 }, [[255, 450], [255, 300], [255, 200]]); run(o.S, 1.6); near(Sim.mult(o.e[0], 'aspd'), 0.8, 1e-9); assert.ok(o.e.every(e => Math.abs(Sim.mult(e, 'speed') - 0.5) < 1e-9));
+  o = mage('lich', { B1: 2 }, [[255, 400], [100, 300]]); run(o.S, 25); near(fxOf(o.h, 'aim').v, 0.4, 1e-9); o.S.enemies = o.S.enemies.filter(e => e.id !== o.h.aim); run(o.S, 2.2); assert.ok(!fxOf(o.h, 'aim') || fxOf(o.h, 'aim').v < 0.1);
+  o = mage('lich', { B2: 1 }); o.e[0].fx = []; run(o.S, 0.05); const y = o.e[0].y; run(o.S, 1.8); assert.equal(o.e[0].y, y); assert.equal(o.h.drain.ids.length, 1); run(o.S, 0.4); assert.ok(o.e[0].y > y);
+  o = mage('lich', { C2: 2 }); run(o.S, 11); assert.equal(o.S.minions.length, 2); assert.ok(o.S.minions[0].y < 520); // berjalan maju ke musuh
+  o = mage('lich', { D1: 2 }); o.e[0].hp = 1e6; let crit = 0; for (let i = 0; i < 2000; i++) { o.S.fx = []; Sim.hit(o.S, o.e[0], { dmg: 1, crit: 0.1, critDmg: 2, by: o.h.id }); if (o.S.fx[0].crit) crit++; } near(crit / 2000, 0.4, 0.04);
+  o = mage('lich', { D2: 2 }, [[255, 400], [330, 400], [180, 400]]); run(o.S, 1); assert.equal(hurt(o), 3);
+});
+test('Frost Mage: pecahan, udara dingin, angin, dinding, dan tombak', () => {
+  let o = mage('frost mage', { A1: 2 }, [[255, 400], [340, 380], [170, 380], [255, 260]]); run(o.S, 1.2); assert.equal(hurt(o), 3);
+  o = ready(mage('frost mage', { A2: 2 }, pack), 'A2', 4); run(o.S, 1.6); assert.equal(hurt(o), 7);
+  o = mage('frost mage', { B1: 2 }); const d = () => { const b = o.e[0].hp; Sim.hit(o.S, o.e[0], { dmg: 100, crit: 0, critDmg: 1, by: o.h.id }); return b - o.e[0].hp; }; assert.equal(d(), 100); Sim.addEffect(o.e[0], { k: 'speed', v: -0.1, t: 9 }); assert.equal(d(), 120);
+  o = mage('frost mage', { B2: 1 }); foe(o.S, 270, 390, 'kelelawar'); run(o.S, 8); assert.ok(lostHp(o.S.enemies[1]) > 21 * 1.1 * 0.4 * 6);
+  o = mage('frost mage', { C2: 1 }); o.e[0].fx = []; o.h.cool = 99; run(o.S, 0.05); if (!o.S.fires) { o.h.cool = 0; run(o.S, 0.05); } const wall = o.S.fires[0]; run(o.S, 2.8); assert.ok(o.e[0].y <= wall.y - 8); run(o.S, 0.3); assert.ok(o.e[0].fx.some(f => f.k === 'freeze')); run(o.S, 2); assert.ok(o.e[0].y > wall.y - 8);
+  o = ready(mage('frost mage', { D2: 1 }, [[255, 450], [255, 380], [255, 300], [255, 200]]), 'D2', 3); run(o.S, 1.3); assert.equal(hurt(o), 4);
+});
+test('Druid: akar, zirah duri, tanaman, dan tornado', () => {
+  let o = mage('druid', { A2: 2 }), pin = false; o.S.enemies[0].fx = []; run(o.S, 40, () => { o.e[0].y = 400; pin = pin || o.e[0].fx.some(f => f.k === 'root'); }); assert.ok(pin); assert.ok(lostHp(o.e[0]) > 100);
+  o = mage('druid', { B1: 2, B2: 2 }); const k = Sim.buy(o.S, 'ksatria', 60, 480); k.hp = 100; run(o.S, 0.05); near(k.hp, 100 + 0.08 * o.h.maxHp * 1.2, 0.05); assert.equal(k.shield.n, Math.round(0.15 * o.h.maxHp));
+  const near1 = foe(o.S, 60, 440), before = lostHp(near1); while (lostHp(near1) === before) Sim.hit(o.S, k, { dmg: 1, crit: 0, critDmg: 1, by: near1.id }); near(lostHp(near1) - before, 21 * 0.6, 4);
+  o = mage('druid', { C1: 2 }); run(o.S, 21); assert.equal(o.S.minions.filter(m => m.kind === 'tanaman').length, 1);
+  o = mage('druid', { C2: 2 }); const f = Sim.buy(o.S, 'ksatria', 60, 480); run(o.S, 0.05); assert.equal(o.S.minions.length, 3); f.hp = 100; const m = o.S.minions[0]; while (!m.ko) Sim.hit(o.S, m, { dmg: 1e6, crit: 0, critDmg: 1, by: 0 }); near(f.hp, 100 + 0.02 * o.h.maxHp, 0.01);
+  o = mage('druid', { D2: 1 }, [[255, 400], [120, 380]]); o.h.cool = 99; o.h.target = o.e[0].id; run(o.S, 3.2); assert.ok(lostHp(o.e[0]) >= 21 * 0.8 * 2); assert.equal(o.S.minions.length, 0);
+});
+test('Alchemist: ramuan api, beku, penyembuh, dan slime', () => {
+  let o = mage('alchemist', { A2: 2 }); run(o.S, 2); assert.equal(o.S.fires.length, 1); run(o.S, 4.5); assert.equal(o.S.fires.length, 0);
+  o = mage('alchemist', { B1: 2 }); o.e[0].fx = []; let cold = false; run(o.S, 200, () => { o.e[0].y = 400; cold = cold || o.e[0].fx.some(f => f.k === 'freeze'); }); assert.ok(cold);
+  o = mage('alchemist', { B2: 1 }); run(o.S, 1.2); near(Sim.mult(o.e[0], 'speed'), 0.7, 1e-9);
+  o = mage('alchemist', { C1: 2, C2: 1 }); const k = Sim.buy(o.S, 'ksatria', 60, 480); k.hp = 100; run(o.S, 0.05); near(k.hp, 100 + 23.1 * 1.2, 0.1); run(o.S, 24); near(fxOf(k, 'potion').v, 0.3, 1e-9);
+  o = mage('alchemist', { D2: 2 }); run(o.S, 11); assert.equal(o.S.minions.length, 2); assert.equal(Sim.pullMax(o.S.minions[0]), 3);
+});
+test('Bishop: petir, pelemah, tanah suci, konsekrasi, dan energi penyembuh', () => {
+  let o = ready(mage('bishop', { A2: 2, B1: 2 }, [[255, 400], [120, 380]]), 'A2', 3); run(o.S, 0.02); assert.equal(hurt(o), 2); run(o.S, 1); near(Sim.mult(o.e[0], 'atk'), 0.75, 1e-9);
+  o = mage('bishop', { B2: 2 }); const k = Sim.buy(o.S, 'ksatria', 255, 440); k.hp = 100; o.h.cool = 99; o.h.target = o.e[0].id; run(o.S, 4); assert.ok(k.hp > 100 + 23.1 * 0.2 * 3); near(Sim.mult(o.e[0], 'aspd'), 0.75, 1e-9);
+  o = mage('bishop', { C2: 1 }); const a = Sim.buy(o.S, 'ksatria', 60, 480); run(o.S, 0.1); assert.ok(!o.h.casts); a.hp = 150; run(o.S, 0.05); near(a.hp, 150 + 0.15 * o.h.maxHp, 0.1); near(o.h.hp, 0.9 * o.h.maxHp, 0.1); near(Sim.mult(a, 'atk'), 1.3, 1e-9);
+  o = ready(mage('bishop', { D2: 1 }, [[90, 450], [400, 300]]), 'D2', 3); const b = Sim.buy(o.S, 'ksatria', 60, 480); b.hp = 100; run(o.S, 0.02); near(b.hp, 100 + 23.1 * 0.6, 0.1); assert.ok(lostHp(o.e[0]) > 0); assert.equal(lostHp(o.e[1]), 0);
+  o = mage('bishop', {}); const c = Sim.buy(o.S, 'ksatria', 60, 480); c.hp = 100; o.e[0].hp = 1; run(o.S, 1); near(c.hp, 100 + 23.1 * 0.3, 0.1);
 });
 test('Panggilan ikut tersimpan di tengah gelombang dan hasilnya sama setelah dimuat', () => {
   const { S } = guard('abyss lord', { C2: 2 }); run(S, 1); const b = JSON.parse(JSON.stringify(S)); run(S, 4); run(b, 4); assert.deepEqual(JSON.parse(JSON.stringify(S)), JSON.parse(JSON.stringify(b)));

@@ -103,6 +103,7 @@
     put('tnote', 'Pick one. It stays until the character is sold, and no two teammates can share a subclass.');
     const subs = Sim.subsOf(h.type);
     box.style.gridTemplateColumns = `repeat(${Math.min(3, subs.length)}, minmax(0, 1fr))`;
+    box.classList.toggle('many', subs.length > 6);
     box.replaceChildren(...subs.map((t, i) => {
       const used = Sim.subTaken(S, t.key), n = el('button', 'node sub' + (used ? ' lock' : '')), c = el('canvas');
       n.id = 'sub-' + i; c.width = 216; c.height = 200; n.setAttribute('aria-pressed', picked === t.key);

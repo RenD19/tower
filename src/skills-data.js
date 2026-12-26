@@ -1,5 +1,5 @@
 // Sub class tiap kelas beserta skill tree-nya. Teks ini tampil di game, jadi tulis dalam bahasa Inggris. Cukup ganti teks di bawah; format dan daftar efeknya ada di README.
-// Guardian, Fighter, dan Archer memakai rancangan asli. Sub class dengan "Status: placeholder" masih menunggu rancangan.
+// Semua kelas memakai rancangan asli dari pemilik proyek.
 // Code: menunjuk aturan khusus di sim.js (SPECIAL); angkanya di sini harus sama dengan yang tertulis di Effect.
 (function (root) {
   const SKILL_TEXT = `
@@ -709,77 +709,499 @@ Code: arrowRain dmg=100%/150% slow=50% secs=3 radius=90
 
 CLASS: Mage
 
-SUBCLASS: Fire Mage
-Status: placeholder
-Bonus: atk +20%
-Branches: A = Explosion, B = Embers
+SUBCLASS: Pyromancer
+Bonus: atk +15%, attack range +50
+Branches: A = Flame Lance, B = Explosion, C = Twin Fire, D = Fire Blast
 
-[A1] Strong Spell
+[A1] Ember Tip
 Type: passive
 Requires: -
 Cost: 1
-Max level: 3
-Effect: atk +15% / +30% / +45%
+Max level: 2
+Effect: each attack has a 20% / 40% chance to burn enemies for 2s
+Code: emberTip chance=20%/40% secs=2 dps=20%
 
-[A2] Aftershock
+[A2] Flame Lance
 Type: active
-Requires: A1 level 2
+Requires: A1 level 1
 Cost: 2
-Max level: 1
-Effect: deal 100% atk to nearby enemies
-Trigger: every 3 attacks
+Max level: 2
+Effect: a lance of fire pierces 3 / 5 enemies for 80% / 120% atk
+Trigger: every attack, 60% chance
+Code: flameLance pierce=3/5 dmg=80%/120%
 
-[B1] Swift Flame
+[B1] Great Fireball
 Type: passive
 Requires: -
 Cost: 1
-Max level: 3
-Effect: aspd +8% / +16% / +24%
+Max level: 2
+Effect: attacks explode, enemies around the target take 20% / 40% atk
+Code: greatFireball dmg=20%/40% radius=80
 
-[B2] Firestorm
+[B2] Chain Explosion
 Type: active
-Requires: B1 level 2
-Cost: 2
-Max level: 1
-Effect: aspd +60% for 5s
-Trigger: cooldown 15s
+Requires: B1 level 1, cannot combine with A2
+Cost: 3
+Max level: 2
+Effect: enemies around the slain enemy take 80% / 120% atk
+Trigger: on kill, cooldown 1s
+Code: chainExplosion dmg=80%/120% radius=70
 
-SUBCLASS: Ice Mage
-Status: placeholder
-Bonus: attack range +10%, dodge +10%
-Branches: A = Frost, B = Support
-
-[A1] Cold Mist
-Type: active
+[C1] Double Charge
+Type: passive
 Requires: -
 Cost: 1
-Max level: 3
-Effect: nearby enemies move speed -15% / -25% / -35%, for 3s
-Trigger: every 2 attacks
+Max level: 2
+Effect: each attack has a 15% / 30% chance to fire 1 extra fireball for 100% atk
+Code: doubleCharge chance=15%/30% dmg=100%
 
-[A2] Deep Freeze
+[C2] Fireball Rain
 Type: active
-Requires: A1 level 2
+Requires: C1 level 1
 Cost: 2
-Max level: 1
-Effect: nearby enemies aspd -40% for 3s
-Trigger: every 4 attacks
-
-[B1] Blessing
-Type: active
-Requires: -
-Cost: 1
-Max level: 3
-Effect: ally atk +10% / +20% / +30%, for 5s
-Trigger: cooldown 12s
-
-[B2] Healing Dew
-Type: active
-Requires: B1 level 2
-Cost: 2
-Max level: 1
-Effect: heal allies 10% HP
+Max level: 2
+Effect: fires 3 / 5 fireballs at random enemies for 80% atk each
 Trigger: cooldown 10s
+Code: fireballRain count=3/5 dmg=80%
+
+[D1] Blaze
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +10% / +20% / +30%
+
+[D2] Fire Blast
+Type: active
+Requires: D1 level 2, cannot combine with C2
+Cost: 3
+Max level: 2
+Effect: enemies in a wide area take 250% / 375% atk and are stunned for 1s / 2s
+Trigger: cooldown 15s
+Code: fireBlast dmg=250%/375% secs=1/2 radius=120
+
+SUBCLASS: Archmage
+Bonus: atk +10%, targets +1
+Branches: A = Arcane, B = Ice, C = Fire, D = Lightning
+
+[A1] Extra Missiles
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: each attack fires 1 / 2 extra missiles for 25% atk each
+Code: extraMissiles count=1/2 dmg=25%
+
+[A2] Arcane Salvo
+Type: active
+Requires: A1 level 1
+Cost: 2
+Max level: 2
+Effect: fires 5 / 7 missiles at random enemies for 40% atk each
+Trigger: every attack, 20% chance
+Code: arcaneSalvo count=5/7 dmg=40%
+
+[B1] Ice Touch
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: each hit lowers enemy move speed by 15% / 30% for 2s
+Code: chill slow=15%/30% secs=2
+
+[B2] Ice Missile
+Type: active
+Requires: B1 level 1, cannot combine with A2
+Cost: 3
+Max level: 2
+Effect: hits the current target for 100% / 150% atk, then shatters into 3 / 6 enemies for 40% atk each
+Trigger: every 4 attacks
+Code: iceMissile dmg=100%/150% count=3/6 shard=40%
+
+[C1] Fire Mastery
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +10% / +20% / +30%
+
+[C2] Fire Missile
+Type: active
+Requires: C1 level 2
+Cost: 2
+Max level: 2
+Effect: enemies around the target take 120% / 180% atk and burn for 2s / 4s
+Trigger: every 4 attacks
+Code: fireMissile dmg=120%/180% secs=2/4 dps=20% radius=60
+
+[D1] Swift Current
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: aspd +5% / +10%
+
+[D2] Lightning Missile
+Type: active
+Requires: D1 level 1, cannot combine with C2
+Cost: 3
+Max level: 2
+Effect: lightning chains to 3 / 5 enemies for 100% / 140% atk, 50% chance to stun the main target for 1s
+Trigger: every 4 attacks
+Code: lightning count=3/5 dmg=100%/140% stun=50% secs=1 jump=150
+
+SUBCLASS: Lich
+Bonus: atk +10%, attack range +100
+Branches: A = Death Pulse, B = Destruction, C = Resurrection, D = Splitting
+
+[A1] Listless Aura
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: enemies hit by attacks lose 10% / 20% aspd for 2s
+Code: listless aspd=10%/20% secs=2
+
+[A2] Death Pulse
+Type: active
+Requires: A1 level 1
+Cost: 2
+Max level: 2
+Effect: hits every enemy in the pulse's path for 100% / 150% atk and lowers move speed by 50% for 4s
+Trigger: cooldown 8s
+Code: deathPulse dmg=100%/150% slow=50% secs=4
+
+[B1] Death Focus
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: each attack on the same enemy grants atk +2% / +4%, up to 10 stacks, lost when the target changes
+Code: deathFocus atk=2%/4% max=10
+
+[B2] Destruction Beam
+Type: active
+Requires: B1 level 1, cannot combine with A2
+Cost: 3
+Max level: 2
+Effect: pins the current target for 2s and deals 80% / 120% atk per second for 5s
+Trigger: cooldown 14s
+Code: destructionBeam dmg=80%/120% pin=2 secs=5
+
+[C1] Dark Arts
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +10% / +20% / +30%
+
+[C2] Skeleton Warrior
+Type: active
+Requires: C1 level 2
+Cost: 2
+Max level: 2
+Effect: summons 1 skeleton with 40% / 60% of own stats for 20s, up to 2 skeletons
+Trigger: cooldown 10s
+Code: skeleton part=40%/60% secs=20 max=2
+
+[D1] Final Harvest
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: crit chance +15% / +30% against enemies below 30% HP
+Code: finalHarvest crit=15%/30% below=30%
+
+[D2] Split Ray
+Type: active
+Requires: D1 level 1, cannot combine with C2
+Cost: 3
+Max level: 2
+Effect: attacks also hit 1 / 2 enemies near the target for 50% atk, 10% chance to pin them for 1s
+Trigger: every attack
+Code: splitRay count=1/2 dmg=50% pin=10% secs=1 radius=120
+
+SUBCLASS: Frost Mage
+Bonus: atk +10%; attacks have a 20% chance to lower enemy move speed by 30% for 2s
+Code: frostbite chance=20% slow=30% secs=2
+Branches: A = Shards, B = Ice Wind, C = Ice Wall, D = Ice Spear
+
+[A1] Brittle Arrow
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: attacks split into 1 / 2 other enemies for 30% atk each
+Code: brittle count=1/2 dmg=30%
+
+[A2] Shard Storm
+Type: active
+Requires: A1 level 1
+Cost: 2
+Max level: 2
+Effect: fires an ice arrow that splits into 3 / 6 enemies for 60% atk each
+Trigger: every 4 attacks
+Code: shardStorm count=3/6 dmg=60%
+
+[B1] Cold Air
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: dmg +10% / +20% to slowed or frozen enemies
+Code: coldAir dmg=10%/20%
+
+[B2] Ice Wind
+Type: active
+Requires: B1 level 1, cannot combine with A2
+Cost: 3
+Max level: 2
+Effect: enemies in the wind take 40% / 60% atk per second for 8s
+Trigger: cooldown 12s
+Code: iceWind dmg=40%/60% secs=8 radius=80
+
+[C1] Ice Skin
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: dmg reduction +5% / +10%
+
+[C2] Ice Wall
+Type: active
+Requires: C1 level 1
+Cost: 2
+Max level: 2
+Effect: a wall blocks enemies and deals 50% / 80% atk per second for 3s, then freezes nearby enemies for 1s
+Trigger: cooldown 15s
+Code: iceWall dmg=50%/80% secs=3 freeze=1 radius=75
+
+[D1] Frozen Tip
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +10% / +20% / +30%
+
+[D2] Ice Spear
+Type: active
+Requires: D1 level 2, cannot combine with C2
+Cost: 3
+Max level: 2
+Effect: a spear pierces 8 / 12 enemies for 100% / 150% atk, 30% chance to freeze the first for 2s
+Trigger: every 3 attacks
+Code: iceSpear pierce=8/12 dmg=100%/150% chance=30% secs=2
+
+SUBCLASS: Druid
+Bonus: HP +10%; recovers 1% HP every 5s
+Code: regrowth heal=1% every=5
+Branches: A = Roots, B = Thorns, C = Cultivation, D = Disaster
+
+[A1] Sticky Ground
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: each hit lowers enemy move speed by 20% / 40% for 2s
+Code: chill slow=20%/40% secs=2
+
+[A2] Root Tangle
+Type: active
+Requires: A1 level 1
+Cost: 2
+Max level: 2
+Effect: enemies in the roots take 40% / 60% atk per second with a 10% chance per second to be pinned for 1s, for 4s / 5s
+Trigger: cooldown 6s
+Code: rootTangle dmg=40%/60% pin=10% secs=4/5 radius=75
+
+[B1] Healing Sap
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: healing given +10% / +20%
+
+[B2] Thorn Armor
+Type: active
+Requires: B1 level 1, cannot combine with A2
+Cost: 3
+Max level: 2
+Effect: the ally with the lowest HP heals 5% / 8% of own HP and gains a shield worth 15% of own HP, its attackers take 40% / 60% atk, for 10s
+Trigger: cooldown 12s
+Code: thornArmor heal=5%/8% shield=15% dmg=40%/60% secs=10
+
+[C1] Wild Seed
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: every 5 attacks, plants 1 plant with 30% / 40% of own atk for 10s, up to 2 plants
+Code: wildSeed every=5 part=30%/40% secs=10 max=2
+
+[C2] Devouring Garden
+Type: active
+Requires: C1 level 1
+Cost: 2
+Max level: 2
+Effect: plants 2 / 3 plants with 50% of own atk for 10s, each slain plant heals one ally for 2% of own HP
+Trigger: cooldown 12s
+Code: garden count=2/3 part=50% secs=10 heal=2%
+
+[D1] Nature's Wrath
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +10% / +20% / +30%
+
+[D2] Tornado
+Type: active
+Requires: D1 level 2, cannot combine with C2
+Cost: 3
+Max level: 2
+Effect: a tornado chases enemies and deals 80% / 120% atk per second in an area for 3s / 5s
+Trigger: cooldown 12s
+Code: tornado dmg=80%/120% secs=3/5 radius=60
+
+SUBCLASS: Alchemist
+Bonus: atk +10%, HP +10%
+Branches: A = Fire Potion, B = Frost Potion, C = Healing Potion, D = Slime Potion
+
+[A1] Thick Mixture
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +10% / +20% / +30%
+
+[A2] Fire Potion
+Type: active
+Requires: A1 level 2
+Cost: 2
+Max level: 2
+Effect: enemies in an area take 80% atk, then it burns for 40% / 60% atk per second for 3s / 5s
+Trigger: cooldown 8s
+Code: firePotion dmg=80% dps=40%/60% secs=3/5 radius=65
+
+[B1] Cold Brew
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: each attack has a 3% / 5% chance to freeze enemies for 1s
+Code: coldBrew chance=3%/5% secs=1
+
+[B2] Frost Potion
+Type: active
+Requires: B1 level 1, cannot combine with A2
+Cost: 3
+Max level: 2
+Effect: enemies in an area take 120% / 180% atk and lose 30% move speed for 4s
+Trigger: cooldown 8s
+Code: frostPotion dmg=120%/180% slow=30% secs=4 radius=65
+
+[C1] Potent Recipe
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: healing given +10% / +20%
+
+[C2] Healing Potion
+Type: active
+Requires: C1 level 1
+Cost: 2
+Max level: 2
+Effect: heals 1 / 2 allies for 100% atk and grants atk +10% for 20s, up to 3 stacks
+Trigger: cooldown 8s
+Code: healingPotion count=1/2 heal=100% atk=10% secs=20 max=3
+
+[D1] Sticky Fluid
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: each hit lowers enemy move speed by 20% / 40% for 2s
+Code: chill slow=20%/40% secs=2
+
+[D2] Slime Potion
+Type: active
+Requires: D1 level 1, cannot combine with C2
+Cost: 3
+Max level: 2
+Effect: summons 1 slime with 20% / 40% of own stats and aggro +2 for 15s, up to 2 slimes
+Trigger: cooldown 10s
+Code: slimePotion part=20%/40% pull=2 secs=15 max=2
+
+SUBCLASS: Bishop
+Bonus: atk +10%; each kill heals one ally for 30% atk
+Code: killMend heal=30%
+Branches: A = Judgment, B = Holy Ground, C = Consecration, D = Purification
+
+[A1] Holy Punishment
+Type: passive
+Requires: -
+Cost: 1
+Max level: 3
+Effect: atk +10% / +20% / +30%
+
+[A2] Holy Lightning
+Type: active
+Requires: A1 level 2
+Cost: 2
+Max level: 2
+Effect: strikes 1 / 2 enemies for 150% / 200% atk
+Trigger: every 3 attacks
+Code: holyLightning count=1/2 dmg=150%/200%
+
+[B1] Weight of Sin
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: each hit lowers enemy atk by 10% / 25% for 5s
+Code: sin atk=10%/25% secs=5
+
+[B2] Holy Ground
+Type: active
+Requires: B1 level 1, cannot combine with A2
+Cost: 3
+Max level: 2
+Effect: an area at the closest enemy deals 40% / 60% atk per second and lowers aspd by 25%, allies inside heal 20% atk per second, for 8s
+Trigger: cooldown 15s
+Code: holyGround dmg=40%/60% aspd=25% heal=20% secs=8 radius=80
+
+[C1] Steadfast Faith
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: HP +10% / +20%
+
+[C2] Consecration
+Type: active
+Requires: C1 level 1
+Cost: 2
+Max level: 2
+Effect: costs 10% of own HP, the ally with the lowest HP heals 15% / 20% of own HP, both gain atk +30% / +50% for 10s
+Trigger: cooldown 12s, when an ally is below 90% HP
+Code: consecration cost=10% heal=15%/20% atk=30%/50% secs=10 below=90%
+
+[D1] Gentle Light
+Type: passive
+Requires: -
+Cost: 1
+Max level: 2
+Effect: healing given +15% / +30%
+
+[D2] Healing Energy
+Type: active
+Requires: D1 level 1, cannot combine with C2
+Cost: 3
+Max level: 2
+Effect: heals 1 / 2 allies for 60% atk, enemies around them take 40% atk
+Trigger: every 3 attacks
+Code: healingEnergy count=1/2 heal=60% dmg=40% radius=80
 `;
   if (typeof module !== 'undefined' && module.exports) module.exports = SKILL_TEXT;
   else root.SKILL_TEXT = SKILL_TEXT;
