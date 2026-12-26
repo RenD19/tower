@@ -38,7 +38,10 @@ if (require.main === module) {
     campuran: [A, K, M, B, A, M], 'jarak dekat dulu': [K, B, A, B, M, A], 'tanpa sihir': [A, K, B, A, B, A],
     'ksatria saja': [K, K, K, K, K, K], 'pemburu saja': [B, B, B, B, B, B], 'pemanah saja': [A, A, A, A, A, A], 'penyihir saja': [M, M, M, M, M, M], 'tanpa belanja': null,
   };
+  // Beri nama strategi sebagai argumen untuk menjalankan satu saja.
+  const only = process.argv.slice(2);
   for (const [name, p] of Object.entries(plans)) {
+    if (only.length && !only.includes(name)) continue;
     const r = [];
     for (let s = 1; s <= 10; s++) {
       const S = p ? play(p, s) : (() => { const S = Sim.create(s); while (!/won|lost/.test(S.phase)) { Sim.startWave(S); Sim.step(S, 1 / 60); } return S; })();

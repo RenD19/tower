@@ -16,10 +16,31 @@ test('Ksatria mencegat di areanya, tidak keluar, lalu kembali ke pos', () => {
   assert.equal(S.kills, 1); assert.ok(far > 5 && far <= Sim.HEROES.ksatria.roam + 0.01);
   assert.ok(Math.hypot(h.x - h.px, h.y - h.py) < 3);
 });
-test('Ksatria menahan musuh yang ia lawan', () => {
-  const { S } = arena('ksatria');
-  Sim.spawn(S, 'raksasa', 180, 260); run(S, 3);
-  const y = S.enemies[0].y; assert.ok(S.enemies[0].held); run(S, 1); assert.equal(S.enemies[0].y, y);
+test('Musuh meninggalkan jalur dan menyerang karakter yang menariknya', () => {
+  const { S, h } = arena('ksatria');
+  Sim.spawn(S, 'raksasa', 240, 270); const e = S.enemies[0]; run(S, 4);
+  assert.equal(e.held, h.id); assert.ok(e.x < 235); assert.ok(h.hp < h.maxHp);
+});
+test('Jumlah tarikan sesuai kelas, tank paling banyak, sisanya lewat', () => {
+  const seen = {};
+  for (const type of Object.keys(Sim.HEROES)) {
+    const { S, h } = arena(type); h.hp = h.maxHp = 1e6;
+    for (let i = 0; i < 9; i++) { Sim.spawn(S, 'lendir', 150 + i * 8, 260); S.enemies[i].hp = 1e6; }
+    let max = 0; run(S, 3, () => { max = Math.max(max, Sim.pulledBy(S, h)); });
+    seen[type] = max; assert.equal(max, Sim.HEROES[type].pull);
+    assert.ok(S.enemies.some(e => !e.held && e.y > 320));
+  }
+  assert.equal(Math.max(...Object.values(seen)), seen.ksatria);
+  assert.equal(Object.values(seen).filter(n => n === seen.ksatria).length, 1);
+});
+test('Tarikan lepas saat karakter pingsan, lalu musuh lanjut ke gerbang', () => {
+  const { S, h } = arena('ksatria');
+  Sim.spawn(S, 'raksasa', 180, 260); run(S, 1); const e = S.enemies[0]; assert.ok(e.held);
+  h.hp = 1; run(S, 2); assert.ok(h.ko); assert.equal(e.held, 0); const y = e.y; run(S, 1); assert.ok(e.y > y);
+});
+test('Simpanan lama memakai HP kelas yang baru', () => {
+  const S = Sim.create(1); S.heroes[0].hp = 75; S.heroes[0].maxHp = 150; Sim.refresh(S);
+  assert.equal(S.heroes[0].maxHp, Sim.HEROES.ksatria.hp); assert.equal(S.heroes[0].hp, Sim.HEROES.ksatria.hp / 2);
 });
 test('Pemburu memilih HP terbesar di areanya dan mengabaikan yang di luar', () => {
   const { S, h } = arena('pemburu');

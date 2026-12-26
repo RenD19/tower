@@ -25,7 +25,7 @@ main{overflow:hidden}
 #dialog h1{margin:0;font:400 34px/1.05 "Lilita One",Nunito,sans-serif}
 #dialog p{margin:0 0 6px}
 footer{padding:8px 8px 10px}
-footer>div{height:124px}
+footer>div{height:132px}
 #cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 .card{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:5px 2px 7px;background:var(--cream);color:var(--ink);border-radius:14px;font-size:14px;line-height:1.1}
 .card canvas{width:54px;height:50px}
@@ -37,6 +37,7 @@ footer>div{height:124px}
 .who{display:flex;gap:10px;align-items:baseline}
 .who b{font:400 20px/1 "Lilita One",Nunito,sans-serif;white-space:nowrap}
 .who span{color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hstat{font-weight:800}
 #detail p{margin:0;font-size:14px;line-height:1.25}
 .acts{display:grid;grid-template-columns:1.25fr 1fr 1fr .8fr;gap:6px}
 .acts button{padding:0 4px;font-size:14px}

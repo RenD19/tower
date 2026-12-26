@@ -155,6 +155,7 @@ const Render = (() => {
     if (sel) {
       if (!ui.at) area(sel.type, sel.px, sel.py, sel.ko ? null : sel);
       const t = S.enemies.find(e => e.id === sel.target);
+      for (const e of S.enemies) if (e.held === sel.id && !sel.ko) stroke([[e.x, e.y - 6], [sel.x, sel.y - 6]], 'rgba(217,67,31,.75)', 2);
       if (t && !sel.ko) { c.setLineDash([3, 5]); stroke([[sel.x, sel.y - 10], [t.x, t.y - 10]], '#fff', 2); c.setLineDash([]); }
     }
     const all = [...S.heroes.filter(h => !h.ko).map(o => ({ o, hero: true })), ...S.enemies.map(o => ({ o }))].sort((a, b) => a.o.y - b.o.y);
@@ -164,13 +165,21 @@ const Render = (() => {
       c.save(); c.translate(o.x, o.y);
       if (hero) { c.scale(o.face * 1.08, 1.08); if (o.act.startsWith('M') || o.act.startsWith('K')) c.translate(0, -Math.abs(Math.sin(o.walk)) * 1.5); }
       if (o.hurt > 0) c.translate(Math.sin(o.hurt * 90) * 1.6, 0);
+      if (o.bite > 0) { // sentakan saat musuh memukul
+        const h = S.heroes.find(h => h.id === o.held), l = h && Math.hypot(h.x - o.x, h.y - o.y);
+        if (l) c.translate((h.x - o.x) / l * o.bite * 25, (h.y - o.y) / l * o.bite * 25);
+      }
       sprite(c, o.type, o, S.t);
       c.restore();
       if (hero) {
         const top = o.y - (o.type === 'penyihir' ? 53 : 43);
         bar(o.x, top, 24, o.hp / o.maxHp, o.hp < o.maxHp * .35 ? '#ff6a3d' : '#7ff06a');
         for (let i = 1; i < o.level; i++) dot(o.x - 4 + (i - 1) * 8, top - 6, 2.8, null, '#ffd35c', 1.2);
-      } else if (o.hp < o.maxHp) bar(o.x, o.y - (o.type === 'raja' ? 68 : r * 2 + 16), Math.max(18, r * 2), o.hp / o.maxHp, '#ff5fa8');
+      } else {
+        const top = o.y - (o.type === 'raja' ? 68 : r * 2 + 16);
+        if (o.hp < o.maxHp) bar(o.x, top, Math.max(18, r * 2), o.hp / o.maxHp, '#ff5fa8');
+        if (o.held) label('!', o.x, top - 3, 14, '#ff8a3c'); // sedang tertarik ke karakter
+      }
     }
     for (const h of S.heroes) if (h.ko) { shadow(h.px, h.py, 9); label(Math.ceil(h.ko), h.px, h.py + 5, 17, '#fff'); }
     for (const s of S.shots) {

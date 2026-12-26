@@ -2,23 +2,25 @@
 // disimpan, dimuat ulang, dan diuji di Node.
 (function (root) {
   const W = 360, H = 480, GATE = 446, MAX_HEROES = 8, MAX_LEVEL = 3;
+  const LURE = 75; // jarak saat musuh mulai tertarik ke karakter
 
+  // pull: jumlah musuh yang bisa ditarik sekaligus. Musuh lain lewat saja menuju gerbang.
   // roam: jarak terjauh karakter boleh bergerak dari posnya (lebar lapangan = 360).
   const HEROES = {
     ksatria: {
-      name: 'Ksatria', kind: 'melee', cost: 60, hp: 150, dmg: 11, cd: 0.8, speed: 58, reach: 24, block: 3, roam: 80,
-      rule: 'Mencegat musuh terdepan di areanya dan menahan sampai 3 musuh sekaligus.',
+      name: 'Ksatria', kind: 'melee', cost: 60, hp: 220, dmg: 11, cd: 0.8, speed: 58, reach: 24, pull: 5, roam: 80,
+      rule: 'Tank. Mencegat musuh terdepan di areanya dan menarik paling banyak musuh.',
     },
     pemburu: {
-      name: 'Pemburu', kind: 'melee', cost: 90, hp: 130, dmg: 30, cd: 1.0, speed: 74, reach: 26, block: 1, roam: 130,
-      rule: 'Mengejar musuh darat ber-HP terbesar di areanya. Kembali ke pos untuk pulih saat HP di bawah 35%.',
+      name: 'Pemburu', kind: 'melee', cost: 90, hp: 130, dmg: 30, cd: 1.0, speed: 74, reach: 26, pull: 2, roam: 130,
+      rule: 'Mengejar musuh darat ber-HP terbesar di areanya. Pulih di pos saat HP di bawah 35%.',
     },
     pemanah: {
-      name: 'Pemanah', kind: 'range', cost: 50, hp: 60, dmg: 10, cd: 0.75, speed: 62, range: 150, roam: 60, fear: 62,
+      name: 'Pemanah', kind: 'range', cost: 50, hp: 70, dmg: 10, cd: 0.75, speed: 62, range: 150, pull: 1, roam: 60, fear: 62,
       rule: 'Menembak musuh yang paling dekat ke gerbang. Menjauh kalau didekati, lalu kembali ke pos.',
     },
     penyihir: {
-      name: 'Penyihir', kind: 'range', cost: 100, hp: 60, dmg: 22, cd: 1.9, speed: 48, range: 140, splash: 40, magic: true, roam: 45,
+      name: 'Penyihir', kind: 'range', cost: 100, hp: 55, dmg: 22, cd: 1.9, speed: 48, range: 140, splash: 40, magic: true, pull: 1, roam: 45,
       rule: 'Berlindung di belakang karakter jarak dekat. Meledakkan kerumunan terpadat dan menembus zirah.',
     },
   };
@@ -26,10 +28,10 @@
   const ENEMIES = {
     lendir: { name: 'Lendir', hp: 34, dmg: 6, speed: 24, gold: 6, r: 10, leak: 1 },
     pelari: { name: 'Pelari', hp: 26, dmg: 5, speed: 50, gold: 6, r: 9, leak: 1, tip: 'Pelari sangat cepat. Pastikan ada yang menjaga dekat gerbang.' },
-    kelelawar: { name: 'Kelelawar', hp: 30, dmg: 0, speed: 32, gold: 7, r: 9, leak: 1, fly: true, tip: 'Kelelawar terbang. Hanya karakter jarak jauh yang bisa mengenainya.' },
-    raksasa: { name: 'Raksasa', hp: 170, dmg: 20, speed: 16, gold: 18, r: 15, leak: 3, armor: 8, tip: 'Raksasa berzirah. Panah lemah, Pemburu dan Penyihir ampuh.' },
+    kelelawar: { name: 'Kelelawar', hp: 30, dmg: 5, speed: 32, gold: 7, r: 9, leak: 1, fly: true, tip: 'Kelelawar terbang. Ksatria dan Pemburu tidak bisa menarik atau memukulnya.' },
+    raksasa: { name: 'Raksasa', hp: 170, dmg: 24, speed: 16, gold: 18, r: 15, leak: 3, armor: 8, tip: 'Raksasa berzirah. Panah lemah, Pemburu dan Penyihir ampuh.' },
     pelempar: { name: 'Pelempar', hp: 48, dmg: 11, speed: 20, gold: 10, r: 10, leak: 1, range: 115, tip: 'Pelempar menyerang dari jauh. Pasang Pemburu yang areanya menjangkau mereka.' },
-    raja: { name: 'Raja Lendir', hp: 1700, dmg: 40, speed: 11, gold: 100, r: 26, leak: 20, armor: 5, tip: 'Raja Lendir memanggil anak buah. Kalau ia lolos, markas langsung jatuh.' },
+    raja: { name: 'Raja Lendir', hp: 2000, dmg: 45, speed: 11, gold: 100, r: 26, leak: 20, armor: 5, tip: 'Raja Lendir memanggil anak buah. Kalau ia lolos, markas langsung jatuh.' },
   };
 
   // [jenis, jumlah, jeda antar musuh, mulai detik ke-]
@@ -45,7 +47,7 @@
     [['raksasa', 6, 2.6, 0], ['kelelawar', 10, 0.9, 5], ['pelempar', 5, 1.6, 9]],
     [['lendir', 12, 0.8, 0], ['raja', 1, 1, 6], ['raksasa', 4, 4, 9], ['kelelawar', 10, 1.2, 12]],
   ];
-  const hpScale = n => Math.pow(1.15, n - 1);
+  const hpScale = n => Math.pow(1.19, n - 1);
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -125,6 +127,15 @@
     S.enemies.push({ id: S.id++, type, x: x ?? 40 + rand(S) * (W - 80), y: y ?? -20, hp, maxHp: hp, cool: 0.4, held: 0, hurt: 0, walk: rand(S) * 6, summon: 6 });
   }
 
+  // Menyamakan HP simpanan lama dengan angka kelas yang sekarang.
+  function refresh(S) {
+    for (const h of S.heroes) {
+      const m = stats(h.type, h.level).hp;
+      if (m !== h.maxHp) { h.hp = h.hp / h.maxHp * m; h.maxHp = m; }
+    }
+    return S;
+  }
+
   const fx = (S, o) => S.fx.push({ t: 0, ...o });
 
   function hitEnemy(S, e, dmg, magic) {
@@ -188,7 +199,7 @@
   const AI = {
     ksatria(S, h, d, dmg, live, dt) {
       // Utamakan yang terdepan dan belum ditahan ksatria lain; tetap pada target lama kalau seimbang.
-      const e = best(reachable(h, d, live), e => e.y - (e.held && e.held !== h.id ? 80 : 0) + (e.id === h.target ? 25 : 0));
+      const e = best(reachable(h, d, live), e => e.y - (e.held && e.held !== h.id ? 80 : 0) + (e.held === h.id ? 40 : 0) + (e.id === h.target ? 25 : 0));
       e ? fight(S, h, e, d, dmg, dt) : goHome(h, d.speed, dt);
     },
     pemburu(S, h, d, dmg, live, dt) {
@@ -241,6 +252,25 @@
     },
   };
 
+  // ---- Tarikan: musuh meninggalkan jalurnya untuk menyerang karakter ----
+  const pulledBy = (S, h) => S.enemies.filter(e => e.hp > 0 && e.held === h.id).length;
+  const canPull = (h, e) => !h.ko && !h.retreat && !(ENEMIES[e.type].fly && HEROES[h.type].kind === 'melee');
+  function pull(S) {
+    const count = {};
+    for (const e of S.enemies) {
+      const h = e.held && S.heroes.find(h => h.id === e.held);
+      if (!h || e.hp <= 0 || !canPull(h, e) || dist(h, e) > LURE + 60) e.held = 0;
+      else count[h.id] = (count[h.id] || 0) + 1;
+    }
+    for (const e of S.enemies) {
+      if (e.held || e.hp <= 0 || e.y < 0 || e.y > GATE - 25) continue;
+      // Tank didahulukan, lalu yang terdekat.
+      const h = best(S.heroes.filter(h => canPull(h, e) && dist(h, e) <= LURE && (count[h.id] || 0) < HEROES[h.type].pull),
+        h => HEROES[h.type].pull * 1000 - dist(h, e));
+      if (h) { e.held = h.id; count[h.id] = (count[h.id] || 0) + 1; }
+    }
+  }
+
   function step(S, dt) {
     S.t += dt;
     for (const f of S.fx) f.t += dt;
@@ -266,33 +296,30 @@
       AI[h.type](S, h, d, stats(h.type, h.level).dmg, live.filter(e => e.hp > 0), dt);
     }
 
-    // Karakter jarak dekat menahan musuh darat yang menyentuhnya.
-    for (const e of live) e.held = 0;
-    for (const h of S.heroes) {
-      const d = HEROES[h.type];
-      if (!d.block || h.ko || h.retreat) continue;
-      live.filter(e => e.hp > 0 && !e.held && !ENEMIES[e.type].fly && dist(h, e) < d.reach + ENEMIES[e.type].r - 4)
-        .sort((a, b) => dist(h, a) - dist(h, b)).slice(0, d.block).forEach(e => { e.held = h.id; });
-    }
+    pull(S);
 
     for (const e of live) {
       if (e.hp <= 0) continue;
       const d = ENEMIES[e.type];
       e.cool -= dt; e.hurt = Math.max(0, e.hurt - dt);
-      if (!e.held) { e.y += d.speed * dt; e.walk += d.speed * dt * 0.25; }
+      const foe = e.held && S.heroes.find(h => h.id === e.held && !h.ko);
+      const gap = foe ? dist(foe, e) : 0, hitAt = d.range || d.r + 14;
+      if (!foe) { e.y += d.speed * dt; e.walk += d.speed * dt * 0.25; }
+      else if (gap > hitAt) {
+        const s = Math.min(d.speed * dt, gap - hitAt + 0.5);
+        e.x += (foe.x - e.x) / gap * s; e.y += (foe.y - e.y) / gap * s; e.walk += s * 0.25;
+      }
       if (e.type === 'raja' && e.y > 0 && (e.summon -= dt) <= 0) {
         e.summon = 6;
         for (const s of [-1, 1]) spawn(S, 'lendir', clamp(e.x + s * 34, 20, W - 20), e.y + 12);
       }
-      if (d.dmg && e.cool <= 0) {
-        const up = S.heroes.filter(h => !h.ko);
-        const near = up.find(h => h.id === e.held) || best(up.filter(h => dist(h, e) < d.r + 14), h => -dist(h, e));
-        if (near) { e.cool = 1; hitHero(S, near, d.dmg); }
-        else if (d.range) {
-          const h = best(up.filter(h => dist(h, e) < d.range), h => -dist(h, e));
+      if (e.cool <= 0) {
+        if (d.range) { // pelempar juga menembak siapa pun yang terjangkau sambil lewat
+          const h = foe && gap <= d.range + 2 ? foe : best(S.heroes.filter(h => !h.ko && dist(h, e) < d.range), h => -dist(h, e));
           if (h) { e.cool = 1.7; S.shots.push({ k: 'batu', x: e.x, y: e.y - 6, to: h.id, tx: h.x, ty: h.y, dmg: d.dmg, v: 170, foe: true }); }
-        }
+        } else if (foe && gap <= hitAt + 4) { e.cool = 1; e.bite = 0.2; hitHero(S, foe, d.dmg); }
       }
+      e.bite = Math.max(0, (e.bite || 0) - dt);
       if (e.y >= GATE) {
         e.hp = 0; S.base = Math.max(0, S.base - d.leak);
         fx(S, { k: 'leak', x: e.x, y: GATE, n: d.leak });
@@ -332,7 +359,7 @@
     }
   }
 
-  const Sim = { W, H, GATE, MAX_HEROES, MAX_LEVEL, HEROES, ENEMIES, WAVES, create, step, buy, upgrade, sell, movePost, startWave, postOk, stats, upgradeCost, sellValue, spawn };
+  const Sim = { W, H, GATE, MAX_HEROES, MAX_LEVEL, HEROES, ENEMIES, WAVES, create, step, buy, upgrade, sell, movePost, startWave, postOk, stats, upgradeCost, sellValue, spawn, refresh, pulledBy };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);
