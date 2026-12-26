@@ -127,11 +127,15 @@ const Render = (() => {
   const shadow = (x, y, r) => dot(x, y, r, r * .38, 'rgba(43,29,46,.28)');
   const label = (s, x, y, size, col) => { c.font = `400 ${size}px "Lilita One",Nunito,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = LINE; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
 
-  // Garis penuh = batas maju dari gerbang. Lingkaran putus = jangkauan serangan dari titik at.
+  // Garis penuh = batas maju dari gerbang. Garis putus = jarak serang (batas maju + jangkauan). Lingkaran putus = jangkauan serangan dari titik at.
   function zone(type, at) {
     const y = Sim.limit(type), r = HEROES[type].range;
     c.fillStyle = 'rgba(255,255,255,.17)'; c.fillRect(-W, y, W * 3, GATE - y);
     if (HEROES[type].advance < GATE) { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y); c.lineTo(W * 2, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label('Batas maju ' + HEROES[type].name, W / 2, y - 6, 13, '#fff'); }
+    if (r && y - r > 0) {
+      c.setLineDash([9, 7]); c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y - r); c.lineTo(W * 2, y - r); c.strokeStyle = '#d9431f'; c.lineWidth = 2.5; c.stroke(); c.setLineDash([]);
+      label('Bergerak saat musuh lewat sini', W / 2, y - r + 16, 13, '#ffd35c');
+    }
     if (r && at) { c.beginPath(); c.arc(at.x, at.y, r, 0, TAU); c.setLineDash([4, 6]); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.4; c.stroke(); c.setLineDash([]); }
   }
 

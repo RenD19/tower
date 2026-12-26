@@ -5,7 +5,8 @@ Tower defense potret untuk HP. "Tower"-nya adalah karakter yang bergerak sendiri
 Buka `index.html` di browser. Tidak ada langkah build.
 
 Batas maju (`advance`) adalah jarak terjauh dari gerbang yang boleh didatangi suatu kelas; jarak gerbang ke tepi atas sekitar 446.
-Ke samping selalu bebas. Pos hanya tempat berdiri saat tidak ada musuh.
+Ke samping selalu bebas. 
+Karakter hanya bergerak saat ada musuh dalam jarak serang (batas maju + jangkauan serangan). Selain itu ia diam di tempat, dan kembali ke pos setelah gelombang selesai.
 Musuh yang mendekat dalam jarak 75 akan tertarik, meninggalkan jalurnya, dan menyerang karakter itu.
 Tiap kelas hanya bisa menarik sejumlah musuh; sisanya lewat menuju gerbang.
 

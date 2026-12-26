@@ -9,13 +9,31 @@ function arena(type, x = 180, y = 300) {
   return { S, h };
 }
 
-test('Ksatria menunggu di garis batas, bebas ke samping, lalu kembali ke pos', () => {
+test('Ksatria bebas ke samping dan tidak melewati batas maju', () => {
   const { S, h } = arena('ksatria', 60);
   Sim.spawn(S, 'lendir', 330, 60);
-  run(S, 0.5); assert.ok(Math.hypot(h.x - h.px, h.y - h.py) < 3); // musuh masih di luar batas
-  let top = 999, right = 0; run(S, 30, () => { top = Math.min(top, h.y); right = Math.max(right, h.x); });
-  assert.equal(S.kills, 1); assert.ok(right > 200); assert.ok(top >= Sim.limit('ksatria'));
-  assert.ok(Math.hypot(h.x - h.px, h.y - h.py) < 3);
+  let top = 999; run(S, 30, () => { top = Math.min(top, h.y); });
+  assert.equal(S.kills, 1); assert.ok(h.x > 200); assert.ok(top >= Sim.limit('ksatria'));
+});
+test('Tiap kelas diam sampai ada musuh dalam batas maju + jangkauan serangan', () => {
+  for (const type of ['ksatria', 'pemanah', 'penyihir']) {
+    const d = Sim.HEROES[type], { S, h } = arena(type, 60, 380);
+    const line = Sim.limit(type) - (d.range || d.reach + Sim.ENEMIES.lendir.r - 8);
+    Sim.spawn(S, 'lendir', 330, line - 30);
+    let movedAt = null;
+    run(S, 6, () => { if (movedAt === null && (h.x !== 60 || h.y !== 380)) movedAt = S.enemies[0].y; });
+    assert.ok(movedAt !== null && movedAt >= line - 0.5 && movedAt < line + 4, `${type}: garis ${line}, bergerak di ${movedAt}`);
+  }
+});
+test('Setelah musuh habis karakter diam, lalu kembali ke pos saat gelombang selesai', () => {
+  const { S, h } = arena('ksatria', 60);
+  Sim.spawn(S, 'lendir', 300, 200); run(S, 20); assert.equal(S.kills, 1);
+  const { x, y } = h; assert.ok(x > 100); run(S, 3); assert.deepEqual([h.x, h.y], [x, y]);
+  S.queue = []; run(S, 8); assert.equal(S.phase, 'prep'); assert.ok(Math.hypot(h.x - h.px, h.y - h.py) < 3);
+});
+test('Memindahkan pos tetap dijalankan walau tidak ada musuh', () => {
+  const { S, h } = arena('ksatria', 60); assert.ok(Sim.movePost(S, h.id, 200, 350)); run(S, 6);
+  assert.ok(Math.hypot(h.x - 200, h.y - 350) < 3);
 });
 test('Musuh meninggalkan jalur dan menyerang karakter yang menariknya', () => {
   const { S, h } = arena('ksatria');

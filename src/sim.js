@@ -6,7 +6,7 @@
 
   // pull: jumlah musuh yang bisa ditarik sekaligus. Musuh lain lewat saja menuju gerbang.
   // advance: jarak terjauh dari gerbang yang boleh didatangi. Ke samping selalu bebas.
-  // Pos hanya tempat berdiri saat tidak ada musuh.
+  // Pos adalah tempat berdiri di awal gelombang.
   const HEROES = {
     ksatria: {
       name: 'Ksatria', kind: 'melee', cost: 60, hp: 220, dmg: 11, cd: 0.8, speed: 58, reach: 24, pull: 5, advance: 280,
@@ -18,7 +18,7 @@
     },
     pemanah: {
       name: 'Pemanah', kind: 'range', cost: 50, hp: 70, dmg: 10, cd: 0.75, speed: 62, range: 150, pull: 1, advance: 200, fear: 62,
-      rule: 'Menembak musuh yang paling dekat ke gerbang. Menjauh kalau didekati, lalu kembali ke pos.',
+      rule: 'Menembak musuh yang paling dekat ke gerbang. Menjauh kalau didekati.',
     },
     penyihir: {
       name: 'Penyihir', kind: 'range', cost: 100, hp: 55, dmg: 22, cd: 1.9, speed: 48, range: 140, splash: 40, magic: true, pull: 1, advance: 150,
@@ -113,7 +113,7 @@
   function movePost(S, id, x, y) {
     const h = S.heroes.find(h => h.id === id);
     if (!h || !postOk(S, h.type, x, y, id)) return false;
-    h.px = x; h.py = y;
+    h.px = x; h.py = y; h.march = true;
     return true;
   }
 
@@ -185,8 +185,24 @@
 
   // ---- Aturan tiap karakter ----
   const contact = (d, e) => d.reach + ENEMIES[e.type].r - 8;
-  // Musuh darat yang bisa dipukul tanpa melewati batas gerak.
-  const reachable = (h, d, live) => live.filter(e => !ENEMIES[e.type].fly && e.y > 0 && e.y >= limit(h.type) - contact(d, e) + 2);
+  // Jarak serang kelas = batas maju + jangkauan serangan. Karakter hanya bergerak kalau ada musuh di dalamnya.
+  function inReach(h, d, live) {
+    const top = limit(h.type);
+    return live.filter(e => d.range ? e.y > -5 && e.y >= top - d.range
+      : !ENEMIES[e.type].fly && e.y > 0 && e.y >= top - contact(d, e) + 2);
+  }
+  // Tidak ada musuh dalam jarak serang: diam di tempat, kecuali pemain baru memindahkan posnya.
+  function hold(h, d, dt) {
+    h.on = false;
+    if (h.march) { goHome(h, d.speed, dt); if (h.act === 'Berjaga') h.march = false; }
+    else h.act = 'Menunggu musuh';
+  }
+  // Mendekat sampai musuh terdepan masuk jangkauan tembak.
+  function seek(h, d, foes, dt) {
+    const lead = best(foes, e => e.y);
+    h.act = 'Mencari posisi tembak';
+    moveTo(h, lead.x, lead.y + d.range - 20, d.speed, dt);
+  }
   function fight(S, h, e, d, dmg, dt) {
     h.target = e.id;
     if (dist(h, e) > contact(d, e)) { h.act = 'Mengejar ' + ENEMIES[e.type].name; moveTo(h, e.x, e.y, d.speed, dt); return; }
@@ -197,8 +213,8 @@
   const AI = {
     ksatria(S, h, d, dmg, live, dt) {
       // Utamakan yang terdepan dan belum ditahan ksatria lain; tetap pada target lama kalau seimbang.
-      const e = best(reachable(h, d, live), e => e.y - dist(h, e) * 0.4 - (e.held && e.held !== h.id ? 80 : 0) + (e.held === h.id ? 40 : 0) + (e.id === h.target ? 25 : 0));
-      e ? fight(S, h, e, d, dmg, dt) : goHome(h, d.speed, dt);
+      const e = best(inReach(h, d, live), e => e.y - dist(h, e) * 0.4 - (e.held && e.held !== h.id ? 80 : 0) + (e.held === h.id ? 40 : 0) + (e.id === h.target ? 25 : 0));
+      e ? fight(S, h, e, d, dmg, dt) : hold(h, d, dt);
     },
     pemburu(S, h, d, dmg, live, dt) {
       if (h.hp < h.maxHp * 0.35) h.retreat = true;
@@ -208,11 +224,12 @@
         if (h.hp >= h.maxHp * 0.85) h.retreat = false;
         return;
       }
-      const e = best(reachable(h, d, live), e => e.hp - dist(h, e) * 0.15 + (e.id === h.target ? 25 : 0));
-      e ? fight(S, h, e, d, dmg, dt) : goHome(h, d.speed, dt);
+      const e = best(inReach(h, d, live), e => e.hp - dist(h, e) * 0.15 + (e.id === h.target ? 25 : 0));
+      e ? fight(S, h, e, d, dmg, dt) : hold(h, d, dt);
     },
     pemanah(S, h, d, dmg, live, dt) {
-      const seen = live.filter(e => e.y > -5);
+      const seen = inReach(h, d, live);
+      if (!seen.length) return hold(h, d, dt);
       const threat = best(seen.filter(e => !ENEMIES[e.type].fly && dist(h, e) < d.fear), e => -dist(h, e));
       const e = best(seen.filter(e => dist(h, e) <= d.range), e => e.y);
       if (threat) {
@@ -222,25 +239,23 @@
         const wall = tx < 14 || tx > W - 14 || ty > GATE;
         h.act = 'Menjaga jarak';
         moveTo(h, wall ? h.x + (h.x < W / 2 ? 30 : -30) : tx, wall ? h.y - 4 : ty, d.speed, dt);
-      } else if (!e) {
-        // Maju hanya kalau musuh terdepan bisa ditembak tanpa melewati batas; selain itu tunggu di pos.
-        const lead = best(seen.filter(e => e.y > limit(h.type) - d.range + 15), e => e.y);
-        if (lead) { moveTo(h, lead.x, lead.y + d.range - 20, d.speed, dt); h.act = 'Mencari posisi tembak'; }
-        else goHome(h, d.speed, dt);
-      } else h.act = 'Menembak ' + ENEMIES[e.type].name;
+      } else if (!e) seek(h, d, seen, dt);
+      else h.act = 'Menembak ' + ENEMIES[e.type].name;
       if (e) {
         h.target = e.id; faceTo(h, e);
         if (h.cool <= 0) { h.cool = d.cd; h.swing = 0.2; S.shots.push({ k: 'panah', x: h.x, y: h.y - 8, to: e.id, tx: e.x, ty: e.y, dmg, v: 330 }); }
       }
     },
     penyihir(S, h, d, dmg, live, dt) {
-      const seen = live.filter(e => e.y > -5);
-      const guard = best(S.heroes.filter(o => HEROES[o.type].kind === 'melee' && !o.ko && !o.retreat && o.target), o => -dist(h, o));
-      const moving = guard
-        ? moveTo(h, guard.x, Math.min(GATE - 6, guard.y + 60), d.speed, dt)
-        : moveTo(h, h.px, h.py, d.speed, dt);
-      h.act = moving ? (guard ? 'Berlindung di belakang ' + HEROES[guard.type].name : 'Kembali ke pos') : 'Berjaga';
+      const seen = inReach(h, d, live);
+      if (!seen.length) return hold(h, d, dt);
       const e = best(seen.filter(e => dist(h, e) <= d.range), e => seen.filter(o => dist(o, e) <= d.splash).length * 100 + e.y * 0.1);
+      // Pelindung: karakter jarak dekat terdekat yang lawannya juga terjangkau penyihir ini.
+      const guard = best(S.heroes.filter(o => HEROES[o.type].kind === 'melee' && !o.ko && !o.retreat && seen.some(e => e.id === o.target)), o => -dist(h, o));
+      const moving = guard && moveTo(h, guard.x, Math.min(GATE - 6, guard.y + 60), d.speed, dt);
+      if (moving) h.act = 'Berlindung di belakang ' + HEROES[guard.type].name;
+      else if (!guard && !e) seek(h, d, seen, dt);
+      else h.act = 'Bersiap';
       if (e) {
         h.target = e.id; faceTo(h, e);
         if (!moving) h.act = 'Merapal ke ' + ENEMIES[e.type].name;
@@ -285,11 +300,12 @@
       h.cool -= dt; h.swing = Math.max(0, h.swing - dt); h.hurt = Math.max(0, h.hurt - dt);
       if (h.ko) {
         h.ko -= dt;
-        if (h.ko <= 0 || S.phase === 'prep') { h.ko = 0; h.hp = h.maxHp; h.x = h.px; h.y = GATE; }
+        if (h.ko <= 0 || S.phase === 'prep') { h.ko = 0; h.hp = h.maxHp; h.x = h.px; h.y = h.py; }
         continue;
       }
       h.target = live.some(e => e.id === h.target && e.hp > 0) ? h.target : 0;
-      if (S.phase === 'prep') { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.5 * dt); h.retreat = false; goHome(h, d.speed, dt); continue; }
+      if (S.phase === 'prep') { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.5 * dt); h.retreat = h.march = h.on = false; goHome(h, d.speed, dt); continue; }
+      h.on = true;
       AI[h.type](S, h, d, stats(h.type, h.level).dmg, live.filter(e => e.hp > 0), dt);
     }
 
@@ -328,7 +344,8 @@
         const a = list[i], b = list[j], min = 18, l = dist(a, b);
         if (l >= min || l === 0) continue;
         const p = (min - l) * 0.5 * Math.min(1, dt * 8), ux = (a.x - b.x) / l;
-        a.x = clamp(a.x + ux * p, 12, W - 12); b.x = clamp(b.x - ux * p, 12, W - 12);
+        if (a.on !== false) a.x = clamp(a.x + ux * p, 12, W - 12); // karakter yang menunggu tidak ikut terdorong
+        if (b.on !== false) b.x = clamp(b.x - ux * p, 12, W - 12);
       }
 
     for (const s of S.shots) {
