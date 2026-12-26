@@ -44,7 +44,7 @@
   const put = (id, s) => { const e = $(id); if (e.textContent !== String(s)) e.textContent = s; };
 
   function save() { try { /won|lost/.test(S.phase) ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 10 && /prep|wave/.test(s.phase) ? s : null; } catch { return null; } }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 11 && /prep|wave/.test(s.phase) ? s : null; } catch { return null; } }
   function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = menu = false; $('tree').hidden = true; note = ''; $('dialog').hidden = true; save(); }
 
   function dialog(title, text, main, alt, legend) {
@@ -85,25 +85,29 @@
     const h = hero(), t = Sim.tree(h), box = $('tcols');
     put('tgold', S.gold + ' gold');
     if (!h.sub) return drawSubs(h, box);
-    put('ttitle', t.name + ' skills'); put('tnote', `${HEROES[h.type].name} subclass. Bonus: ${t.bonus}.${t.placeholder ? ' Placeholder content.' : ''}`);
+    const total = Sim.skillCount(h), clean = b => b.replace(/\.$/, '') + '.';
+    put('ttitle', t.name); put('tnote', clean(t.bonus));
+    const node = (s, label) => {
+      const has = !!h.skills[s.id], why = Sim.blocked(S, h, s.id), cost = Sim.price(h, s.id);
+      const n = el('button', 'node' + (has ? ' own' : why && why !== Sim.NO_GOLD ? ' lock' : '')); n.id = 'node-' + s.id;
+      n.setAttribute('aria-pressed', picked === s.id);
+      n.append(el('b', '', label), el('span', '', has ? 'Learned' : s.points ? `${Math.min(total, s.points)}/${s.points} points` : cost ? cost + ' gold' : 'Free'));
+      n.onclick = () => { picked = s.id; drawTree(); $('node-' + s.id).focus(); };
+      return n;
+    };
+    // Tiap cabang: skill dasar, lalu upgrade A atau B, lalu upgrade ketiga.
     box.replaceChildren(...t.branches.map(b => {
-      const col = el('div', 'col'); col.append(el('h2', '', b.name));
-      for (const s of b.skills) {
-        const lv = h.skills[s.id] || 0, why = Sim.blocked(S, h, s.id);
-        const n = el('button', 'node' + (lv ? ' own' : why && why !== Sim.NO_GOLD ? ' lock' : '')); n.id = 'node-' + s.id;
-        n.setAttribute('aria-pressed', picked === s.id);
-        n.append(el('b', '', s.name), el('span', '', `Level ${lv}/${s.max}`));
-        n.onclick = () => { picked = s.id; drawTree(); $('node-' + s.id).focus(); };
-        col.append(n);
-      }
+      const col = el('div', 'col'), pair = el('div', 'pair'), [base, a, c, third] = b.skills;
+      pair.append(node(a, 'Upgrade A'), el('i', '', 'or'), node(c, 'Upgrade B'));
+      col.append(node(base, base.name), pair, node(third, 'Third upgrade'));
       return col;
-    }));
-    const n = t.branches.length; box.style.gridTemplateColumns = `repeat(${n > 3 ? 2 : Math.max(1, n)}, minmax(0, 1fr))`; // 4 cabang jadi 2 x 2 supaya muat di HP
+    }), ...(t.ult ? [node(t.ult, 'Ultimate talent')] : []));
+    box.classList.remove('many'); box.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))'; // 4 cabang jadi 2 x 2 supaya muat di HP
     const s = t.byId[picked]; $('tinfo').hidden = !s;
     if (!s) return;
-    const why = Sim.blocked(S, h, s.id);
-    put('tname', s.name); put('ttype', s.active ? 'Active, ' + s.triggerText : 'Passive'); put('teffect', s.text);
-    put('tlearn', why || `Learn for ${s.cost * Sim.POINT} gold`); $('tlearn').disabled = !!why;
+    const why = Sim.blocked(S, h, s.id), cost = Sim.price(h, s.id);
+    put('tname', s.name); put('ttype', s.active ? 'Active: ' + s.triggerText : 'Passive'); put('teffect', clean(s.text));
+    put('tlearn', h.skills[s.id] ? 'Learned' : why || (cost ? `Learn for ${cost} gold` : 'Learn for free')); $('tlearn').disabled = !!why;
   }
   // Pilihan sub class, muncul setelah karakter di-deploy.
   function drawSubs(h, box) {
@@ -117,7 +121,7 @@
       n.id = 'sub-' + i; c.width = 216; c.height = 200; n.setAttribute('aria-pressed', picked === t.key);
       const g = c.getContext('2d'); g.setTransform(4, 0, 0, 4, 101, 190);
       Render.sprite(g, h.type, { type: h.type, sub: t.key, walk: 0, swing: 0, id: 0 }, 0);
-      n.append(c, el('b', '', t.name), el('span', '', used ? 'Already on your team' : t.bonus));
+      n.append(c, el('b', '', t.name), el('span', '', used ? 'Already on your team' : t.tags.split(', ').pop()));
       n.onclick = () => { picked = t.key; drawTree(); $('sub-' + i).focus(); };
       return n;
     }));
@@ -125,7 +129,7 @@
     if (!t) return;
     const used = Sim.subTaken(S, t.key);
     put('tname', t.name); put('ttype', 'Bonus: ' + t.bonus);
-    put('teffect', t.branches.map(b => `${b.name}: ${b.skills.map(s => s.name).join(', ')}`).join('. '));
+    put('teffect', 'Skills: ' + t.branches.map(b => b.name).join(', ') + '.');
     put('tlearn', used ? 'Already on your team' : 'Choose ' + t.name); $('tlearn').disabled = used;
   }
   $('tlearn').onclick = () => {
@@ -205,7 +209,7 @@
     while (box.children.length > list.length) box.lastChild.remove();
     list.forEach((s, i) => {
       const e = box.children[i] || box.appendChild(el('span', 'chip')), part = s.total ? 1 - s.left / s.total : s.count / s.every;
-      const text = s.name + ' ' + (s.total ? (s.left > 0 ? Math.ceil(s.left) + 's' : 'ready') : s.every < 1 ? `${Math.floor(s.count * 100)}/${Math.round(s.every * 100)}% HP` : `${Math.floor(s.count)}/${s.every}`);
+      const text = s.name + ' ' + (s.total ? (s.left > 0 ? Math.ceil(s.left) + 's' : 'ready') : `${Math.floor(s.count)}/${s.every}`);
       if (e.textContent !== text) e.textContent = text;
       e.style.setProperty('--p', Math.round(part * 100) + '%'); e.classList.toggle('on', part >= 1);
     });

@@ -18,13 +18,13 @@ Tiap kelas hanya bisa menarik sejumlah musuh; sisanya lewat menuju gerbang. Begi
 
 Gate punya 3000 HP (`GATE_HP`). Musuh yang lolos menguranginya: 100, Brute 300, Slime King langsung habis.
 Karakter yang kehabisan HP pingsan, lalu HP-nya terisi 10% per detik (`REVIVE`) dengan memakai HP gate sebanyak yang terisi. Setelah penuh ia bertarung lagi dari posnya.
-Proporsinya adalah stat `gateCost` (dasar 100%); skill dan buff mengubahnya dengan `gate cost -20%`. Pemulihan selalu menyisakan 1 HP gate; kalau tidak cukup, pengisian menunggu sampai gelombang selesai, lalu gratis.
+Proporsinya adalah stat `gateCost` (dasar 100%); skill dan buff bisa mengubahnya. Pemulihan selalu menyisakan 1 HP gate; kalau tidak cukup, pengisian menunggu sampai gelombang selesai, lalu gratis.
 
 | Karakter | Jenis | HP | Tarikan | Jarak | Aturan |
 |---|---|---|---|---|---|
 | Guardian | Jarak dekat | 220 | 8 | batas maju 400 | Tank, mencegat musuh terdepan dalam batas majunya |
 | Fighter | Jarak dekat | 130 | 4 | bebas, mulai maju di 400 | Menunggu musuh berjarak 400 dari gerbang (`engage`), lalu mengejar yang ber-HP terbesar, kembali ke pos untuk pulih saat HP di bawah 35% |
-| Archer | Jarak jauh | 70 | 2 | attack range 420 | Menembak musuh yang paling dekat ke gerbang; sub class dan skill menambah jumlah target |
+| Hunter | Jarak jauh | 70 | 2 | attack range 420 | Menembak musuh yang paling dekat ke gerbang; sub class dan skill menambah jumlah target |
 | Mage | Jarak jauh | 55 | 2 | attack range 340 | Meledakkan kerumunan terpadat, menembus zirah |
 
 ## Mekanisme tempur
@@ -35,7 +35,7 @@ Urutan satu serangan: dodge, crit, zirah, lalu pengali dmg yang diterima.
 |---|---|---|---|---|
 | Guardian | 1,25 | 5% | 10% x1,5 | Atk musuh -25%, 3 dtk |
 | Fighter | 1,00 | 15% | 25% x2 | Crit: aspd sendiri +40%, 3 dtk |
-| Archer | 1,35 | 20% | 20% x1,8 | Aspd musuh -25%, 2 dtk |
+| Hunter | 1,35 | 20% | 20% x1,8 | Aspd musuh -25%, 2 dtk |
 | Mage | 0,53 | 10% | 10% x1,5 | Musuh menerima dmg +25%, 4 dtk; teman jarak dekat -20%, 4 dtk |
 | Slime | 1,00 | - | 5% x1,5 | - |
 | Runner | 1,40 | 25% | 10% x1,5 | - |
@@ -56,40 +56,46 @@ Semua isinya rancangan asli pemilik proyek, dan ada di `src/skills-data.js` seba
 |---|---|
 | Guardian | Commander, Ghoul King, Abyss Lord |
 | Fighter | Warrior, Vampire Lord, Witch, Specter, Nightshade |
-| Archer | Inferno Hunter, Ranger |
+| Hunter | Inferno Hunter, Ranger |
 | Mage | Pyromancer, Archmage, Lich, Frost Mage, Druid, Alchemist, Bishop |
 
-Teks game berbahasa Inggris, jadi isi yang tampil (nama, bonus, efek, pemicu) ditulis dalam bahasa Inggris:
+Tiap pohon punya 4 cabang (A sampai D) dan satu Ultimate:
+
+- 1 = skill dasar, 2 = upgrade A, 3 = upgrade B, 4 = upgrade ketiga.
+- Upgrade A dan B saling mengunci. Upgrade ketiga butuh salah satunya.
+- Ultimate butuh 9 poin talent pada karakter itu sendiri.
+- 1 poin Cost = 60 emas (`POINT` di `src/sim.js`). Alchemist mendapat potion pertamanya gratis.
+
+Isinya ada di tiga tempat:
+
+- `src/skills-data.js`: nama, syarat, dan teks yang tampil. Ini tidak menentukan aturannya.
+- `src/kits/`: aturan tiap skill, satu berkas per kelas dan satu bagian per sub class.
+- `src/numbers.js`: angka yang tidak disebut di rancangan, jadi masih sementara. `{nama}` atau `{nama%}` di teks skill diisi dari sini, jadi teks dan aturan selalu sama.
 
 ```
-CLASS: Guardian
+SUBCLASS: Ranger (Elf, Marksman)
+Bonus: Multi Arrow: ATK Power -50, attacks 3 targets simultaneously
+Branches: A = Multi, B = Focus, C = Refraction, D = Arrow Rain
 
-SUBCLASS: Commander
-Bonus: HP +15%, dmg reduction +5%
-Branches: A = Command, C = Charge
-
-[A2] Command
-Type: active
-Requires: A1 level 1, cannot combine with B2
-Cost: 2
-Max level: 2
-Effect: heals 1 / 3 allies for 8% of own HP and grants move speed +50% for 5s
-Trigger: cooldown 12s
-Code: command count=1/3 heal=8% speed=50% secs=5
+[B3] Focus (B Upgrade)
+Type: passive
+Requires: B1, cannot combine with B2
+Cost: 1
+Max level: 1
+Effect: Monsters hit 5 times by Ranger take heavy Spell DMG ({burst%} ATK) and are Immobilized for 2s
 ```
 
-Pembacanya juga menerima kata kunci Indonesia (KELAS, SUB CLASS, Cabang, Tipe, Syarat, Biaya, Level maks, Efek, Pemicu).
+Syarat `A2 or A3` berarti cukup salah satu. Pembacanya juga menerima kata kunci Indonesia (KELAS, SUB CLASS, Cabang, Tipe, Syarat, Biaya, Level maks, Efek, Pemicu).
 
+Aturan umum skill:
 
-- **Cost:** 1 poin = 40 emas untuk tiap level (`POINT` di `src/sim.js`).
-- **Effect:** HP, atk, aspd, dodge, crit chance, crit dmg, attack range, aggro (tarikan), armor, move speed, dmg taken, dmg reduction, `heal 5% of dmg dealt`, healing given, gate cost (HP gate yang terpakai saat pulih dari pingsan), targets (jumlah musuh per serangan), heal per kill. `attack range +50` berarti 50 satuan, `+10%` berarti persen. `deal 150% atk` memberi dmg langsung, `heal 5%` memulihkan HP. Nilai tiap level dipisah garis miring.
-- **Sasaran** (hanya skill aktif): diri sendiri, `enemy` (yang sedang dilawan), `nearby enemies` (radius 120), atau `ally`/`allies` (seluruh tim). Tanpa `for Ns`, efek berlangsung 5 detik.
-- **Trigger:** `cooldown Ns` (sama dengan `every Ns`), `every N attacks`, `when hit`, `after taking N hits`, `on kill`, `every N% HP lost`, `on lethal dmg`, `on attack`, `on crit`, `on dodge`, `when HP below N%`, `when HP above N%`. Bisa ditambah `cooldown Ns` dan `N% chance`.
-- **Code** (opsional): menunjuk aturan khusus di `src/sim.js`, misalnya `Code: ricochet count=1/2 dmg=30%`. Kalau ada, angka yang berlaku diambil dari sini dan `Effect` hanya teks tampilan, jadi ubah keduanya bersamaan. `Code:` juga boleh ditulis di bawah `Bonus:`; saat itu bagian bonus setelah titik koma hanya teks tampilan.
-- **Cooldown:** siap di awal gelombang, tetap berjalan saat pingsan, dan tidak terpakai kalau skill tidak punya sasaran. Skill dengan hitungan (serangan, HP yang hilang) tidak memakai cooldown.
-- **% HP** pada dmg dan penyembuhan berarti HP maksimal karakter itu sendiri. **Stat panggilan** (`part=30%`) berlaku untuk HP dan atk.
-- Efek atau pemicu di luar daftar ini perlu ditambahkan di `src/skilltree.js` dan `src/sim.js`.
+- ATK Power dan Spell Power `+50` berarti +50%. CRIT Rate dan Dodge `+10` berarti +10 poin persen. Attack range `+100` berarti 100 satuan.
+- Dmg skill tidak bisa crit kecuali disebut. Spell DMG menembus zirah.
+- HP Regen mengisi 0,4% HP maksimal per detik, dan 3x lipat (Regen Boost) setelah 4 detik tanpa kena dmg.
+- Ignite dan Poison: 20% atk per detik. Chill: gerak dan aspd -30%. Paralyze dan Freeze: tidak bisa bergerak dan menyerang. Immobilize: tidak bisa bergerak. Fear: lari menjauh dari gerbang.
+- Tumpukan "until death" bertahan antar gelombang dan hilang saat karakter pingsan.
+- Cooldown tetap berjalan saat pingsan dan tidak terpakai kalau skill tidak punya sasaran.
 
-- `src/sim.js`: aturan, angka, dan gelombang (tanpa DOM). Ubah keseimbangan di sini.
+- `src/sim.js`: aturan, angka, dan gelombang (tanpa DOM). Kekuatan musuh ada di sini (`hpScale`, `WAVES`).
 - `src/render.js`: gambar. `src/main.js`: sentuhan dan antarmuka.
 - `npm test` menguji aturan. `npm run balance` memainkan 10 gelombang otomatis dengan beberapa strategi.

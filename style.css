@@ -61,10 +61,14 @@ footer>#detail{position:absolute;bottom:0;left:0;right:0;height:auto;min-height:
 #tcols{grid-auto-rows:max-content;flex:1;min-height:0;overflow-y:auto;display:grid;gap:10px;align-content:start;padding:3px}
 .col{display:flex;flex-direction:column;align-items:stretch}
 .col h2{margin:0 0 8px;text-align:center;font:400 18px/1.1 "Lilita One",Nunito,sans-serif}
-.node{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;min-height:66px;padding:8px 6px;background:var(--cream);color:var(--ink);position:relative}
+.node{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;min-height:52px;padding:6px 6px;background:var(--cream);color:var(--ink);position:relative}
 .node span{font-size:13px;font-weight:600}
-.node+.node{margin-top:20px}
-.node+.node::before{content:"";position:absolute;bottom:100%;left:calc(50% - 2px);width:4px;height:20px;background:var(--cream);opacity:.6}
+.col>.pair,.pair+.node{margin-top:12px}
+.pair{position:relative;display:grid;grid-template-columns:1fr auto 1fr;gap:4px;align-items:center}
+.pair i{font-style:normal;font-size:12px;font-weight:800;opacity:.85}
+.pair .node{padding:6px 2px;font-size:13px}
+#node-ULT{grid-column:1/-1}
+.pair::before,.pair+.node::before{content:"";position:absolute;bottom:100%;left:calc(50% - 2px);width:4px;height:12px;background:var(--cream);opacity:.6}
 .node.own{background:var(--gold)}
 .node.lock{background:#4d6a70;color:#e6eeee}
 .node[aria-pressed=true]{outline:3px solid #fff;outline-offset:-1px}
@@ -74,10 +78,8 @@ footer>#detail{position:absolute;bottom:0;left:0;right:0;height:auto;min-height:
 #teffect{margin:0 0 6px;font-weight:800}
 #tlearn:disabled{background:#8b9a98;color:#fff}
 #tnote{margin:0;font-size:14px}
-.sub{min-height:172px;justify-content:flex-start}
+.sub{min-height:126px;justify-content:flex-start}
 .sub canvas{width:86px;height:80px}
-.sub+.sub{margin-top:0}
-.sub+.sub::before{display:none}
 #teffect::first-letter{text-transform:uppercase}
 #hskills{display:flex;flex-wrap:wrap;gap:5px}
 .chip{padding:2px 9px;border-radius:8px;font-weight:800;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,#2f7a78 var(--p),var(--mid) var(--p))}
