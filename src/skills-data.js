@@ -710,7 +710,8 @@ Code: arrowRain dmg=100%/150% slow=50% secs=3 radius=90
 CLASS: Mage
 
 SUBCLASS: Pyromancer
-Bonus: atk +15%, attack range +50
+Bonus: atk +15%, attack range +50, aspd -50%; attacks deal 50% atk to enemies around the target
+Code: explosion dmg=50% radius=80
 Branches: A = Flame Lance, B = Explosion, C = Twin Fire, D = Fire Blast
 
 [A1] Ember Tip
@@ -726,21 +727,21 @@ Type: active
 Requires: A1 level 1
 Cost: 2
 Max level: 2
-Effect: a lance of fire pierces 3 / 5 enemies for 80% / 120% atk
+Effect: 3 / 5 lances of fire each pierce 3 enemies for 80% / 120% atk
 Trigger: every attack, 60% chance
-Code: flameLance pierce=3/5 dmg=80%/120%
+Code: flameLance count=3/5 pierce=3 dmg=80%/120%
 
 [B1] Great Fireball
 Type: passive
 Requires: -
 Cost: 1
 Max level: 2
-Effect: attacks explode, enemies around the target take 20% / 40% atk
-Code: greatFireball dmg=20%/40% radius=80
+Effect: attack explosions spread wider and deal 70% / 100% atk to enemies around the target
+Code: explosion dmg=70%/100% radius=100
 
 [B2] Chain Explosion
 Type: active
-Requires: B1 level 1, cannot combine with A2
+Requires: B1 level 1
 Cost: 3
 Max level: 2
 Effect: enemies around the slain enemy take 80% / 120% atk

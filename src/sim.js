@@ -137,6 +137,7 @@
         else if (d[e.stat]) d[e.stat] *= 1 + v;
       }
     }
+    if (d.codes.explosion) d.splash = d.codes.explosion.radius; // Pyromancer: ledakan lebih luas, tetapi hanya sasaran utama yang kena penuh
     d.hp = Math.round(d.hp);
     cache.set(key, d);
     return d;
@@ -471,6 +472,8 @@
   const ignite = (h, e, p) => { e.burn = { t: p.secs, dps: def(h).dmg * mult(h, 'atk') * p.dps, by: h.id, next: 0.5 }; };
   // Peluru Mage yang mengejar sasaran. more: splash, burn, leave (area yang tertinggal), shatter (pecahan).
   const bolt = (h, e, a, more) => ({ k: 'sihir', x: h.x, y: h.y - 30, to: e.id, tx: e.x, ty: e.y, a, v: 340, ...more });
+  // Ledakan bola Mage. edge = bagian dmg untuk musuh di sekitar sasaran utama.
+  const blast = d => ({ splash: d.splash, ...(d.codes.explosion && { edge: d.codes.explosion.dmg, col: '#ff8a3c' }) });
   const missile = (h, e, a, i = 0) => bolt(h, e, a, { k: 'misil', v: 300 + i * 25 });
   const seenBy = (S, h) => inRange(h, def(h), S.enemies.filter(e => e.hp > 0));
   // n musuh acak yang berbeda; kalau musuhnya kurang, diulang.
@@ -491,11 +494,10 @@
       h.aim = e.id;
     }
     for (const e of targets) S.shots.push(bolt(h, e, { ...attack(h, d.dmg), basic: true }, {
-      splash: d.splash,
-      ...(c.greatFireball && { outer: { r: c.greatFireball.radius, a: skillHit(h, c.greatFireball.dmg) } }),
+      ...blast(d),
       ...(c.brittle && { shatter: { count: c.brittle.count, a: skillHit(h, c.brittle.dmg) } }),
     }));
-    if (c.doubleCharge && rand(S) < c.doubleCharge.chance) S.shots.push(bolt(h, targets[0], skillHit(h, c.doubleCharge.dmg), { splash: d.splash, v: 260 }));
+    if (c.doubleCharge && rand(S) < c.doubleCharge.chance) S.shots.push(bolt(h, targets[0], skillHit(h, c.doubleCharge.dmg), { ...blast(d), v: 260 }));
     if (c.extraMissiles) { const near = seenBy(S, h).sort((a, b) => dist(a, targets[0]) - dist(b, targets[0])); for (let i = 0; i < c.extraMissiles.count; i++) S.shots.push(missile(h, near[i % near.length], skillHit(h, c.extraMissiles.dmg), i)); }
     if (c.wildSeed) {
       h.swings = (h.swings || 0) + 1;
@@ -730,11 +732,18 @@
       return true;
     },
     // ---- Mage ----
-    flameLance(S, h, p, foe) { S.shots.push(line(h, foe, power(h, p), { k: 'api', w: 14, v: 420, max: p.pierce })); return true; },
+    flameLance(S, h, p, foe) { // tiap tombak ke arah yang berbeda; kalau musuhnya kurang, sisanya menyebar di sekitar sasaran
+      const angle = e => Math.atan2(e.y - h.y + 24, e.x - h.x), dirs = [angle(foe)];
+      const open = a => dirs.length < p.count && dirs.every(b => Math.abs(a - b) > 0.1);
+      for (const e of seenBy(S, h).sort((a, b) => b.y - a.y)) if (open(angle(e))) dirs.push(angle(e));
+      for (let i = 1; dirs.length < p.count; i++) for (const a of [dirs[0] + i * 0.16, dirs[0] - i * 0.16]) if (open(a)) dirs.push(a);
+      for (const a of dirs) S.shots.push(line(h, { x: h.x + Math.cos(a) * 99, y: h.y - 24 + Math.sin(a) * 99 }, power(h, p), { k: 'api', w: 14, v: 420, max: p.pierce }));
+      return true;
+    },
     chainExplosion: (S, h, p, foe) => strike(S, h, foe, p.radius, p, '#ff8a3c'),
     fireballRain(S, h, p) {
       const list = randomFoes(S, h, p.count);
-      list.forEach((e, i) => S.shots.push(bolt(h, e, power(h, p), { splash: def(h).splash, v: 260 + i * 30 })));
+      list.forEach((e, i) => S.shots.push(bolt(h, e, power(h, p), { ...blast(def(h)), v: 260 + i * 30 })));
       return list.length > 0;
     },
     fireBlast(S, h, p, foe) {
@@ -1209,8 +1218,7 @@
       s.done = true;
       if (s.splash) {
         fx(S, { k: 'boom', x: s.tx, y: s.ty, r: s.splash, ...(s.col && { col: s.col }) });
-        for (const e of live) if (e.hp > 0 && Math.hypot(e.x - s.tx, e.y - s.ty) <= s.splash) { hit(S, e, s.a); if (s.burn && e.hp > 0) e.burn = { ...s.burn, next: 0.5 }; }
-        if (s.outer) for (const e of live) if (e.hp > 0 && e.id !== s.to && Math.hypot(e.x - s.tx, e.y - s.ty) <= s.outer.r) hit(S, e, s.outer.a);
+        for (const e of live) if (e.hp > 0 && Math.hypot(e.x - s.tx, e.y - s.ty) <= s.splash) { hit(S, e, s.edge && e.id !== s.to ? { ...s.a, dmg: s.a.dmg * s.edge } : s.a); if (s.burn && e.hp > 0) e.burn = { ...s.burn, next: 0.5 }; }
         if (s.leave) zone(S, { x: s.tx, y: s.ty, ...s.leave });
       } else if (o) hit(S, o, s.a);
       if (s.shatter) {
