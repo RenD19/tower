@@ -92,21 +92,33 @@
   }
 
   // ---- Skill tree ----
-  // h.skills = { A1: 2, ... }. Isi pohon dibaca dari skills-data.js.
+  // Setelah di-deploy, karakter memilih satu sub class (h.sub), lalu belajar dari pohon sub class itu.
+  // h.skills = { A1: 2, ... }. Isi sub class dan pohonnya dibaca dari skills-data.js.
   const POINT = 40; // harga 1 poin Biaya dalam emas
-  const TREES = SkillTree.parse(SKILL_TEXT).trees;
+  const SUBS = SkillTree.parse(SKILL_TEXT).subs;
   const at = SkillTree.at;
-  const tree = type => TREES[type] || { branches: [], byId: {} };
+  const NO_TREE = { name: '', bonus: '', effects: [], branches: [], byId: {} };
+  const tree = h => SUBS[h.sub] || NO_TREE;
+  const subsOf = type => Object.values(SUBS).filter(t => t.cls === type);
+  const subTaken = (S, key) => S.heroes.some(h => h.sub === key);
+  // Tiap karakter butuh sub class yang berbeda, jadi satu kelas tidak bisa dipakai lebih banyak dari jumlah sub class-nya.
+  const classFull = (S, type) => S.heroes.filter(h => h.type === type).length >= subsOf(type).length;
+  function chooseSub(S, heroId, key) {
+    const h = S.heroes.find(h => h.id === heroId), t = SUBS[key];
+    if (!h || !t || h.sub || t.cls !== h.type || subTaken(S, key)) return false;
+    h.sub = key;
+    syncHp(h, true);
+    return true;
+  }
   const cache = new Map();
-  // Angka dasar kelas ditambah semua skill pasif yang sudah dipelajari.
+  // Angka dasar kelas ditambah bonus sub class dan semua skill pasif yang sudah dipelajari.
   function def(h) {
     if (!HEROES[h.type]) return ENEMIES[h.type];
-    const key = h.type + JSON.stringify(h.skills || {});
+    const key = h.type + '|' + (h.sub || '') + JSON.stringify(h.skills || {});
     if (cache.has(key)) return cache.get(key);
     const d = { taken: 1, armor: 0, ...HEROES[h.type] };
-    for (const [id, level] of Object.entries(h.skills || {})) {
-      const s = tree(h.type).byId[id];
-      if (!s || s.active) continue;
+    const passive = Object.entries(h.skills || {}).map(([id, level]) => [tree(h).byId[id], level]).filter(([s]) => s && !s.active);
+    for (const [s, level] of [[tree(h), 1], ...passive]) {
       for (const e of s.effects) {
         const v = at(e.values, level);
         if (e.stat === 'atk') d.dmg *= 1 + v;
@@ -120,20 +132,20 @@
   }
   // Kenapa skill ini belum bisa dipelajari; string kosong berarti bisa.
   function blocked(S, h, id) {
-    const s = tree(h.type).byId[id], has = h.skills;
+    const s = tree(h).byId[id], has = h.skills;
     if (!s) return 'Skill tidak ada';
     if ((has[id] || 0) >= s.max) return 'Level maksimal';
-    const no = s.not.find(x => has[x]) || Object.keys(has).find(x => tree(h.type).byId[x]?.not.includes(id));
-    if (no) return 'Tidak bisa bersama ' + tree(h.type).byId[no].name;
+    const no = s.not.find(x => has[x]) || Object.keys(has).find(x => tree(h).byId[x]?.not.includes(id));
+    if (no) return 'Tidak bisa bersama ' + tree(h).byId[no].name;
     const need = s.needs.find(n => (has[n.id] || 0) < n.level);
-    if (need) return `Butuh ${tree(h.type).byId[need.id]?.name || need.id} level ${need.level}`;
+    if (need) return `Butuh ${tree(h).byId[need.id]?.name || need.id} level ${need.level}`;
     if (S.gold < s.cost * POINT) return 'Emas belum cukup';
     return '';
   }
   function learn(S, heroId, id) {
     const h = S.heroes.find(h => h.id === heroId);
     if (!h || blocked(S, h, id)) return false;
-    const c = tree(h.type).byId[id].cost * POINT;
+    const c = tree(h).byId[id].cost * POINT;
     S.gold -= c; h.spent += c; h.skills[id] = (h.skills[id] || 0) + 1;
     syncHp(h, true);
     return true;
@@ -149,7 +161,7 @@
   const sellValue = h => Math.round(h.spent * 0.6);
 
   function create(seed) {
-    const S = { v: 4, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: 20, gold: 80, kills: 0, heroes: [], enemies: [], shots: [], fx: [], queue: [] };
+    const S = { v: 5, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: 20, gold: 80, kills: 0, heroes: [], enemies: [], shots: [], fx: [], queue: [] };
     starters(S);
     return S;
   }
@@ -160,7 +172,7 @@
   }
   function addHero(S, type, x, y, paid) {
     const hp = HEROES[type].hp;
-    const h = { id: S.id++, type, skills: {}, timers: {}, spent: paid, x, y, px: x, py: y, hp, maxHp: hp, cool: 0, ko: 0, retreat: false, target: 0, act: 'Berjaga', face: 1, swing: 0, hurt: 0, walk: 0 };
+    const h = { id: S.id++, type, sub: '', skills: {}, timers: {}, spent: paid, x, y, px: x, py: y, hp, maxHp: hp, cool: 0, ko: 0, retreat: false, target: 0, act: 'Berjaga', face: 1, swing: 0, hurt: 0, walk: 0 };
     if (!paid) h.free = true;
     S.heroes.push(h);
     return h;
@@ -182,7 +194,7 @@
   function buy(S, type, x, y) {
     const c = HEROES[type].cost;
     const at = postAt(S, type, x, y);
-    if (S.gold < c || S.heroes.length >= MAX_HEROES || !at) return null;
+    if (S.gold < c || S.heroes.length >= MAX_HEROES || classFull(S, type) || !at) return null;
     S.gold -= c;
     return addHero(S, type, at.x, at.y, c);
   }
@@ -221,12 +233,17 @@
   function refresh(S) {
     if (S.v < 4) { // sebelum skill tree: kembalikan semua emas dan mulai lagi dengan dua karakter awal
       S.gold += S.heroes.reduce((n, h) => n + h.spent, 0);
-      S.heroes = []; S.enemies = []; S.shots = []; S.fx = []; S.v = 4;
+      S.heroes = []; S.enemies = []; S.shots = []; S.fx = []; S.v = 5;
       starters(S);
     }
+    if (S.v < 5) { // sebelum ada sub class: karakter yang melebihi jatah kelasnya dijual dengan harga penuh
+      for (const h of [...S.heroes].reverse()) if (S.heroes.filter(o => o.type === h.type).length > subsOf(h.type).length) { S.gold += h.spent; S.heroes = S.heroes.filter(o => o !== h); }
+      S.v = 5;
+    }
     for (const h of S.heroes) {
+      if (!SUBS[h.sub]) h.sub = '';
       // Skill yang sudah tidak ada di pohon dihapus dan seluruh emas skill-nya dikembalikan.
-      if (Object.entries(h.skills).some(([id, n]) => !(tree(h.type).byId[id]?.max >= n))) {
+      if (Object.entries(h.skills).some(([id, n]) => !(tree(h).byId[id]?.max >= n))) {
         const base = Math.min(h.spent, HEROES[h.type].cost);
         S.gold += h.spent - (h.free ? 0 : base); h.spent = h.free ? 0 : base; h.skills = {}; h.timers = {};
       }
@@ -288,7 +305,7 @@
 
   // ---- Skill aktif ----
   const AREA = 120;
-  const known = h => Object.entries(h.skills || {}).map(([id, level]) => [tree(h.type).byId[id], level]).filter(([s]) => s && s.active && s.trigger);
+  const known = h => Object.entries(h.skills || {}).map(([id, level]) => [tree(h).byId[id], level]).filter(([s]) => s && s.active && s.trigger);
   function cast(S, h, s, level, foe) {
     const secs = s.duration ? at(s.duration, level) : 5;
     let used = false;
@@ -521,7 +538,7 @@
     }
   }
 
-  const Sim = { W, H, GATE, MAX_HEROES, POINT, HEROES, ENEMIES, WAVES, create, step, buy, learn, blocked, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { W, H, GATE, MAX_HEROES, POINT, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);

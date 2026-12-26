@@ -18,22 +18,24 @@ const Render = (() => {
     dot(0, -20, 8.5, 8, skin, 1.8);
     eyes(2.5, -19.5, 3);
   }
+  // Warna baju menandai sub class: belum memilih, sub class pertama, sub class kedua.
+  const tint = (h, ...cols) => cols[Math.min(cols.length - 1, h.sub ? Sim.subsOf(h.type).findIndex(t => t.key === h.sub) + 1 : 0)];
   const SPRITES = {
     ksatria(h, sw) {
-      body('#2f6fd0', h.walk);
+      body(tint(h, '#2f6fd0', '#1f7a6b', '#e9dfc3'), h.walk);
       c.beginPath(); c.arc(0, -21, 9, Math.PI, 0); c.closePath(); c.fillStyle = '#c9d5de'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = LINE; c.stroke();
       stroke([[0, -30], [-6, -35]], '#e8492a', 4);
       c.save(); c.translate(-7, -9); c.rotate(-0.9 + sw * 2.2); stroke([[0, 0], [0, -17]], LINE, 5.5); stroke([[0, -4], [0, -17]], '#eef4f7', 2.8); c.restore();
       poly([[3, -15], [14, -15], [14, -6], [8.5, -1], [3, -6]], '#ffd35c', 1.8);
     },
     pemburu(h, sw) {
-      body('#d9431f', h.walk);
+      body(tint(h, '#d9431f', '#8f1d1d', '#54427a'), h.walk);
       poly([[-9, -20], [-7, -29], [-2, -26], [1, -31], [4, -26], [9, -28], [9, -21], [0, -24]], '#7a3416', 1.8);
       stroke([[-1, -14.5], [6, -14.5]], '#7a3416', 3);
       c.save(); c.translate(8, -9); c.rotate(-0.5 + sw * 2.4); stroke([[0, 5], [0, -18]], '#7a4a22', 3.4); poly([[-1, -20], [9, -23], [11, -14], [8, -8], [-1, -11]], '#dfe8ec', 1.8); c.restore();
     },
     pemanah(h, sw) {
-      body('#f0a51e', h.walk);
+      body(tint(h, '#f0a51e', '#3f8f3a', '#3aa0c9'), h.walk);
       poly([[-10, -19], [-7, -29], [2, -32], [10, -22], [3, -25], [-3, -23]], '#c26d0c', 1.8);
       c.save(); c.translate(9, -10);
       c.beginPath(); c.arc(-3, 0, 11, -1.15, 1.15); c.strokeStyle = LINE; c.lineWidth = 4.4; c.stroke(); c.strokeStyle = '#8a4b1d'; c.lineWidth = 2.2; c.stroke();
@@ -41,7 +43,7 @@ const Render = (() => {
       c.restore();
     },
     penyihir(h, sw) {
-      body('#f4f1ea', h.walk);
+      body(tint(h, '#f4f1ea', '#f07a2a', '#8fd3f5'), h.walk);
       poly([[-13, -23], [13, -23], [6, -27], [-3, -43], [-7, -27]], '#0f8f8a', 1.8);
       stroke([[-7, -26], [6, -26]], '#ffd35c', 2.4);
       stroke([[10, 0], [10, -24]], LINE, 4.6); stroke([[10, 0], [10, -24]], '#8a5a30', 2.2);
@@ -206,7 +208,7 @@ const Render = (() => {
       if (hero) {
         const top = o.y - (o.type === 'penyihir' ? 64 : 52);
         bar(o.x, top, 30, o.hp / o.maxHp, o.hp < o.maxHp * .35 ? '#ff6a3d' : '#7ff06a');
-        const n = Sim.skillCount(o); if (n) label(n, o.x + 25, top + 7, 14, '#ffd35c'); // jumlah level skill
+        const n = Sim.skillCount(o); if (n || !o.sub) label(o.sub ? n : '?', o.x + 25, top + 7, o.sub ? 14 : 19, '#ffd35c'); // jumlah level skill, atau ? kalau belum memilih sub class
       } else {
         const top = o.y - (o.type === 'raja' ? 82 : r * 2 + 19);
         if (o.hp < o.maxHp) bar(o.x, top, Math.max(18, r * 2), o.hp / o.maxHp, '#ff5fa8');

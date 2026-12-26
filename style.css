@@ -69,3 +69,7 @@ footer>#detail{position:absolute;bottom:0;left:0;right:0;height:auto;min-height:
 #teffect{margin:0 0 6px;font-weight:800}
 #tlearn:disabled{background:#8b9a98;color:#fff}
 #tnote{margin:0;font-size:14px}
+.sub{min-height:150px}
+.sub canvas{width:86px;height:80px}
+.sub+.sub{margin-top:0}
+.sub+.sub::before{display:none}

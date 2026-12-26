@@ -27,6 +27,7 @@
     b.onclick = () => {
       const t = b.dataset.type;
       if (S.heroes.length >= Sim.MAX_HEROES) return say('Tim penuh. Maksimal ' + Sim.MAX_HEROES + ' karakter. Jual satu dulu kalau mau mengganti.');
+      if (Sim.classFull(S, t)) return say(`Semua sub class ${HEROES[t].name} sudah terpakai. Pilih kelas lain.`);
       if (Sim.isRange(t) && !Sim.freeSlots(S).length) return say('Ketiga panggung jarak jauh sudah terisi.');
       if (S.gold < HEROES[t].cost) return say(`${HEROES[t].name}: ${HEROES[t].rule} Emas belum cukup.`);
       ui.place = ui.place === t ? null : t;
@@ -43,7 +44,7 @@
   const put = (id, s) => { const e = $(id); if (e.textContent !== String(s)) e.textContent = s; };
 
   function save() { try { S.phase === 'prep' ? localStorage.setItem(KEY, JSON.stringify(S)) : /won|lost/.test(S.phase) && localStorage.removeItem(KEY); } catch {} }
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 4 && s.phase === 'prep' ? s : null; } catch { return null; } }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 5 && s.phase === 'prep' ? s : null; } catch { return null; } }
   function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = menu = false; $('tree').hidden = true; note = ''; $('dialog').hidden = true; save(); }
 
   function dialog(title, text, main, alt) {
@@ -70,11 +71,13 @@
   // ---- Layar skill tree. Permainan berhenti selama layar ini terbuka. ----
   let menu = false, picked = '';
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  function openTree() { const h = hero(); if (!h) return; menu = true; picked = Sim.tree(h.type).branches[0]?.skills[0]?.id || ''; $('tree').hidden = false; drawTree(); $('tclose').focus(); }
+  function openTree() { const h = hero(); if (!h) return; menu = true; picked = h.sub ? Sim.tree(h).branches[0]?.skills[0]?.id || '' : ''; $('tree').hidden = false; drawTree(); $('tclose').focus(); }
   function closeTree() { menu = false; $('tree').hidden = true; }
   function drawTree() {
-    const h = hero(), t = Sim.tree(h.type), box = $('tcols');
-    put('ttitle', 'Skill ' + HEROES[h.type].name); put('tgold', S.gold + ' emas');
+    const h = hero(), t = Sim.tree(h), box = $('tcols');
+    put('tgold', S.gold + ' emas');
+    if (!h.sub) return drawSubs(h, box);
+    put('ttitle', 'Skill ' + t.name); put('tnote', `Sub class ${HEROES[h.type].name}. Bonus: ${t.bonus}. Isinya masih placeholder.`);
     box.replaceChildren(...t.branches.map(b => {
       const col = el('div', 'col'); col.append(el('h2', '', b.name));
       for (const s of b.skills) {
@@ -94,7 +97,33 @@
     put('tname', s.name); put('ttype', s.active ? 'Aktif, ' + s.triggerText : 'Pasif'); put('teffect', s.text);
     put('tlearn', why || `Pelajari, ${s.cost * Sim.POINT} emas`); $('tlearn').disabled = !!why;
   }
-  $('tlearn').onclick = () => { if (Sim.learn(S, ui.sel, picked)) { save(); drawTree(); } };
+  // Pilihan sub class, muncul setelah karakter di-deploy.
+  function drawSubs(h, box) {
+    put('ttitle', 'Sub class ' + HEROES[h.type].name);
+    put('tnote', 'Pilih satu. Pilihan ini tetap sampai karakter dijual, dan tidak boleh sama dalam satu tim.');
+    const subs = Sim.subsOf(h.type);
+    box.style.gridTemplateColumns = `repeat(${Math.min(3, subs.length)}, minmax(0, 1fr))`;
+    box.replaceChildren(...subs.map((t, i) => {
+      const used = Sim.subTaken(S, t.key), n = el('button', 'node sub' + (used ? ' lock' : '')), c = el('canvas');
+      n.id = 'sub-' + i; c.width = 216; c.height = 200; n.setAttribute('aria-pressed', picked === t.key);
+      const g = c.getContext('2d'); g.setTransform(4, 0, 0, 4, 101, 190);
+      Render.sprite(g, h.type, { type: h.type, sub: t.key, walk: 0, swing: 0, id: 0 }, 0);
+      n.append(c, el('b', '', t.name), el('span', '', used ? 'Sudah dipakai di tim' : t.bonus));
+      n.onclick = () => { picked = t.key; drawTree(); $('sub-' + i).focus(); };
+      return n;
+    }));
+    const t = subs.find(t => t.key === picked); $('tinfo').hidden = !t;
+    if (!t) return;
+    const used = Sim.subTaken(S, t.key);
+    put('tname', t.name); put('ttype', 'Bonus: ' + t.bonus);
+    put('teffect', t.branches.map(b => `${b.name}: ${b.skills.map(s => s.name).join(', ')}`).join('. '));
+    put('tlearn', used ? 'Sudah dipakai di tim' : 'Pilih ' + t.name); $('tlearn').disabled = used;
+  }
+  $('tlearn').onclick = () => {
+    const h = hero(), ok = h.sub ? Sim.learn(S, h.id, picked) : Sim.chooseSub(S, h.id, picked);
+    if (!ok) return;
+    save(); h.sub && !Sim.tree(h).byId[picked] ? openTree() : drawTree();
+  };
   $('tclose').onclick = closeTree;
   $('sell').onclick = () => { Sim.sell(S, ui.sel); ui.sel = 0; ui.moving = false; save(); };
   $('move').onclick = () => { ui.moving = !ui.moving; };
@@ -115,7 +144,8 @@
     if (paused || over) return;
     const { x, y } = point(ev);
     if (ui.place) {
-      if (Sim.buy(S, ui.place, x, y)) { say(HEROES[ui.place].name + ' siap. Ketuk karakter untuk melihat angkanya.'); ui.place = null; save(); }
+const made = Sim.buy(S, ui.place, x, y);
+      if (made) { ui.place = null; ui.sel = made.id; save(); openTree(); }
       else say(S.gold < HEROES[ui.place].cost ? 'Emas belum cukup.' : badSpot(ui.place));
       return;
     }
@@ -146,13 +176,13 @@
     const h = hero(), prep = S.phase === 'prep';
     $('detail').hidden = !h || !!ui.place; $('cards').hidden = !$('detail').hidden;
     if (h) {
-      put('hname', `${HEROES[h.type].name}`); put('hact', h.act); put('hrule', HEROES[h.type].skill); battle(h);
+      put('hname', h.sub ? Sim.tree(h).name : HEROES[h.type].name); put('hact', h.act); put('hrule', HEROES[h.type].skill); battle(h);
       put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, tarikan ${Sim.pulledBy(S, h)}/${Sim.pullMax(h)}, ${reachText(h.type, Sim.def(h))}`);
-      put('up', 'Skill tree');
+      put('up', h.sub ? 'Skill tree' : 'Pilih sub class');
       put('sell', `Jual ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Batal' : 'Pindah pos'); $('move').disabled = !Sim.canMove(S, h);
     }
     document.querySelectorAll('.card').forEach(b => {
-      b.classList.toggle('poor', S.gold < HEROES[b.dataset.type].cost || S.heroes.length >= Sim.MAX_HEROES || (Sim.isRange(b.dataset.type) && !Sim.freeSlots(S).length));
+      b.classList.toggle('poor', S.gold < HEROES[b.dataset.type].cost || S.heroes.length >= Sim.MAX_HEROES || Sim.classFull(S, b.dataset.type) || (Sim.isRange(b.dataset.type) && !Sim.freeSlots(S).length));
       b.setAttribute('aria-pressed', ui.place === b.dataset.type);
     });
     $('start').hidden = !prep || !!ui.place || ui.moving || paused;
@@ -162,7 +192,7 @@
     else if (!hint && ui.moving) hint = Sim.isRange(h.type) ? 'Pilih panggung lain yang kosong.' : 'Tekan lapangan, geser ke pos baru, lalu lepas.';
     else if (!hint && prep) {
       const n = {}; for (const [t, k] of WAVES[S.wave]) n[t] = (n[t] || 0) + k;
-      hint = 'Berikutnya: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + `. Tim ${S.heroes.length}/${Sim.MAX_HEROES}.`;
+      hint = 'Berikutnya: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + `. Tim ${S.heroes.length}/${Sim.MAX_HEROES}.` + (S.heroes.some(h => !h.sub) ? ' Ketuk karakter bertanda ? untuk memilih sub class.' : '');
     }
     put('hint', hint);
   }
@@ -187,7 +217,7 @@
 
   // Permainan yang sedang berjalan tetap lanjut saat halaman artifact diperbarui.
   const hot = window.claude?.hot;
-  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 4; Sim.refresh(S); if (old) say('Upgrade diganti skill tree. Semua emas karaktermu dikembalikan, silakan susun tim baru.', 8); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
+  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 5; Sim.refresh(S); if (old) say('Sekarang ada sub class. Emas skill lamamu dikembalikan, silakan pilih sub class tiap karakter.', 8); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
   hot?.snapshot?.(() => ({ S, speed }));
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
   window.__game = { get S() { return S; }, ui };

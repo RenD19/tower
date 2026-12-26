@@ -65,30 +65,41 @@
     return { needs, not };
   }
 
-  // Hasil: { trees: { ksatria: { branches: [{ id, name, skills }], byId } }, problems: [teks] }
+  // Hasil: { subs: { benteng: { key, name, cls, bonus, effects, branches: [{ id, name, skills }], byId } }, problems: [teks] }
   function parse(text) {
-    const trees = {}, problems = [];
+    const subs = {}, problems = [];
     let tree = null, skill = null, cls = '', last = '';
     for (const lineRaw of text.split('\n')) {
       const line = lineRaw.trim();
       let m;
       if (!line || line.startsWith('```')) continue;
-      if ((m = line.match(/^KELAS\s*:\s*(.+)$/i))) { cls = m[1].trim(); tree = trees[cls.toLowerCase()] = { names: {}, byId: {} }; skill = null; continue; }
-      if (!tree) { problems.push(`Baris sebelum KELAS: "${line}"`); continue; }
+      if ((m = line.match(/^KELAS\s*:\s*(.+)$/i))) { cls = m[1].trim(); tree = null; skill = null; continue; }
+      if ((m = line.match(/^SUB\s*-?\s*(?:CLASS|KELAS)\s*:\s*(.+)$/i))) {
+        const name = m[1].trim(), key = name.toLowerCase();
+        if (!cls) problems.push(`${name}: tulis KELAS sebelum SUB CLASS`);
+        if (subs[key]) problems.push(`${name}: nama sub class dipakai dua kali`);
+        tree = subs[key] = { key, name, cls: cls.toLowerCase(), bonus: '', effects: [], names: {}, byId: {} }; skill = null; continue;
+      }
+      if (!tree) { problems.push(`Baris sebelum SUB CLASS: "${line}"`); continue; }
+      if (!skill && (m = line.match(/^Bonus\s*:\s*(.*)$/i))) { tree.bonus = m[1].trim(); continue; }
       if ((m = line.match(/^Cabang\s*:\s*(.+)$/i))) { for (const p of m[1].split(',')) { const [k, v] = p.split('='); if (v) tree.names[k.trim().toUpperCase()] = v.trim(); } continue; }
       if ((m = line.match(/^\[([A-Z])(\d+)\]\s*(.*)$/i))) {
         const id = (m[1] + m[2]).toUpperCase();
-        if (tree.byId[id]) problems.push(`${cls} ${id}: kode dipakai dua kali`);
+        if (tree.byId[id]) problems.push(`${tree.name} ${id}: kode dipakai dua kali`);
         skill = tree.byId[id] = { id, branch: m[1].toUpperCase(), order: +m[2], name: m[3].trim() || id, raw: {} };
         continue;
       }
-      if (!skill) { problems.push(`${cls}: baris tidak dikenali "${line}"`); continue; }
+      if (!skill) { problems.push(`${tree.name}: baris tidak dikenali "${line}"`); continue; }
       if ((m = line.match(/^(Tipe|Syarat|Biaya|Level maks|Efek|Pemicu)\s*:\s*(.*)$/i))) skill.raw[last = m[1].toLowerCase()] = m[2].trim();
       else if (last) skill.raw[last] += ' ' + line; // sambungan baris sebelumnya
     }
-    for (const [key, t] of Object.entries(trees)) {
+    for (const t of Object.values(subs)) {
+      const b = parseEffect(t.bonus);
+      t.effects = b.effects;
+      b.unknown.forEach(u => problems.push(`${t.name}: bonus belum dikenali "${u}"`));
+      if (b.effects.some(x => x.target !== 'self' || x.stat === 'hit')) problems.push(`${t.name}: bonus hanya bisa mengubah diri sendiri`);
       for (const s of Object.values(t.byId)) {
-        const at = `${key} ${s.id}`, r = s.raw, e = parseEffect(r.efek || '');
+        const at = `${t.name} ${s.id}`, r = s.raw, e = parseEffect(r.efek || '');
         s.active = /aktif/i.test(r.tipe || '');
         s.cost = Math.max(1, parseInt(r.biaya, 10) || 1);
         s.max = Math.max(1, parseInt(r['level maks'], 10) || 1);
@@ -104,7 +115,7 @@
       const ids = [...new Set(Object.values(t.byId).map(s => s.branch))].sort();
       t.branches = ids.map(id => ({ id, name: t.names[id] || 'Cabang ' + id, skills: Object.values(t.byId).filter(s => s.branch === id).sort((a, b) => a.order - b.order) }));
     }
-    return { trees, problems };
+    return { subs, problems };
   }
   const at = (list, level) => list[Math.min(level, list.length) - 1];
 

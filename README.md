@@ -36,12 +36,17 @@ Urutan satu serangan: dodge, crit, zirah, lalu pengali dmg yang diterima.
 
 Efek sejenis dan searah tidak bertumpuk: diambil yang terkuat dan waktunya diperbarui. Buff dan debuff pada stat yang sama saling mengurangi.
 
-## Skill tree
+## Sub class dan skill tree
 
-Isi pohon ada di `src/skills-data.js` sebagai teks biasa. **Isinya masih placeholder.** Ganti teksnya, lalu jalankan `npm run skills` untuk melihat bagian yang belum dikenali.
+Setelah di-deploy, tiap karakter memilih satu sub class secara gratis. Pilihan itu tetap sampai karakter dijual dan tidak boleh sama dalam satu tim, jadi satu kelas hanya bisa dipakai sebanyak jumlah sub class-nya. Tiap sub class punya bonus dan skill tree sendiri.
+
+Isinya ada di `src/skills-data.js` sebagai teks biasa. **Semuanya masih placeholder.** Ganti teksnya, lalu jalankan `npm run skills` untuk melihat bagian yang belum dikenali.
 
 ```
 KELAS: Ksatria
+
+SUB CLASS: Benteng
+Bonus: HP +20%, tarikan +2
 Cabang: A = Bertahan, B = Menyerang
 
 [A2] Teriakan Perang

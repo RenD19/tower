@@ -10,18 +10,22 @@ function play(order, seed) {
   const S = Sim.create(seed);
   let i = 0;
   const shop = () => {
+    for (const h of S.heroes) if (!h.sub) { const free = Sim.subsOf(h.type).filter(t => !Sim.subTaken(S, t.key)); Sim.chooseSub(S, h.id, free[(seed >> 1) % free.length].key); }
     for (;;) {
       const type = order[i];
       if (type && S.heroes.length < Sim.MAX_HEROES) {
         if (S.gold < Sim.HEROES[type].cost) return;
         const spot = SPOTS[type].find(([x, y]) => Sim.postOk(S, type, x, y));
-        if (!spot) { i++; continue; }
-        if (!Sim.buy(S, type, ...spot)) return;
+        if (!spot || Sim.classFull(S, type)) { i++; continue; }
+        const made = Sim.buy(S, type, ...spot);
+        if (!made) return;
+        const free = Sim.subsOf(type).filter(t => !Sim.subTaken(S, t.key));
+        Sim.chooseSub(S, made.id, free[(seed >> 1) % free.length].key);
         i++;
         continue;
       }
       // Belajar skill bergantian: karakter dengan skill paling sedikit dulu. Cabang awal tergantung benih.
-      const want = S.heroes.flatMap(h => Object.keys(Sim.tree(h.type).byId).sort((a, b) => (a[0] === 'AB'[seed % 2] ? 0 : 1) - (b[0] === 'AB'[seed % 2] ? 0 : 1) || a.localeCompare(b)).filter(id => ['', 'Emas belum cukup'].includes(Sim.blocked(S, h, id))).slice(0, 1).map(id => ({ h, id }))).sort((a, b) => Sim.skillCount(a.h) - Sim.skillCount(b.h))[0];
+      const want = S.heroes.flatMap(h => Object.keys(Sim.tree(h).byId).sort((a, b) => (a[0] === 'AB'[seed % 2] ? 0 : 1) - (b[0] === 'AB'[seed % 2] ? 0 : 1) || a.localeCompare(b)).filter(id => ['', 'Emas belum cukup'].includes(Sim.blocked(S, h, id))).slice(0, 1).map(id => ({ h, id }))).sort((a, b) => Sim.skillCount(a.h) - Sim.skillCount(b.h))[0];
       if (!want || !Sim.learn(S, want.h.id, want.id)) return;
     }
   };
@@ -37,7 +41,7 @@ if (require.main === module) {
   const K = 'ksatria', B = 'pemburu', A = 'pemanah', M = 'penyihir';
   const plans = {
     campuran: [M, B], 'dua ksatria': [M, K], 'tiga jarak jauh': [M, M], 'tanpa sihir': [A, B], 'dua pemanah': [A, K],
-    'ksatria saja': [K, K], 'pemburu saja': [B, B], 'pemanah saja': [A, A], 'tanpa belanja': null,
+    'tanpa jarak jauh lagi': [K, B], 'pemburu saja': [B, B], 'tanpa belanja': null,
   };
   // Beri nama strategi sebagai argumen untuk menjalankan satu saja.
   const only = process.argv.slice(2);

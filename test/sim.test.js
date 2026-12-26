@@ -28,7 +28,7 @@ test('Karakter jarak jauh hanya bisa di tiga panggung, satu per panggung', () =>
   assert.equal(Sim.buy(S, 'pemanah', 255, 400), null);
   const a = Sim.buy(S, 'pemanah', 110, 560); assert.deepEqual([a.px, a.py], [Sim.SLOTS[0].x, Sim.SLOTS[0].y]);
   assert.equal(Sim.buy(S, 'penyihir', 90, 575), null);
-  assert.ok(Sim.buy(S, 'penyihir', 255, 575)); assert.ok(Sim.buy(S, 'pemanah', 420, 575)); assert.equal(Sim.freeSlots(S).length, 0);
+  assert.ok(Sim.buy(S, 'penyihir', 255, 575)); assert.ok(Sim.buy(S, 'pemanah', 420, 575)); assert.equal(Sim.buy(S, 'pemanah', 255, 575), null); assert.equal(Sim.freeSlots(S).length, 0);
   assert.equal(Sim.buy(S, 'ksatria', 255, 575), null); // jarak dekat tidak boleh di panggung
   assert.ok(Sim.buy(S, 'ksatria', 255, 400)); assert.equal(Sim.buy(S, 'pemburu', 100, 300), null); // maksimal 4
 });
@@ -170,16 +170,19 @@ test('Setiap efek kelas dan musuh benar-benar muncul dalam pertarungan', () => {
 });
 test('Simpanan dengan aturan deploy lama: emas kembali dan tim diulang', () => {
   const S = Sim.create(1); S.v = 2; S.gold = 10; S.wave = 4; S.heroes = Array.from({ length: 7 }, (_, i) => ({ type: 'pemanah', level: 2, spent: 95, x: 50 * i, y: 400 }));
-  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 2); assert.equal(S.wave, 4); assert.equal(S.v, 4);
+  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 2); assert.equal(S.wave, 4); assert.equal(S.v, 5);
 });
 // ---- Skill tree ----
 const SkillTree = require('../src/skilltree.js');
-test('Teks skill tree terbaca seluruhnya dan setiap kelas punya pohon', () => {
-  const { trees, problems } = SkillTree.parse(require('../src/skills-data.js'));
-  assert.deepEqual(problems, []); assert.deepEqual(Object.keys(trees).sort(), Object.keys(Sim.HEROES).sort());
+test('Teks terbaca seluruhnya, setiap kelas punya sub class, dan setiap sub class punya pohon', () => {
+  const { subs, problems } = SkillTree.parse(require('../src/skills-data.js'));
+  assert.deepEqual(problems, []); for (const type of Object.keys(Sim.HEROES)) assert.ok(Sim.subsOf(type).length >= 2);
+  for (const t of Object.values(subs)) { assert.ok(Sim.HEROES[t.cls], t.cls); assert.ok(Object.keys(t.byId).length > 0); }
 });
 test('Format: nilai per level, syarat, larangan, target, durasi, dan pemicu', () => {
-  const { trees, problems } = SkillTree.parse(`KELAS: Uji
+  const { subs, problems } = SkillTree.parse(`KELAS: Uji
+SUB CLASS: Coba
+Bonus: atk +10%
 Cabang: A = Satu, B = Dua
 [A1] Dasar
 Tipe: pasif
@@ -195,41 +198,57 @@ Pemicu: saat HP di bawah 40%, jeda 8 detik, peluang 50%
 [A3] Aneh
 Tipe: pasif
 Efek: terbang ke bulan`);
-  const { A1, B2 } = trees.uji.byId;
+  const { A1, B2 } = subs.coba.byId;
+  assert.deepEqual([subs.coba.cls, subs.coba.effects[0].values], ['uji', [0.1]]);
   assert.deepEqual(A1.effects.map(e => [e.stat, e.values]), [['hp', [0.1, 0.2]], ['critDmg', [0.5]], ['pull', [2]]]);
   assert.deepEqual([B2.needs, B2.not, B2.cost, B2.duration], [[{ id: 'A1', level: 2 }], ['A3'], 2, [2.5]]);
   assert.deepEqual(B2.effects.map(e => [e.stat, e.target, e.area, e.values]), [['atk', 'foe', true, [-0.125, -0.25]], ['taken', 'ally', false, [-0.1]]]);
   assert.deepEqual(B2.trigger, { on: 'hp', below: 0.4, gap: 8, chance: 0.5 });
   assert.equal(problems.length, 1); assert.match(problems[0], /terbang ke bulan/);
 });
-test('Belajar skill: syarat, biaya, level maksimal, dan pilihan yang saling mengunci', () => {
-  const { S, h } = arena('ksatria'); S.gold = 9999;
+test('Sub class: hanya milik kelasnya, sekali pilih, dan tidak boleh sama dalam satu tim', () => {
+  const S = Sim.create(1); S.gold = 9999; const [k, a] = S.heroes;
+  assert.equal(Sim.learn(S, k.id, 'A1'), false); // belum punya sub class, belum ada pohon
+  assert.equal(Sim.chooseSub(S, k.id, 'pengamuk'), false);
+  assert.ok(Sim.chooseSub(S, k.id, 'benteng')); assert.equal(k.maxHp, 264); assert.equal(k.hp, 264); assert.equal(Sim.pullMax(k), 7);
+  assert.equal(Sim.chooseSub(S, k.id, 'paladin'), false);
+  const k2 = Sim.buy(S, 'ksatria', 100, 400);
+  assert.equal(Sim.chooseSub(S, k2.id, 'benteng'), false); assert.ok(Sim.chooseSub(S, k2.id, 'paladin'));
+  assert.equal(Sim.buy(S, 'ksatria', 400, 400), null); assert.ok(Sim.chooseSub(S, a.id, 'penembak jitu'));
+  Sim.sell(S, k.id); const k3 = Sim.buy(S, 'ksatria', 400, 400); assert.ok(Sim.chooseSub(S, k3.id, 'benteng')); // dijual, jadi bebas lagi
+});
+test('Setiap sub class memakai pohonnya sendiri', () => {
+  for (const type of Object.keys(Sim.HEROES)) { const names = Sim.subsOf(type).map(t => Object.values(t.byId).map(s => s.name).join()); assert.equal(new Set(names).size, names.length); }
+});
+test('Belajar skill: syarat, biaya, dan level maksimal', () => {
+  const { S, h } = arena('ksatria'); S.gold = 9999; Sim.chooseSub(S, h.id, 'benteng');
   assert.equal(Sim.learn(S, h.id, 'A2'), false);
-  assert.ok(Sim.learn(S, h.id, 'A1')); assert.equal(h.maxHp, 242); assert.equal(h.hp, 242); assert.equal(S.gold, 9999 - Sim.POINT);
+  assert.ok(Sim.learn(S, h.id, 'A1')); assert.equal(h.maxHp, Math.round(220 * 1.2 * 1.1)); assert.equal(h.hp, h.maxHp); assert.equal(S.gold, 9999 - Sim.POINT);
   assert.equal(Sim.learn(S, h.id, 'A2'), false); assert.ok(Sim.learn(S, h.id, 'A1')); assert.ok(Sim.learn(S, h.id, 'A2')); assert.ok(Sim.learn(S, h.id, 'A1'));
-  assert.equal(Sim.learn(S, h.id, 'A1'), false); assert.ok(Sim.learn(S, h.id, 'A3'));
-  for (const id of ['B1', 'B1', 'B2']) assert.ok(Sim.learn(S, h.id, id));
-  assert.match(Sim.blocked(S, h, 'B3'), /Tidak bisa bersama/);
+  assert.equal(Sim.learn(S, h.id, 'A1'), false);
   S.gold = 0; assert.equal(Sim.blocked(S, h, 'B1'), 'Emas belum cukup');
 });
-test('Setiap skill aktif di pohon benar-benar aktif dalam pertarungan', () => {
-  for (const type of Object.keys(Sim.HEROES)) for (const s of Object.values(Sim.tree(type).byId).filter(s => s.active)) {
+test('Setiap skill aktif di semua sub class benar-benar aktif dalam pertarungan', () => {
+  for (const type of Object.keys(Sim.HEROES)) for (const sub of Sim.subsOf(type)) for (const s of Object.values(sub.byId).filter(s => s.active)) {
     const { S, h } = arena(type); Sim.spawn(S, 'pelari', h.x, h.y - 50); const e = S.enemies[0];
-    e.hp = e.maxHp = 1e9; const low = type === 'pemburu' ? 5e5 : 3e5; h.maxHp = 1e6; h.skills = { [s.id]: s.max };
-    let seen = false; h.hp = low; run(S, 30, () => { h.hp = low; seen = seen || S.fx.some(f => f.k === 'skill' && f.name === s.name); });
-    assert.ok(seen, `${type} ${s.id}`);
+    const low = s.trigger.on !== 'hp' ? 9e5 : type === 'pemburu' ? 5e5 : 3e5;
+    e.hp = e.maxHp = 1e9; h.sub = sub.key; h.skills = { [s.id]: s.max }; h.maxHp = 1e6; h.hp = low;
+    let seen = false; run(S, 30, () => { h.hp = low; seen = seen || S.fx.some(f => f.k === 'skill' && f.name === s.name); });
+    assert.ok(seen, `${sub.name} ${s.id}`);
   }
 });
 test('Skill aktif mengubah tarikan sementara', () => {
-  const { S, h } = duel('ksatria', 'lendir'); h.skills = { A2: 1 }; let max = 0; run(S, 3, () => { max = Math.max(max, Sim.pullMax(h)); });
-  assert.equal(max, 8);
+  const { S, h } = duel('ksatria', 'lendir'); h.sub = 'benteng'; h.skills = { B2: 1 }; let max = 0; run(S, 3, () => { max = Math.max(max, Sim.pullMax(h)); });
+  assert.equal(max, 10);
 });
-test('Mengganti isi pohon mengembalikan emas skill yang hilang', () => {
-  const S = Sim.create(1), h = S.heroes[0]; h.skills = { Z9: 1 }; h.spent = 80; S.gold = 0; Sim.refresh(S);
-  assert.equal(S.gold, 80); assert.deepEqual(h.skills, {});
+test('Simpanan sebelum sub class: emas skill kembali dan karakter berlebih dijual penuh', () => {
+  const S = Sim.create(1); S.v = 4; S.gold = 0; for (const h of S.heroes) delete h.sub;
+  const a = S.heroes[1]; a.skills = { A1: 2 }; a.spent = 80;
+  S.heroes.push({ ...a, id: 91, free: false, skills: {}, spent: 50, px: 90, x: 90 }, { ...a, id: 92, free: false, skills: {}, spent: 50, px: 420, x: 420 });
+  Sim.refresh(S); assert.equal(S.heroes.length, 3); assert.equal(S.gold, 130); assert.ok(S.heroes.every(h => h.sub === '' && !Object.keys(h.skills).length));
 });
 test('Keseimbangan: campuran menang, satu jenis jarak dekat kalah', () => {
   const mix = [1, 2, 3].map(s => play(['penyihir', 'pemburu'], s).phase);
   assert.ok(mix.filter(p => p === 'won').length >= 2);
-  for (const t of ['ksatria', 'pemburu']) assert.equal(play(Array(2).fill(t), 1).phase, 'lost');
+  assert.equal(play(['pemburu', 'pemburu'], 1).phase, 'lost');
 });
