@@ -79,3 +79,5 @@ footer>#detail{position:absolute;bottom:0;left:0;right:0;height:auto;min-height:
 .chip.on{background:var(--gold);color:var(--ink)}
 .many .sub{min-height:140px}
 .many .sub canvas{width:65px;height:60px}
+#restart{display:grid;place-items:center;padding:0 10px}
+@media(max-width:400px){header{gap:5px;padding:6px 8px}header button,#restart{padding:0 8px}.stat b{font-size:20px}}

@@ -47,13 +47,17 @@
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 7 && s.phase === 'prep' ? s : null; } catch { return null; } }
   function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = menu = false; $('tree').hidden = true; note = ''; $('dialog').hidden = true; save(); }
 
-  function dialog(title, text, main, alt) {
-    put('dtitle', title); put('dtext', text); put('dmain', main);
-    $('dalt').hidden = $('legend').hidden = !alt; $('dialog').hidden = false; $('dmain').focus();
+  function dialog(title, text, main, alt, legend) {
+    put('dtitle', title); put('dtext', text); put('dmain', main); put('dalt', alt || '');
+    $('dalt').hidden = !alt; $('legend').hidden = !legend; $('dialog').hidden = false; $('dmain').focus();
   }
-  $('dmain').onclick = () => { if (over) reset(); else { paused = false; $('dialog').hidden = true; } };
-  $('dalt').onclick = reset;
-  const pause = () => { if (over || paused) return; paused = true; dialog('Paused', 'The game is on hold.', 'Resume', true); };
+  const resume = () => { paused = asking = false; $('dialog').hidden = true; };
+  let asking = false; // dialog konfirmasi mengulang dari gelombang 1 sedang terbuka
+  function askRestart() { paused = asking = true; dialog('Start over?', 'You go back to wave 1. Your team, gold and skills will be reset.', 'Restart', 'Cancel'); $('dalt').focus(); }
+  $('dmain').onclick = () => { if (over || asking) { asking = false; reset(); } else resume(); };
+  $('dalt').onclick = () => (asking ? resume() : askRestart());
+  $('restart').onclick = () => (over ? reset() : askRestart());
+  const pause = () => { if (over || paused) return; paused = true; dialog('Paused', 'The game is on hold.', 'Resume', 'Restart', true); };
   $('pause').onclick = pause;
   document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.phase === 'wave') pause(); });
   $('speed').onclick = () => { speed = speed === 1 ? 2 : 1; };
