@@ -5,6 +5,7 @@
   const SkillTree = node ? require('./skilltree.js') : root.SkillTree;
   const SKILL_TEXT = node ? require('./skills-data.js') : root.SKILL_TEXT;
   const NUMBERS = node ? require('./numbers.js') : root.NUMBERS;
+  const Buffs = node ? require('./buffs.js') : root.Buffs, { BUFFS, N } = Buffs;
   const KIT_FILES = node ? ['hunter', 'fighter', 'guardian', 'mage'].map(f => require('./kits/' + f + '.js')) : root.KITS;
   // Lapangan: x dari LEFT sampai RIGHT, y dari TOP (hutan) sampai H. Titik nolnya sudut lapangan yang lama, jadi pos di simpanan lama tetap sah.
   const LEFT = -57, RIGHT = 567, TOP = -153, H = 680, GATE = 646, MAX_HEROES = 4;
@@ -114,7 +115,7 @@
   // Tiap gelombang mendapat WAVE_TIME detik sejak dimulai, lalu gelombang berikutnya masuk walaupun musuh sebelumnya masih ada.
   // Semua musuhnya sudah keluar SPARE detik sebelum itu. Gelombang terakhir tidak dibatasi.
   const WAVE_TIME = 20, SPARE = 2;
-  const hpScale = n => Math.pow(1.1, n - 1);
+  const hpScale = n => Math.pow(1.1, n - 1) * Math.pow(1.05, Math.max(0, n - 14)); // lebih cepat setelah gelombang 14, mengimbangi buff toko
 
   // Garis batas maju tiap kelas (koordinat y; makin kecil makin jauh dari gerbang).
   const isRange = type => HEROES[type].kind === 'range';
@@ -193,7 +194,7 @@
   }
   // grown: tambahan HP maksimal sampai karakter pingsan (part = bagian HP dasar, flat = angka tetap).
   function syncHp(h, grow) {
-    const g = h.grown || { part: 0, flat: 0 }, m = Math.round(def(h).hp * (1 + g.part) + g.flat);
+    const g = h.grown || { part: 0, flat: 0 }, m = Math.round(def(h).hp * (1 + g.part + (h.core || 0)) + g.flat + (h.gather || 0)); // core dan gather: buff toko, tetap setelah pingsan
     if (m === h.maxHp) return;
     if (!h.ko) h.hp = grow ? h.hp + m - h.maxHp : h.hp / h.maxHp * m;
     h.maxHp = m;
@@ -208,6 +209,7 @@
   function addHero(S, type, x, y, paid) {
     const hp = HEROES[type].hp;
     const h = { id: S.id++, type, sub: '', skills: {}, k: {}, timers: {}, spent: paid, x, y, px: x, py: y, hp, maxHp: hp, cool: 0, ko: 0, retreat: false, target: 0, act: 'Guarding', face: 1, swing: 0, hurt: 0, walk: 0 };
+    if (has(S, 'core')) { h.core = N.core; syncHp(h, true); }
     S.heroes.push(h);
     return h;
   }
@@ -265,12 +267,39 @@
     S.queue = S.queue.concat(list).sort((a, b) => a.at - b.at);
     S.next = last ? 0 : WAVE_TIME;
   }
-  const reward = S => { S.gold += 70; }; // sekali per gelombang: saat lapangan bersih, atau saat gelombang berikutnya masuk
+  const reward = S => { S.gold += 70; openShop(S); }; // sekali per gelombang: saat lapangan bersih, atau saat gelombang berikutnya masuk
   function countdown(S, dt) {
     if (!(S.next > 0) || (S.next -= dt) > 0) return;
     if (S.phase === 'prep') return void startWave(S);
     reward(S); enter(S);
   }
+
+  // ---- Toko buff ----
+  // Terbuka setiap SHOP_EVERY gelombang, bersamaan dengan hadiah gelombang. Permainan berhenti sampai pemain menutupnya.
+  const SHOP_EVERY = 7, SHOP_PRICE = 120;
+  const has = (S, id) => !!S.buffs && S.buffs.includes(id);
+  // Yang bisa muncul: belum dimiliki, dan elemennya dipakai tim saat ini.
+  function buffPool(S) {
+    const els = new Set(S.heroes.flatMap(Buffs.elementsOf));
+    return Object.keys(BUFFS).filter(id => { const b = BUFFS[id]; return (b.again ? S.base < GATE_HP : !has(S, id)) && (!b.el || els.has(b.el)) && (!b.summon || S.heroes.some(Buffs.canSummon)); });
+  }
+  function openShop(S) {
+    if (S.wave % SHOP_EVERY || S.wave >= WAVES.length) return;
+    const pool = T.shuffle(S, buffPool(S)), own = pool.filter(id => BUFFS[id].el), rest = pool.filter(id => !BUFFS[id].el);
+    const list = own.splice(0, 2).concat(rest.splice(0, 1)); // dua buff elemen dan satu umum; kalau kurang, diisi dari yang lain
+    while (list.length < 3 && own.length + rest.length) list.push((own.length ? own : rest).shift());
+    if (list.length) S.shop = { wave: S.wave, price: SHOP_PRICE * S.wave / SHOP_EVERY, list, sold: [] };
+  }
+  function buyBuff(S, id) {
+    const q = S.shop;
+    if (!q || !q.list.includes(id) || q.sold.includes(id) || S.gold < q.price) return false;
+    S.gold -= q.price; q.sold.push(id);
+    if (BUFFS[id].again) { S.base = Math.min(GATE_HP, S.base + GATE_HP * N.repair); return true; }
+    (S.buffs = S.buffs || []).push(id);
+    if (id === 'core') for (const h of S.heroes) { h.core = N.core; syncHp(h, true); }
+    return true;
+  }
+  const closeShop = S => { S.shop = null; };
 
   function spawn(S, type, x, y, wave = S.wave) {
     const d = ENEMIES[type], hp = Math.round(d.hp * hpScale(wave));
@@ -337,6 +366,41 @@
     const m = S.minions.find(m => m.id === id), h = S.heroes.find(h => h.id === (m ? m.own : id));
     if (h && n > 0) (h.tally = h.tally || { dealt: 0, taken: 0, healed: 0 })[key] += n;
   }
+  // ---- Buff toko saat bertarung ----
+  const dealer = (S, id) => { const m = S.minions.find(m => m.id === id); return S.heroes.find(h => h.id === (m ? m.own : id)); };
+  // Pengali dmg dari buff toko untuk dmg tim berelemen el ke musuh u.
+  function amp(S, u, el) {
+    if (!S.buffs || !S.buffs.length) return 1;
+    let n = has(S, el + 'Boost') ? 1 + N.boost : 1;
+    if (has(S, 'drums')) n *= 1 + N.drums;
+    if (has(S, 'harmony')) n *= 1 + N.harmony * new Set(S.heroes.flatMap(Buffs.elementsOf)).size;
+    if (has(S, 'titan') && (u.type === 'raja' || u.type === 'raksasa')) n *= 1 + N.titan;
+    return n;
+  }
+  // Dmg tambahan dari buff: tidak memicu buff lagi.
+  function extra(S, e, n, h, look) {
+    if (e.hp <= 0) return;
+    n = Math.max(1, Math.round(n)); count(S, h.id, 'dealt', Math.min(n, e.hp)); e.hp -= n;
+    fx(S, { k: 'num', x: e.x, y: e.y - def(e).r - 8, n, look });
+    if (e.hp <= 0) fall(S, e, h.ko ? null : h, 'buff');
+  }
+  // Setelah dmg n (HP yang benar-benar hilang) berelemen el dari karakter h mengenai musuh e.
+  function proc(S, h, e, n, el, killed) {
+    if (!h || !el || !S.buffs || !S.buffs.length) return;
+    const team = () => S.heroes.filter(o => !o.ko), low = ok => best(team().filter(ok), o => -o.hp / o.maxHp);
+    if (el === 'dark' && has(S, 'gathering') && !h.ko) { h.gather = Math.min(def(h).hp * N.gatherMax, (h.gather || 0) + n * N.gather); syncHp(h, true); }
+    if (el === 'ground' && has(S, 'fortress')) for (const o of team()) stack(o, 'fortress', 'taken', -N.fortress, N.stacks, N.secs);
+    if (el === 'wind' && has(S, 'blessing')) for (const o of team()) stack(o, 'blessing', 'aspd', N.blessing, N.stacks, N.secs);
+    if (el === 'arcane' && has(S, 'surge') && !h.ko) { stack(h, 'surge', 'crit', N.surgeCrit, N.stacks, N.secs); stack(h, 'surge', 'critDmg', N.surgeDmg, N.stacks, N.secs); }
+    if (el === 'ice' && has(S, 'frostbite') && !killed) stack(e, 'frostbite', 'speed', -N.frostbite, N.stacks, N.secs);
+    if (el === 'nature' && has(S, 'bloom')) { const u = low(o => o.hp < o.maxHp); if (u) mend(S, h, u, n * N.bloom, true); }
+    if (el === 'holy' && has(S, 'aegis')) { const u = low(() => true); if (u) u.shield = { n: Math.max(u.shield ? u.shield.n : 0, Math.min(u.maxHp * N.aegisMax, (u.shield ? u.shield.n : 0) + n * N.aegis)), t: Math.max(u.shield ? u.shield.t : 0, N.aegisSecs) }; }
+    if (el === 'fire' && has(S, 'wildfire') && killed) { fx(S, { k: 'boom', x: e.x, y: e.y - 6, r: N.wildfireRadius, col: '#ff8a3c' }); for (const o of around(S, e, N.wildfireRadius)) extra(S, o, e.maxHp * N.wildfire, h, 'fire'); }
+    if (el === 'lightning' && has(S, 'arc') && rand(S) < N.arc) {
+      const o = best(around(S, e, N.arcReach).filter(o => o !== e), o => -dist(o, e));
+      if (o) { fx(S, { k: 'bolt', x: e.x, y: e.y, pts: [[e.x, e.y - 10], [o.x, o.y - 10]], col: '#ffe66b' }); extra(S, o, n * N.arcDmg, h, 'blade'); }
+    }
+  }
   const owner = (S, id) => S.heroes.find(h => h.id === id && !h.ko);
   // Urutan: meleset -> kebal -> dodge -> blok -> crit -> zirah -> pengali dmg yang diterima -> shield.
   function hit(S, u, a, shot) {
@@ -354,20 +418,27 @@
     const crit = rand(S) < a.crit;
     let n = a.dmg * (crit ? a.critDmg : 1);
     if (!a.magic) n = Math.max(Math.min(2, n), n - (d.armor || 0));
-    n = Math.max(1, Math.round(n * Math.max(0.1, d.taken ?? 1) * mult(u, 'taken')));
+    const from = !hero && S.buffs && dealer(S, a.by), el = from ? Buffs.elementOf(from, a.tag) : '';
+    n = Math.max(1, Math.round(n * Math.max(0.1, d.taken ?? 1) * mult(u, 'taken') * (from ? amp(S, u, el) : 1)));
     count(S, hero ? u.id : a.by, hero ? 'taken' : 'dealt', Math.min(n, u.hp + (u.shield ? u.shield.n : 0)));
     if (u.shield) { // menyerap dmg sampai habis
       const eat = Math.min(u.shield.n, n); u.shield.n -= eat; n -= eat;
       if (u.shield.n <= 0) u.shield = null;
       if (!n) { fx(S, { k: 'block', x: u.x, y: top }); return; }
     }
+    if (hero && !u.own && has(S, 'resonance')) { // sebagian dmg dibagi rata ke panggilannya
+      const pack = S.minions.filter(m => m.own === u.id && !m.ko && !m.stat.ghost), part = n * N.resonance / pack.length;
+      for (const m of pack) { m.hp -= part; m.hurt = 0.14; if (m.hp <= 0) endMinion(S, m, true); }
+      if (pack.length) n = Math.max(1, Math.round(n * (1 - N.resonance)));
+    }
     if (by && !hero) drink(S, by, Math.min(n, u.hp) * (def(by).lifesteal + plus(by, 'vamp') + (a.leech || 0)));
+    const real = Math.min(n, u.hp), killed = n >= u.hp;
     u.hp -= n; u.hurt = 0.14;
     if (!hero || crit) fx(S, { k: 'num', x: u.x, y: top, n, crit, foe: hero });
     if (a.inflict) addEffect(u, a.inflict);
     if (by && !hero && a.basic && crit && def(by).onCrit) addEffect(by, def(by).onCrit);
     if (by && !hero && u.hp > 0 && kit(by).land) kit(by).land(S, by, u, a, shot);
-    if (!hero) { if (u.hp <= 0 && !u.dead) fall(S, u, by, a.tag); return; }
+    if (!hero) { if (u.hp <= 0 && !u.dead) fall(S, u, by, a.tag); proc(S, from, u, real, el, killed); return; }
     u.sinceHurt = 0;
     if (foe && u.spikes) scorch(S, foe, u.spikes.dmg, u.spikes.by, 'poison');
     if (u.own) { const h = owner(S, u.own); if (h && kit(h).minionHurt) kit(h).minionHurt(S, h, u, foe); if (u.hp <= 0) endMinion(S, u, true); return; }
@@ -378,12 +449,14 @@
   // Dmg terus-menerus dan balasan: tidak bisa di-dodge atau crit dan menembus zirah.
   function scorch(S, u, n, byId, look, leech = 0, tag = '') {
     if (u.hp <= 0) return;
-    const by = owner(S, byId);
-    n = Math.max(1, Math.round(n * mult(u, 'taken')));
+    const by = owner(S, byId), from = S.buffs && dealer(S, byId), el = from ? Buffs.elementOf(from, tag, look || 'fire') : '';
+    n = Math.max(1, Math.round(n * mult(u, 'taken') * (from ? amp(S, u, el) : 1)));
     if (by) drink(S, by, Math.min(n, u.hp) * (def(by).lifesteal + plus(by, 'vamp') + leech));
-    count(S, byId, 'dealt', Math.min(n, u.hp)); u.hp -= n;
+    const real = Math.min(n, u.hp), killed = n >= u.hp;
+    count(S, byId, 'dealt', real); u.hp -= n;
     fx(S, { k: 'num', x: u.x, y: u.y - def(u).r - 8, n, look: look || 'fire' });
     if (u.hp <= 0) fall(S, u, by, tag);
+    proc(S, from, u, real, el, killed);
   }
   // Musuh kalah. tag: serangan yang mengalahkannya.
   function fall(S, e, by, tag) {
@@ -776,11 +849,11 @@
   const inZone = (f, u) => (f.air || !ENEMIES[u.type]?.fly) && Math.hypot(u.x - f.x, u.y - f.y) <= f.r;
 
   // Berapa HP gate yang terpakai untuk tiap 1 HP yang terisi: bonus dan skill pasif lewat def, buff lewat fx.
-  const gateCost = h => Math.max(0, def(h).gateCost + plus(h, 'gateCost'));
+  const gateCost = (h, S) => Math.max(0, def(h).gateCost + plus(h, 'gateCost')) * (S && has(S, 'medic') ? 1 - N.medic : 1);
   // Gate selalu disisakan 1 HP: hanya musuh yang bisa merobohkannya. Kalau HP gate tidak cukup, pengisian berhenti
   // sampai gelombang selesai, lalu sisanya gratis supaya karakter tidak pingsan selamanya.
   function revive(S, h, dt) {
-    const rate = gateCost(h), spare = Math.max(0, S.base - 1);
+    const rate = gateCost(h, S), spare = Math.max(0, S.base - 1);
     let n = Math.min(h.maxHp - h.hp, h.maxHp * REVIVE * dt);
     if (n * rate > spare && S.phase !== 'prep') n = spare / rate;
     const cost = Math.min(spare, n * rate);
@@ -792,6 +865,7 @@
   }
 
   function step(S, dt) {
+    if (S.shop) return; // berhenti sampai toko ditutup
     S.t += dt;
     for (const f of S.fx) f.t += dt;
     S.fx = S.fx.filter(f => f.t < 0.6);
@@ -938,7 +1012,7 @@
     }
   }
 
-  const Sim = { LEFT, RIGHT, TOP, H, GATE, MAX_HEROES, POINT, COST, GATE_HP, gateCost, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, price, NO_GOLD, KITS, regen, summon, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, WAVE_TIME, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { LEFT, RIGHT, TOP, H, GATE, MAX_HEROES, POINT, COST, GATE_HP, gateCost, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, price, NO_GOLD, KITS, regen, summon, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, WAVE_TIME, SHOP_EVERY, Buffs, buffPool, buyBuff, closeShop, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);

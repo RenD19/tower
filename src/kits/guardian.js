@@ -144,7 +144,7 @@
       const meteor = (S, h) => {
         const { L } = T.of(h), a = T.rand(S) * Math.PI * 2, q = Math.sqrt(T.rand(S)) * 150, at = { x: h.x + Math.cos(a) * q, y: h.y + Math.sin(a) * q }, r = n.meteorRadius * (L.D3 ? 1.6 : 1);
         T.fx(S, { k: 'smite', ...at, col }); T.fx(S, { k: 'boom', ...at, r, col });
-        T.strike(S, h, at, r, T.skill(h, n.meteor, { hp: n.meteorHp }), { quiet: true, stun: L.D3 && [0.25, 1] });
+        T.strike(S, h, at, r, T.skill(h, n.meteor, { hp: n.meteorHp, tag: 'meteor' }), { quiet: true, stun: L.D3 && [0.25, 1] });
         if (L.D4) T.zone(S, { k: 'api', ...at, r, t: 4, dps: T.dps(h, n.emberDps), by: h.id });
       };
       K['abyss lord'] = {
@@ -170,7 +170,7 @@
           });
           if (L.C4) for (const m of S.minions) if (m.own === h.id && m.kind === 'imp' && (m.stat.ball -= dt) <= 0) {
             m.stat.ball = 5; const e = T.nearest(S, m, 260);
-            if (e) T.bolt(S, h, e, T.skill(h, n.impBall), { x: m.x, y: m.y - 20, splash: 45, col });
+            if (e) T.bolt(S, h, e, T.skill(h, n.impBall, { tag: 'meteor' }), { x: m.x, y: m.y - 20, splash: 45, col });
           }
         },
         minionHit(S, h, m, e) { if (T.of(h).L.C2) for (const o of T.around(S, e, 60).filter(o => o !== e).slice(0, 2)) T.hit(S, o, T.skill(h, m.stat.dmg / T.def(h).dmg)); },

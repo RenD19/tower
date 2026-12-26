@@ -71,13 +71,13 @@
         },
         arrive(S, h, s) {
           const { L } = T.of(h), at = { x: s.tx, y: s.ty };
-          if (s.tag === 'frost') for (const e of spread(S, h, at, L.B4 ? 6 : 3, s.to)) T.bolt(S, h, e, T.skill(h, n.shard, { spell: true }), { k: 'misil', ice: true, x: at.x, y: at.y, v: 380 });
-          if (s.tag === 'flame') for (const e of T.strike(S, h, at, n.flameRadius * (L.C4 ? 1.5 : 1), T.skill(h, n.flame * 0.5, { spell: true }), { col: FIRE })) if (L.C4 && e.hp > 0) T.ignite(h, e, 2);
+          if (s.tag === 'frost') for (const e of spread(S, h, at, L.B4 ? 6 : 3, s.to)) T.bolt(S, h, e, T.skill(h, n.shard, { spell: true, tag: 'frost+' }), { k: 'misil', ice: true, x: at.x, y: at.y, v: 380 });
+          if (s.tag === 'flame') for (const e of T.strike(S, h, at, n.flameRadius * (L.C4 ? 1.5 : 1), T.skill(h, n.flame * 0.5, { spell: true, tag: 'flame+' }), { col: FIRE })) if (L.C4 && e.hp > 0) T.ignite(h, e, 2);
           if (s.tag === 'lightning') {
             const first = S.enemies.find(e => e.id === s.to && e.hp > 0);
             T.fx(S, { k: 'smite', ...at, col: '#ffe66b' });
-            if (first) T.hit(S, first, T.skill(h, n.strike, { spell: true }));
-            if (L.D4) T.chain(S, h, at, first, 4, T.skill(h, n.chain, { spell: true }));
+            if (first) T.hit(S, first, T.skill(h, n.strike, { spell: true, tag: 'lightning+' }));
+            if (L.D4) T.chain(S, h, at, first, 4, T.skill(h, n.chain, { spell: true, tag: 'lightning+' }));
           }
         },
       };
@@ -283,8 +283,8 @@
             const part = n.frost * (L.B2 ? 1.6 : 1), first = S.enemies.find(e => e.id === s.to && e.hp > 0);
             const cold = list => { for (const e of list) if (e.hp > 0) { T.chill(e, 4); if (T.chance(S, 0.05)) freeze(e, 1); } };
             cold(hit(part));
-            if (L.B4 && first && first.hp > 0) T.hit(S, first, T.skill(h, part * 2));
-            if (L.B3) cold(T.strike(S, h, at, s.r * 1.8, T.skill(h, n.frostLarge), { col: ICE }));
+            if (L.B4 && first && first.hp > 0) T.hit(S, first, T.skill(h, part * 2, { tag: 'freeze' }));
+            if (L.B3) cold(T.strike(S, h, at, s.r * 1.8, T.skill(h, n.frostLarge, { tag: 'freeze' }), { col: ICE }));
           }
         },
         zoneEnd(S, h, f) {

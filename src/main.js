@@ -1,6 +1,7 @@
 // Masukan, tampilan angka, dan putaran waktu.
 (() => {
   const { LEFT, RIGHT, TOP, H, HEROES, ENEMIES, WAVES } = Sim;
+  const { BUFFS, ELEMENTS, elementsOf, SUB_ELEMENTS } = Sim.Buffs;
   const $ = id => document.getElementById(id);
   const KEY = 'tower-prototipe-1';
   let S, speed = 1, paused = false, over = false, note = '', noteT = 0;
@@ -45,12 +46,14 @@
 
   function save() { try { /won|lost/.test(S.phase) ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 11 && /prep|wave/.test(s.phase) ? s : null; } catch { return null; } }
-  function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = menu = false; $('tree').hidden = true; note = ''; $('dialog').hidden = true; save(); }
+  function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = menu = false; $('tree').hidden = true; $('shop').hidden = true; note = ''; $('dialog').hidden = true; save(); }
 
   function dialog(title, text, main, alt, legend) {
     put('dtitle', title); put('dtext', text); put('dmain', main); put('dalt', alt || '');
-    $('dalt').hidden = !alt; $('legend').hidden = $('cheat').hidden = !legend; $('dialog').hidden = false; $('dmain').focus();
+    $('dalt').hidden = !alt; buffList(legend); $('legend').hidden = $('cheat').hidden = !legend; $('dialog').hidden = false; $('dmain').focus();
   }
+  // Buff toko yang sudah dibeli, tampil di menu Pause.
+  function buffList(on) { const ids = on && S.buffs || []; $('dbuffs').hidden = !ids.length; $('dbuffs').replaceChildren(...ids.map(id => { const li = el('li'); li.append(el('b', '', BUFFS[id].name), ' ' + BUFFS[id].text); return li; })); }
   const resume = () => { paused = asking = false; $('dialog').hidden = true; };
   let asking = false; // dialog konfirmasi mengulang dari gelombang 1 sedang terbuka
   function askRestart() { paused = asking = true; dialog('Start over?', 'You go back to wave 1. Your team, gold and skills will be reset.', 'Restart', 'Cancel'); $('dalt').focus(); }
@@ -86,7 +89,7 @@
     put('tgold', S.gold + ' gold');
     if (!h.sub) return drawSubs(h, box);
     const total = Sim.skillCount(h), clean = b => b.replace(/\.$/, '') + '.';
-    put('ttitle', t.name); put('tnote', clean(t.bonus));
+    put('ttitle', t.name); put('tnote', `Element: ${elementsOf(h).map(k => ELEMENTS[k].name).join(', ')}. ${clean(t.bonus)}`);
     const node = (s, label) => {
       const has = !!h.skills[s.id], why = Sim.blocked(S, h, s.id), cost = Sim.price(h, s.id);
       const n = el('button', 'node' + (has ? ' own' : why && why !== Sim.NO_GOLD ? ' lock' : '')); n.id = 'node-' + s.id;
@@ -121,14 +124,14 @@
       n.id = 'sub-' + i; c.width = 216; c.height = 200; n.setAttribute('aria-pressed', picked === t.key);
       const g = c.getContext('2d'); g.setTransform(4, 0, 0, 4, 101, 190);
       Render.sprite(g, h.type, { type: h.type, sub: t.key, walk: 0, swing: 0, id: 0 }, 0);
-      n.append(c, el('b', '', t.name), el('span', '', used ? 'Already on your team' : t.tags.split(', ').pop()));
+      n.append(c, el('b', '', t.name), el('span', '', used ? 'Already on your team' : `${ELEMENTS[SUB_ELEMENTS[t.key].main].name}, ${t.tags.split(', ').pop()}`));
       n.onclick = () => { picked = t.key; drawTree(); $('sub-' + i).focus(); };
       return n;
     }));
     const t = subs.find(t => t.key === picked); $('tinfo').hidden = !t;
     if (!t) return;
     const used = Sim.subTaken(S, t.key);
-    put('tname', t.name); put('ttype', 'Bonus: ' + t.bonus);
+    put('tname', t.name); put('ttype', `Element: ${ELEMENTS[SUB_ELEMENTS[t.key].main].name}. Bonus: ${t.bonus}`);
     put('teffect', 'Skills: ' + t.branches.map(b => b.name).join(', ') + '.');
     put('tlearn', used ? 'Already on your team' : 'Choose ' + t.name); $('tlearn').disabled = used;
   }
@@ -137,6 +140,22 @@
     if (!ok) return;
     save(); h.sub && !Sim.tree(h).byId[picked] ? openTree() : drawTree();
   };
+  // ---- Toko buff: terbuka sendiri setiap Sim.SHOP_EVERY gelombang, permainan berhenti sampai ditutup. ----
+  function drawShop() {
+    const q = S.shop; $('shop').hidden = !q;
+    if (!q) return;
+    put('sgold', S.gold + ' gold'); put('snote', `Wave ${q.wave} is over. Buffs last for the whole game, and you can buy as many as you can afford.`);
+    $('slist').replaceChildren(...q.list.map(id => {
+      const b = BUFFS[id], sold = q.sold.includes(id), n = el('button', 'offer' + (sold ? ' own' : '')), e = ELEMENTS[b.el];
+      const tag = el('i', '', e ? e.name : b.summon ? 'Summons' : 'Team'); tag.style.background = e ? e.col : '';
+      n.disabled = sold || S.gold < q.price;
+      n.append(tag, el('b', '', b.name), el('span', '', b.text), el('strong', '', sold ? 'Bought' : S.gold < q.price ? `${q.price} gold, not enough` : `Buy for ${q.price} gold`));
+      n.onclick = () => { if (Sim.buyBuff(S, id)) { save(); drawShop(); $('sclose').focus(); } };
+      return n;
+    }));
+    const own = (S.buffs || []).map(id => BUFFS[id].name); $('sowned').hidden = !own.length; put('sowned', 'Owned: ' + own.join(', '));
+  }
+  $('sclose').onclick = () => { Sim.closeShop(S); drawShop(); save(); };
   $('tclose').onclick = closeTree;
   $('sell').onclick = () => { Sim.sell(S, ui.sel); ui.sel = 0; ui.moving = false; save(); };
   $('move').onclick = () => { ui.moving = !ui.moving; };
@@ -200,7 +219,7 @@
     set('scrit', `Crit ${Math.round((d.crit + crit) * 100)}% x${num(d.critDmg + Sim.plus(h, 'critDmg'), 1)}`, crit);
     set('sdodge', `Dodge ${Math.round((d.dodge + dodge) * 100)}%`, dodge);
     set('staken', Math.abs(taken - 1) < 0.001 ? '' : `Dmg taken ${Math.round(taken * 100)}%`, 1 - taken);
-    const gate = Sim.gateCost(h); // tampil hanya kalau ada skill atau buff yang mengubahnya
+    const gate = Sim.gateCost(h, S); // tampil hanya kalau ada skill atau buff yang mengubahnya
     set('sgate', Math.abs(gate - 1) < 0.001 ? '' : `Gate cost ${Math.round(gate * 100)}%`, 1 - gate);
   }
   // Skill aktif karakter ini: sisa cooldown, atau hitungan menuju pemicunya.
@@ -265,8 +284,9 @@
     if (!paused && !over && !menu) noteT -= dt;
     if (!paused && !over && !menu && !choosing()) {
       acc += dt * speed;
-      while (acc >= 1 / 60) { const was = S.phase, wave = S.wave; Sim.step(S, 1 / 60); acc -= 1 / 60; if (was !== S.phase || wave !== S.wave) save(); }
-      if (S.wave !== seenWave) { seenWave = S.wave; const t = S.wave && newTip(S.wave); if (t) say(t, 7); }
+      while (acc >= 1 / 60 && !S.shop) { const was = S.phase, wave = S.wave; Sim.step(S, 1 / 60); acc -= 1 / 60; if (was !== S.phase || wave !== S.wave) save(); }
+      if (S.wave !== seenWave) { seenWave = S.wave; const t = S.wave && newTip(S.wave); if (t) say(t, 7); else if (S.wave % Sim.SHOP_EVERY === Sim.SHOP_EVERY - 1 && S.wave < WAVES.length - 2) say(`The buff shop opens after wave ${S.wave + 1}. Save some gold for it.`, 7); }
+      if (S.shop && $('shop').hidden) drawShop();
       const down = !S.told && S.heroes.find(h => h.ko);
       if (down) { S.told = true; say(`The ${HEROES[down.type].name} is down. Gate HP refills its HP, then it returns.`, 6); }
       if (S.phase === 'won' || S.phase === 'lost') {
@@ -283,7 +303,7 @@
 
   // Permainan yang sedang berjalan tetap lanjut saat halaman artifact diperbarui.
   const hot = window.claude?.hot;
-  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 5, had = S.heroes.filter(h => h.sub); Sim.refresh(S); const lost = had.find(h => !h.sub); if (lost) say(`The ${HEROES[lost.type].name} has new subclasses. Your skill gold was refunded, so pick again.`, 8); if (old) say('Subclasses are here. Your skill gold was refunded, so pick a subclass for each character.', 8); if (d?.S) speed = d.speed; seenWave = S.wave; if (S.wave) pause(); resize(); requestAnimationFrame(tick); }
+  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 5, had = S.heroes.filter(h => h.sub); Sim.refresh(S); const lost = had.find(h => !h.sub); if (lost) say(`The ${HEROES[lost.type].name} has new subclasses. Your skill gold was refunded, so pick again.`, 8); if (old) say('Subclasses are here. Your skill gold was refunded, so pick a subclass for each character.', 8); if (d?.S) speed = d.speed; seenWave = S.wave; if (S.wave) pause(); drawShop(); resize(); requestAnimationFrame(tick); }
   hot?.snapshot?.(() => ({ S, speed }));
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
   window.__game = { get S() { return S; }, ui };

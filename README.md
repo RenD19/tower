@@ -9,7 +9,8 @@ Untuk playtest, menu Pause punya tombol cheat penambah emas.
 Tombol di kiri atas arena membuka tracker realtime per karakter: dmg diberikan, dmg diterima, dan penyembuhan (`tally` di `src/sim.js`).
 Permainan berhenti sementara selama pemain memasang atau memindahkan karakter, memilih sub class, atau membuka skill tree.
 Gelombang 1 dimulai dengan tombol. Sesudah itu gelombang berikutnya masuk sendiri tiap 20 detik (`WAVE_TIME`), walaupun musuh sebelumnya masih ada. Kalau lapangan bersih lebih cepat, karakter pulih, cooldown siap lagi, dan tombolnya bisa dipakai untuk memanggil gelombang lebih awal.
-Permainan terdiri dari 30 gelombang dengan Slime King di gelombang 10, 20, dan 30. HP musuh naik 10% per gelombang (`hpScale`) dan tiap gelombang memberi 70 emas, supaya semua skill baru lengkap sekitar gelombang 20.
+Permainan terdiri dari 30 gelombang dengan Slime King di gelombang 10, 20, dan 30. HP musuh naik 10% per gelombang, dan sekitar 15% setelah gelombang 14 (`hpScale`), dan tiap gelombang memberi 70 emas, supaya semua skill baru lengkap sekitar gelombang 20.
+Setelah gelombang 7, 14, 21, dan 28 toko buff terbuka dan permainan berhenti sampai pemain menutupnya. Ada 3 pilihan acak: dua buff elemen yang dipakai tim dan satu buff umum. Harganya 120, 240, 360, lalu 480 emas per buff (`SHOP_PRICE`). Elemen tiap sub class, teks buff, dan semua angkanya ada di `src/buffs.js`; aturannya di `src/sim.js` (`amp`, `proc`).
 Maksimal 4 karakter. Jarak dekat ditempatkan bebas di area depan; jarak jauh hanya di tiga panggung (kiri, tengah, kanan) dan tidak pernah bergerak.
 Batas maju (`advance`) adalah jarak terjauh dari gerbang yang boleh didatangi karakter jarak dekat; jarak gerbang ke tepi atas sekitar 800. Ke samping bebas.
 Seret karakter untuk memindahkan posnya (jarak jauh hanya ke panggung lain, dan langsung berpindah).

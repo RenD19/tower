@@ -95,13 +95,13 @@ test('Pemburu kembali ke pos saat HP rendah lalu pulih', () => {
   h.x = 100; h.y = 420; h.hp = 20; run(S, 2); assert.ok(h.retreat && Math.hypot(h.x - h.px, h.y - h.py) < 3);
   run(S, 6); assert.ok(!h.retreat);
 });
-test('Tidak ada karakter yang melewati batas majunya selama 10 gelombang', () => {
+test('Tidak ada karakter yang melewati batas majunya selama satu permainan penuh', () => {
   const S = duo(3); S.gold = 9999; S.base = 1e9;
   for (const [t, x, y] of [['pemburu', 90, 300], ['penyihir', 90, 575]]) assert.ok(Sim.buy(S, t, x, y));
   const top = {};
   while (S.phase !== 'won') {
     if (S.phase === 'prep') Sim.startWave(S);
-    Sim.step(S, 1 / 60);
+    Sim.closeShop(S); Sim.step(S, 1 / 60);
     for (const h of S.heroes) top[h.type] = Math.min(top[h.type] ?? 999, h.y);
   }
   for (const t in top) assert.ok(top[t] >= Sim.limit(t), t);
@@ -203,7 +203,7 @@ test('Gelombang berikutnya masuk sendiri setelah 20 detik dan musuh lama tetap a
   const S = Sim.create(1); S.base = 1e9; run(S, 30); assert.equal(S.wave, 0); // gelombang 1 menunggu tombol
   Sim.startWave(S); run(S, 19.9); assert.equal(S.wave, 1); assert.equal(S.queue.length, 0); const n = S.enemies.length, gold = S.gold; assert.ok(n > 0);
   run(S, 0.2); assert.equal(S.wave, 2); assert.equal(S.gold, gold + 70); assert.ok(S.enemies.length >= n); near(S.next, 20, 0.2);
-  assert.equal(Sim.startWave(S), false); run(S, 160); assert.equal(S.wave, 10); assert.ok(S.next > 0); run(S, 420); assert.equal(S.wave, 30); assert.equal(S.next, 0); // S.next 0: wave terakhir
+  assert.equal(Sim.startWave(S), false); const shut = () => Sim.closeShop(S); run(S, 160, shut); assert.equal(S.wave, 10); assert.ok(S.next > 0); run(S, 420, shut); assert.equal(S.wave, 30); assert.equal(S.next, 0); // S.next 0: wave terakhir
 });
 test('Lapangan bersih lebih cepat: jeda dengan hitungan tetap berjalan, hadiah hanya sekali', () => {
   const S = Sim.create(1); Sim.startWave(S); run(S, 2); S.queue = []; S.enemies = []; const gold = S.gold; run(S, 1); assert.equal(S.phase, 'prep'); assert.equal(S.gold, gold + 70);
@@ -448,6 +448,41 @@ test('Tracker: dmg diberikan, diterima, dan penyembuhan dicatat ke karakter yang
   o = lab('commander', '', { spots: [] }); o.h.shield = { n: 30, t: 9 }; for (let i = 0; i < 40 && o.h.maxHp === o.h.hp; i++) bite(o.S, o.h, 50, null); near(o.h.tally.taken, 30 + o.h.maxHp - o.h.hp, 1e-6);
   o = lab('alchemist', 'C1', { ally: 'ksatria', spots: [] }); o.a.hp = 50; Sim.step(o.S, 1 / 60); near(o.h.tally.healed, 31.5 + 17.6, 0.2); near(o.a.tally.healed, 0.04, 0.02); // regen milik sendiri
   o = lab('frost mage', 'ULT', { ally: 'ksatria', spots: [] }); o.a.hp = 20; run(o.S, 2); near(o.h.tally.healed, 22, 1);
+});
+const { BUFFS, elementsOf, elementOf } = Sim.Buffs;
+const team = (...subs) => { const S = Sim.create(3); S.gold = 1e6; const xs = { m: 100, r: 0 }; for (const s of subs) { const t = typeOf(s), at = Sim.isRange(t) ? Sim.SLOTS[xs.r++] : { x: xs.m += 90, y: 425 }; Sim.chooseSub(S, Sim.buy(S, t, at.x, at.y).id, s); } return S; };
+test('Toko buff: terbuka setelah wave 7, 14, 21, 28, dan permainan berhenti sampai ditutup', () => {
+  const S = team('warrior'); S.base = 1e9; Sim.startWave(S); const seen = [];
+  for (let i = 0; i < 60 * 600; i++) { Sim.step(S, 1 / 60); S.enemies = []; if (S.shop) { const t = S.t; seen.push(S.shop.wave); run(S, 1); assert.equal(S.t, t); assert.equal(new Set(S.shop.list).size, 3); Sim.closeShop(S); } }
+  assert.deepEqual(seen, [7, 14, 21, 28]);
+});
+test('Toko buff: pilihan mengikuti elemen tim, dibayar emas, dan yang sudah dimiliki tidak muncul lagi', () => {
+  const S = team('ranger', 'lich'), pool = Sim.buffPool(S); assert.deepEqual([...new Set(pool.map(id => BUFFS[id].el).filter(Boolean))].sort(), ['dark', 'wind']);
+  assert.ok(!pool.includes('resonance')); S.heroes[1].skills = { C1: 1 }; assert.ok(Sim.buffPool(S).includes('resonance'));
+  S.shop = { wave: 7, price: 120, list: ['darkBoost', 'drums', 'repair'], sold: [] }; S.gold = 130; assert.ok(Sim.buyBuff(S, 'darkBoost')); assert.equal(S.gold, 10); assert.equal(Sim.buyBuff(S, 'drums'), false); assert.equal(Sim.buyBuff(S, 'arc'), false);
+  assert.ok(!Sim.buffPool(S).includes('darkBoost')); S.gold = 1e4; S.base = 1000; assert.ok(Sim.buyBuff(S, 'repair')); assert.equal(S.base, 2200); assert.deepEqual(S.buffs, ['darkBoost']); assert.ok(Sim.buffPool(S).includes('repair'));
+  for (const h of Object.keys(Sim.HEROES).flatMap(Sim.subsOf)) { const e = elementsOf({ sub: h.key, skills: {} }); assert.ok(e.length && e.every(k => Sim.Buffs.ELEMENTS[k]), h.key); }
+  const a = { sub: 'archmage', skills: { B1: 1 } }; assert.deepEqual(elementsOf(a), ['arcane', 'ice']); assert.equal(elementOf(a, 'frost+'), 'ice'); assert.equal(elementOf(a, 'arcane+'), 'arcane'); assert.equal(elementOf({ sub: 'abyss lord' }, '', 'fire'), 'fire');
+});
+const strike = (S, h, e, dmg = 100, tag = 'basic') => Sim.hit(S, e, { dmg, crit: 0, critDmg: 1, by: h.id, magic: true, tag });
+const buffed = (sub, ...buffs) => { const o = lab(sub); o.S.buffs = buffs; o.h.fx = []; return o; };
+test('Buff toko dari j: Boost, Gathering, Fortress, Blessing, Resonance', () => {
+  let o = buffed('lich', 'darkBoost'); strike(o.S, o.h, o.e[0]); near(lostHp(o.e[0]), 200, 1); o = buffed('ranger', 'darkBoost'); strike(o.S, o.h, o.e[0]); near(lostHp(o.e[0]), 100, 1);
+  o = buffed('lich', 'gathering'); const hp = o.h.maxHp; strike(o.S, o.h, o.e[0], 1000); assert.equal(o.h.maxHp, hp + 10); strike(o.S, o.h, o.e[0], 1e6); assert.equal(o.h.maxHp, hp + 4 * Sim.def(o.h).hp);
+  o = buffed('commander', 'fortress'); for (let i = 0; i < 3; i++) strike(o.S, o.h, o.e[0]); near(Sim.mult(o.h, 'taken'), 0.91, 1e-9); for (let i = 0; i < 20; i++) strike(o.S, o.h, o.e[0]); near(Sim.mult(o.h, 'taken'), 0.7, 1e-9);
+  o = buffed('ranger', 'blessing'); for (let i = 0; i < 20; i++) strike(o.S, o.h, o.e[0]); near(Sim.mult(o.h, 'aspd'), 2, 1e-9);
+  o = buffed('commander', 'resonance'); const a = Sim.summon(o.S, o.h, 'prajurit', 1, 9, 200, 400), b = Sim.summon(o.S, o.h, 'prajurit', 1, 9, 300, 400); o.h.hp = o.h.maxHp; bite(o.S, o.h, 80); near(o.h.maxHp - o.h.hp, 60 * Sim.def(o.h).taken, 2); near(a.maxHp - a.hp, 10 * Sim.def(o.h).taken, 1); near(b.hp, a.hp, 1e-9);
+});
+test('Buff toko tambahan bekerja', () => {
+  let o = buffed('pyromancer', 'wildfire'); o.e[0].hp = 10; o.e[0].maxHp = 1000; const other = o.e[1]; strike(o.S, o.h, o.e[0]); near(lostHp(other), 150, 1);
+  o = buffed('frost mage', 'frostbite'); for (let i = 0; i < 20; i++) strike(o.S, o.h, o.e[0], 1); near(Sim.mult(o.e[0], 'speed'), 0.5, 1e-9);
+  o = buffed('archmage', 'arc'); for (let i = 0; i < 60; i++) strike(o.S, o.h, o.e[0], 100, 'lightning+'); const jumped = sum(o.e.slice(1)); assert.ok(jumped >= 50 * 4 && jumped <= 50 * 24, jumped);
+  o = buffed('druid', 'bloom'); o.h.hp = 10; strike(o.S, o.h, o.e[0], 500); near(o.h.hp, 25, 1);
+  o = buffed('bishop', 'aegis'); strike(o.S, o.h, o.e[0], 100); near(o.h.shield.n, 5, 0.1); strike(o.S, o.h, o.e[0], 1e5); near(o.h.shield.n, o.h.maxHp * 0.3, 0.1);
+  o = buffed('archmage', 'surge'); strike(o.S, o.h, o.e[0]); near(fxOf(o.h, 'crit'), 0.02, 1e-9); near(fxOf(o.h, 'critDmg'), 0.05, 1e-9);
+  o = buffed('lich', 'drums', 'harmony'); strike(o.S, o.h, o.e[0]); near(lostHp(o.e[0]), 135, 1); o = buffed('lich', 'titan'); o.e[0].type = 'raksasa'; strike(o.S, o.h, o.e[0]); near(lostHp(o.e[0]), 150, 1);
+  const S = team('warrior'), h = S.heroes[0], was = h.maxHp; S.shop = { wave: 7, price: 0, list: ['core', 'medic'], sold: [] }; Sim.buyBuff(S, 'core'); near(h.maxHp, was * 1.3, 1); Sim.buyBuff(S, 'medic'); assert.equal(Sim.gateCost(h, S), 0.5);
+  Sim.chooseSub(S, Sim.buy(S, 'pemanah', Sim.SLOTS[0].x, Sim.SLOTS[0].y).id, 'ranger'); near(S.heroes[1].maxHp, Sim.def(S.heroes[1]).hp * 1.3, 1);
 });
 test('Keseimbangan: campuran menang, dua karakter saja kalah', () => {
   const mix = [1, 2, 3].map(s => play(['ksatria', 'pemanah', 'penyihir', 'pemburu'], s).phase);

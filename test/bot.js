@@ -30,7 +30,9 @@ function play(order, seed) {
     }
   };
   for (let n = 0; n < 60 * 60 * 60 && S.phase !== 'won' && S.phase !== 'lost'; n++) {
-    if (n % 60 === 0) shop();
+    if (S.shop) { if (process.env.NOBUFF !== '1') for (const id of S.shop.list) Sim.buyBuff(S, id); Sim.closeShop(S); }
+    // Menabung untuk toko sejak satu gelombang sebelumnya.
+    if (n % 60 === 0 && !(process.env.NOBUFF !== '1' && S.wave < 28 && S.wave % 7 >= 6 || S.wave % 7 === 0 && S.wave)) shop();
     if (!S.wave) Sim.startWave(S);
     Sim.step(S, 1 / 60);
   }
