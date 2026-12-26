@@ -78,11 +78,14 @@ test('Simpanan lama memakai HP kelas yang baru', () => {
   const S = Sim.create(1); S.heroes[0].hp = 75; S.heroes[0].maxHp = 150; Sim.refresh(S);
   assert.equal(S.heroes[0].maxHp, Sim.HEROES.ksatria.hp); assert.equal(S.heroes[0].hp, Sim.HEROES.ksatria.hp / 2);
 });
-test('Pemburu bebas mengejar HP terbesar sampai ke tepi hutan', () => {
-  const { S, h } = arena('pemburu', 180, 500);
-  Sim.spawn(S, 'lendir', 180, 480); Sim.spawn(S, 'raksasa', 60, 30); run(S, 0.1);
-  assert.equal(S.enemies.find(e => e.id === h.target).type, 'raksasa');
-  let top = 999; run(S, 9, () => { top = Math.min(top, h.y); }); assert.ok(top < 246);
+test('Fighter menunggu sampai musuh melewati garisnya, lalu mengejar HP terbesar', () => {
+  const { S, h } = arena('pemburu', 180, 500), y = Sim.engageAt('pemburu');
+  Sim.spawn(S, 'raksasa', 60, y - 40); const e = S.enemies[0]; run(S, 1.5); assert.ok(e.y < y); assert.equal(h.y, 500); assert.equal(h.x, 180);
+  Sim.spawn(S, 'lendir', 300, y + 40); run(S, 0.2); assert.equal(S.enemies.find(o => o.id === h.target).type, 'lendir'); // hanya yang sudah lewat garis
+  run(S, 1.5); assert.ok(e.y >= y); assert.equal(h.target, e.id); run(S, 3); assert.ok(h.x < 180 && h.y < 400);
+});
+test('Fighter tetap melawan musuh yang menyerangnya di atas garis', () => {
+  const { S, h } = arena('pemburu', 180, 150); Sim.spawn(S, 'lendir', 180, 100); run(S, 3); assert.equal(S.kills, 1);
 });
 test('Pemburu kembali ke pos saat HP rendah lalu pulih', () => {
   const { S, h } = arena('pemburu');
@@ -99,7 +102,6 @@ test('Tidak ada karakter yang melewati batas majunya selama 10 gelombang', () =>
     for (const h of S.heroes) top[h.type] = Math.min(top[h.type] ?? 999, h.y);
   }
   for (const t in top) assert.ok(top[t] >= Sim.limit(t), t);
-  assert.ok(top.pemburu < Sim.limit('ksatria'));
 });
 test('Pos jarak dekat harus di dalam batas maju kelasnya', () => {
   const S = Sim.create(1); S.gold = 999;
@@ -119,9 +121,12 @@ test('Penyihir mengenai kerumunan dan melindungi teman yang bertarung', () => {
   let ward = false; run(S, 6, () => { ward = ward || (k.fx || []).some(f => f.k === 'taken' && f.v < 0); });
   assert.ok(ward); assert.ok(S.enemies.every(e => e.hp < e.maxHp));
 });
-test('Kelelawar kebal terhadap karakter jarak dekat', () => {
-  const { S } = arena('ksatria'); Sim.spawn(S, 'kelelawar', 180, 400); run(S, 12);
-  assert.equal(S.kills, 0); assert.equal(S.base, 19);
+test('Kelelawar menyerang semua kelas; jarak dekat hanya bisa membalas, tidak mengejar', () => {
+  for (const type of Object.keys(Sim.HEROES)) {
+    const y = Sim.isRange(type) ? 575 : 480, x = Sim.isRange(type) ? 255 : 180, { S, h } = arena(type, x, y); Sim.spawn(S, 'kelelawar', x, y - 60); const e = S.enemies[0]; e.hp = e.maxHp = 1e6; h.hp = h.maxHp = 1e6;
+    run(S, 6); assert.ok(h.hp < 1e6, type); assert.ok(e.hp < 1e6, type);
+  }
+  for (const type of ['ksatria', 'pemburu']) { const { S, h } = arena(type, 60, 480); Sim.spawn(S, 'kelelawar', 400, 400); run(S, 3); assert.equal(h.x, 60); assert.equal(S.enemies[0].hp, S.enemies[0].maxHp); }
 });
 test('State bisa disimpan sebagai JSON di tengah gelombang', () => {
   const a = Sim.create(5); Sim.startWave(a); run(a, 12);
@@ -420,7 +425,7 @@ test('Klon Witch menarik musuh dan bisa dikalahkan', () => {
   const i = close('witch', { A1: 1 }); run(i.S, 4.2); assert.equal(i.S.minions.length, 1); run(i.S, 0); assert.ok(i.S.minions[0].t <= 5);
 });
 test('Flash Ambush, Shadow Strike, dan Assassinate berpindah ke musuh jauh', () => {
-  for (const [sub, id] of [['witch', 'B2'], ['specter', 'B2'], ['nightshade', 'D2']]) { const { S, h, e } = close(sub, { [id]: 1 }, [[100, 120]]); run(S, 0.1); assert.ok(Math.hypot(h.x - 100, h.y - 120) < 40, sub); run(S, 1); assert.ok(lostHp(e[0]) > 0); }
+  for (const [sub, id] of [['witch', 'B2'], ['specter', 'B2'], ['nightshade', 'D2']]) { const { S, h, e } = close(sub, { [id]: 1 }, [[60, 260]]); foe(S, 400, 100); run(S, 0.1); assert.ok(Math.hypot(h.x - 60, h.y - 260) < 40, sub); run(S, 1); assert.ok(lostHp(e[0]) > 0); }
 });
 test('Phantom memperkuat Witch saat terkena serangan; Magic Ring kena sekali per musuh', () => {
   const a = close('witch', { C2: 2 }); a.h.hp = 60; while (!a.h.casts) Sim.hit(a.S, a.h, { dmg: 1, crit: 0, critDmg: 1, by: a.e[0].id }); near(Sim.mult(a.h, 'atk'), 2, 1e-9); near(Sim.plus(a.h, 'dodge'), 0.5, 1e-9); near(Sim.mult(a.h, 'speed'), 2, 1e-9); assert.ok(a.h.hp > 60);

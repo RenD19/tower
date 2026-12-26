@@ -8,12 +8,13 @@ Maksimal 4 karakter. Jarak dekat ditempatkan bebas di area depan; jarak jauh han
 Batas maju (`advance`) adalah jarak terjauh dari gerbang yang boleh didatangi karakter jarak dekat; jarak gerbang ke tepi atas sekitar 646. Ke samping bebas.
 Karakter jarak dekat hanya bergerak saat ada musuh yang bisa dipukul di dalam batas itu, dan kembali ke pos setelah gelombang selesai.
 Musuh yang mendekat dalam jarak 85 akan tertarik, meninggalkan jalurnya, dan menyerang karakter itu.
+Bat (terbang) menyerang semua kelas. Karakter jarak dekat tidak bisa mengejarnya, hanya membalas Bat yang sedang menggigitnya.
 Tiap kelas hanya bisa menarik sejumlah musuh; sisanya lewat menuju gerbang.
 
 | Karakter | Jenis | HP | Tarikan | Jarak | Aturan |
 |---|---|---|---|---|---|
 | Guardian | Jarak dekat | 220 | 5 | batas maju 400 | Tank, mencegat musuh terdepan dalam batas majunya |
-| Fighter | Jarak dekat | 130 | 2 | bebas | Mengejar musuh darat ber-HP terbesar, kembali ke pos untuk pulih saat HP di bawah 35% |
+| Fighter | Jarak dekat | 130 | 2 | bebas, mulai maju di 400 | Menunggu musuh berjarak 400 dari gerbang (`engage`), lalu mengejar yang ber-HP terbesar, kembali ke pos untuk pulih saat HP di bawah 35% |
 | Archer | Jarak jauh | 70 | 1 | attack range 420 | Menembak musuh yang paling dekat ke gerbang; sub class dan skill menambah jumlah target |
 | Mage | Jarak jauh | 55 | 1 | attack range 340 | Meledakkan kerumunan terpadat, menembus zirah |
 

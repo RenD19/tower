@@ -182,7 +182,7 @@
       e.style.setProperty('--p', Math.round(part * 100) + '%'); e.classList.toggle('on', part >= 1);
     });
   }
-  const reachText = (t, d = HEROES[t]) => d.range ? 'attack range ' + Math.round(d.range) : HEROES[t].advance === Infinity ? 'moves freely' : 'advance limit ' + HEROES[t].advance;
+  const reachText = (t, d = HEROES[t]) => d.range ? 'attack range ' + Math.round(d.range) : HEROES[t].advance === Infinity ? 'engages at ' + HEROES[t].engage : 'advance limit ' + HEROES[t].advance;
   function hud() {
     put('base', S.base); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('speed', speed + 'x');
     const h = hero(), prep = S.phase === 'prep';

@@ -28,6 +28,7 @@
   // inflict: efek pada sasaran yang kena. onCrit: efek pada diri sendiri saat crit. ward: efek pada teman jarak dekat.
   // pull: jumlah musuh yang bisa ditarik sekaligus. Musuh lain lewat saja menuju gerbang.
   // advance (jarak dekat): jarak terjauh dari gerbang yang boleh didatangi. Ke samping selalu bebas.
+  // engage: musuh baru dikejar setelah jaraknya ke gerbang tinggal segini. Setelah itu geraknya bebas.
   // Jarak jauh tidak punya advance karena tidak pernah meninggalkan panggungnya.
   const HEROES = {
     ksatria: {
@@ -38,8 +39,8 @@
     },
     pemburu: {
       name: 'Fighter', kind: 'melee', cost: 90, hp: 130, dmg: 26, aspd: 1, dodge: 0.15, crit: 0.25, critDmg: 2,
-      speed: 88, reach: 30, pull: 2, advance: Infinity, onCrit: { k: 'aspd', v: 0.4, t: 3 },
-      rule: 'Chases the ground enemy with the most HP anywhere. Recovers at its post when HP drops below 35%.',
+      speed: 88, reach: 30, pull: 2, advance: Infinity, engage: 400, onCrit: { k: 'aspd', v: 0.4, t: 3 },
+      rule: 'Waits until enemies cross its engage line, then chases the one with the most HP. Recovers at its post when HP drops below 35%.',
       skill: 'Each crit raises its own aspd by 40% for 3s.',
     },
     pemanah: {
@@ -60,7 +61,7 @@
   const ENEMIES = {
     lendir: { name: 'Slime', hp: 34, dmg: 6, aspd: 1, crit: 0.05, speed: 29, gold: 6, r: 12, leak: 1 },
     pelari: { name: 'Runner', hp: 26, dmg: 5, aspd: 1.4, dodge: 0.25, crit: 0.1, speed: 60, gold: 6, r: 11, leak: 1, tip: 'Runners are very fast and dodge often. Guard the gate closely.' },
-    kelelawar: { name: 'Bat', hp: 30, dmg: 5, aspd: 1.2, dodge: 0.15, crit: 0.1, speed: 38, gold: 7, r: 11, leak: 1, fly: true, inflict: { k: 'aspd', v: -0.2, t: 3 }, tip: 'Bats fly, so melee cannot hit them. Their bites lower aspd.' },
+    kelelawar: { name: 'Bat', hp: 30, dmg: 5, aspd: 1.2, dodge: 0.15, crit: 0.1, speed: 38, gold: 7, r: 11, leak: 1, fly: true, inflict: { k: 'aspd', v: -0.2, t: 3 }, tip: 'Bats bite anyone and lower aspd. They fly, so melee can only hit back at bats that attack them.' },
     raksasa: { name: 'Brute', hp: 170, dmg: 24, aspd: 0.8, crit: 0.1, speed: 19, gold: 18, r: 18, leak: 3, armor: 8, inflict: { k: 'taken', v: 0.25, t: 3 }, tip: 'Brutes are armored. Their slams make the target take more dmg.' },
     pelempar: { name: 'Thrower', hp: 48, dmg: 11, aspd: 0.6, crit: 0.1, speed: 24, gold: 10, r: 12, leak: 1, range: 130, inflict: { k: 'atk', v: -0.2, t: 3 }, tip: 'Throwers attack from afar and lower atk. The Fighter can reach them.' },
     raja: { name: 'Slime King', hp: 2000, dmg: 45, aspd: 0.9, crit: 0.15, speed: 14, gold: 100, r: 31, leak: 20, armor: 5, rally: { k: 'atk', v: 0.3, t: 5 }, tip: 'The Slime King summons minions and raises their atk. Do not let it through!' },
@@ -411,7 +412,7 @@
     if (m.t <= 0) { m.ko = 1; fx(S, { k: 'puff', x: m.x, y: m.y - 14 }); return; }
     tickEffects(m, dt); m.cool -= dt * mult(m, 'aspd'); m.swing = Math.max(0, m.swing - dt); m.hurt = Math.max(0, m.hurt - dt);
     const air = m.kind === 'kelelawar' || m.stat.ghost || m.stat.fixed, d = m.stat;
-    const foes = (air ? live : inReach(m, d, live)).filter(e => e.hp > 0 && e.y > 0 && (air || !ENEMIES[e.type].fly));
+    const foes = (air ? live : inReach(m, d, live)).filter(e => e.hp > 0 && e.y > 0);
     const e = foes.find(e => e.id === m.target) || best(foes, e => -dist(e, m));
     if (d.ghost) {
       if (e) { m.target = e.id; if (dist(e, m) > 8) moveTo(m, e.x, e.y, d.speed, dt); }
@@ -578,7 +579,7 @@
     h.target = e.id; faceTo(h, e);
     fx(S, { k: 'puff', x: h.x, y: h.y - 14 });
   }
-  const crowd = (S, r) => best(ground(S), e => around(S, e, r).length * 1000 + e.y);
+  const crowd = (S, h, r) => best(ground(S).filter(e => engaged(h, e)), e => around(S, e, r).length * 1000 + e.y);
   // Panah pantul: lompat ke musuh terdekat yang belum kena.
   const BOUNCE = 170;
   function bounceOn(S, s) {
@@ -637,7 +638,7 @@
     },
     // ---- Fighter ----
     judgment(S, h, p) {
-      const list = around(S, h, p.radius).filter(e => !ENEMIES[e.type].fly).sort((a, b) => dist(a, h) - dist(b, h)).slice(0, p.count);
+      const list = around(S, h, p.radius).filter(e => !ENEMIES[e.type].fly || e.held === h.id).sort((a, b) => dist(a, h) - dist(b, h)).slice(0, p.count);
       for (const e of list) { fx(S, { k: 'smite', x: e.x, y: e.y }); hit(S, e, power(h, p)); }
       return list.length > 0;
     },
@@ -673,7 +674,7 @@
       return true;
     },
     flashAmbush(S, h, p) {
-      const e = crowd(S, p.radius);
+      const e = crowd(S, h, p.radius);
       if (!e) return false;
       blink(S, h, e); return strike(S, h, e, p.radius, p, '#c77dff');
     },
@@ -690,7 +691,7 @@
       return true;
     },
     shadowStrike(S, h, p) {
-      const e = crowd(S, p.radius);
+      const e = crowd(S, h, p.radius);
       if (!e) return false;
       blink(S, h, e);
       const list = around(S, h, p.radius).sort((a, b) => dist(a, e) - dist(b, e));
@@ -897,7 +898,7 @@
       return true;
     },
     assassinate(S, h, p) {
-      const e = best(ground(S), e => e.hp);
+      const e = best(ground(S).filter(e => engaged(h, e)), e => e.hp);
       if (!e) return false;
       blink(S, h, e); fx(S, { k: 'smite', x: e.x, y: e.y, col: '#b48cff' }); hit(S, e, power(h, p));
       return true;
@@ -989,7 +990,12 @@
   // ---- Aturan tiap karakter ----
   const contact = (d, e) => d.reach + ENEMIES[e.type].r - 8;
   // Jarak dekat hanya bergerak kalau ada musuh yang bisa dipukul tanpa melewati batas maju.
-  const inReach = (h, d, live) => live.filter(e => !ENEMIES[e.type].fly && e.y > 0 && e.y >= limit(h.type) - contact(d, e) + 2);
+  // Musuh terbang tidak bisa dikejar, tetapi bisa dibalas saat sedang menggigit karakter itu.
+  const inReach = (h, d, live) => live.filter(e => (ENEMIES[e.type].fly ? biting(h, d, e) : e.y > 0 && e.y >= limit(h.type) - contact(d, e) + 2 && engaged(h, e)));
+  const biting = (h, d, e) => e.held === h.id && dist(h, e) <= contact(d, e);
+  // Garis maju Fighter. Musuh yang sudah menyerangnya selalu boleh dilawan; panggilan tidak ikut menunggu.
+  const engageAt = type => GATE - (HEROES[type].engage || Infinity);
+  const engaged = (h, e) => !!h.own || e.held === h.id || e.y >= engageAt(h.type);
   const inRange = (h, d, live) => live.filter(e => e.y > 5 && dist(h, e) <= d.range * mult(h, 'range'));
   // Tidak ada musuh terjangkau: diam di tempat, kecuali pemain baru memindahkan posnya.
   function hold(h, d, dt) {
@@ -1059,7 +1065,7 @@
 
   // ---- Tarikan: musuh meninggalkan jalurnya untuk menyerang karakter ----
   const pulledBy = (S, h) => S.enemies.filter(e => e.hp > 0 && e.held === h.id).length;
-  const canPull = (h, e) => exposed(h) && !h.retreat && !(ENEMIES[e.type].fly && HEROES[h.type].kind === 'melee' && h.kind !== 'kelelawar');
+  const canPull = h => exposed(h) && !h.retreat;
   const stunned = e => (e.fx || []).some(f => f.k === 'stun' || f.k === 'freeze');
   const pace = e => ((e.fx || []).some(f => f.k === 'root' || f.k === 'stun' || f.k === 'freeze') ? 0 : mult(e, 'speed'));
   const pullMax = h => Math.max(0, Math.round(def(h).pull + plus(h, 'pull')));
@@ -1067,13 +1073,13 @@
     const count = {}, all = units(S);
     for (const e of S.enemies) {
       const h = e.held && all.find(h => h.id === e.held);
-      if (!h || e.hp <= 0 || !canPull(h, e) || dist(h, e) > LURE + 60) e.held = 0;
+      if (!h || e.hp <= 0 || !canPull(h) || dist(h, e) > LURE + 60) e.held = 0;
       else count[h.id] = (count[h.id] || 0) + 1;
     }
     for (const e of S.enemies) {
       if (e.held || e.hp <= 0 || e.y < 0 || e.y > GATE - 25) continue;
       // Tank didahulukan, lalu yang terdekat.
-      const h = best(all.filter(h => canPull(h, e) && dist(h, e) <= LURE && (count[h.id] || 0) < pullMax(h)),
+      const h = best(all.filter(h => canPull(h) && dist(h, e) <= LURE && (count[h.id] || 0) < pullMax(h)),
         h => pullMax(h) * 1000 - dist(h, e));
       if (h) { e.held = h.id; count[h.id] = (count[h.id] || 0) + 1; }
     }
@@ -1228,7 +1234,7 @@
     }
   }
 
-  const Sim = { W, H, GATE, MAX_HEROES, POINT, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, SPECIAL, cooldown, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { W, H, GATE, MAX_HEROES, POINT, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, SPECIAL, cooldown, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);

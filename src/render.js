@@ -262,9 +262,9 @@ const Render = (() => {
       c.beginPath(); c.arc(at.x, at.y, r, 0, TAU); c.fillStyle = 'rgba(255,255,255,.13)'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.setLineDash([9, 7]); c.stroke(); c.setLineDash([]);
       return;
     }
-    const y = Sim.limit(type);
+    const free = HEROES[type].advance >= GATE, y = free ? Sim.engageAt(type) : Sim.limit(type); // Fighter: garis mulai maju
     c.fillStyle = 'rgba(255,255,255,.17)'; c.fillRect(-W, y, W * 3, GATE - y);
-    if (HEROES[type].advance < GATE) { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y); c.lineTo(W * 2, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label(HEROES[type].name + ' advance limit', W / 2, y - 7, 17, '#fff'); }
+    { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y); c.lineTo(W * 2, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label(HEROES[type].name + (free ? ' engage line' : ' advance limit'), W / 2, y - 7, 17, '#fff'); }
   }
   function flame(x, y, k, t) {
     const h = (13 + Math.sin(t) * 3) * k;
