@@ -121,6 +121,14 @@ test('Penyihir mengenai kerumunan dan melindungi teman yang bertarung', () => {
   let ward = false; run(S, 6, () => { ward = ward || (k.fx || []).some(f => f.k === 'taken' && f.v < 0); });
   assert.ok(ward); assert.ok(S.enemies.every(e => e.hp < e.maxHp));
 });
+test('Musuh yang lewat saat jatah penuh berbalik begitu ada jatah kosong', () => {
+  const { S, h } = arena('ksatria', 255, 420); h.hp = h.maxHp = 1e6; h.cool = 1e6;
+  const n = Sim.pullMax(h); for (let i = 0; i < n; i++) Sim.spawn(S, 'lendir', 215 + i * 10, 400);
+  run(S, 0.05); assert.equal(Sim.pulledBy(S, h), n);
+  Sim.spawn(S, 'lendir', 300, 500); Sim.spawn(S, 'lendir', 255, 635); const [e, late] = S.enemies.slice(n); // 145 dan 215 dari Guardian
+  run(S, 1); assert.equal(e.held, 0); const y = e.y; assert.ok(y > 500);
+  S.enemies[0].hp = 0; run(S, 0.1); assert.equal(e.held, h.id); assert.ok(!late.held); run(S, 1); assert.ok(e.y < y);
+});
 test('Kelelawar menyerang semua kelas; jarak dekat hanya bisa membalas, tidak mengejar', () => {
   for (const type of Object.keys(Sim.HEROES)) {
     const y = Sim.isRange(type) ? 575 : 480, x = Sim.isRange(type) ? 255 : 180, { S, h } = arena(type, x, y); Sim.spawn(S, 'kelelawar', x, y - 60); const e = S.enemies[0]; e.hp = e.maxHp = 1e6; h.hp = h.maxHp = 1e6;
@@ -261,10 +269,10 @@ test('Sub class: hanya milik kelasnya, sekali pilih, dan tidak boleh sama dalam 
   const S = Sim.create(1); S.gold = 9999; const [k, a] = S.heroes;
   assert.equal(Sim.learn(S, k.id, 'A1'), false); // belum punya sub class, belum ada pohon
   assert.equal(Sim.chooseSub(S, k.id, 'warrior'), false);
-  assert.ok(Sim.chooseSub(S, k.id, 'commander')); assert.equal(k.maxHp, 253); assert.equal(k.hp, 253); assert.equal(Sim.pullMax(k), 5);
+  assert.ok(Sim.chooseSub(S, k.id, 'commander')); assert.equal(k.maxHp, 253); assert.equal(k.hp, 253); assert.equal(Sim.pullMax(k), 8);
   assert.equal(Sim.chooseSub(S, k.id, 'ghoul king'), false);
   const k2 = Sim.buy(S, 'ksatria', 100, 400);
-  assert.equal(Sim.pullMax({ ...k2, sub: 'ghoul king' }), 6);
+  assert.equal(Sim.pullMax({ ...k2, sub: 'ghoul king' }), 9);
   assert.equal(Sim.chooseSub(S, k2.id, 'commander'), false); assert.ok(Sim.chooseSub(S, k2.id, 'ghoul king'));
   assert.ok(Sim.chooseSub(S, a.id, 'ranger'));
   Sim.sell(S, k.id); const k3 = Sim.buy(S, 'ksatria', 400, 400); assert.ok(Sim.chooseSub(S, k3.id, 'commander')); // dijual, jadi bebas lagi
@@ -284,15 +292,15 @@ test('Setiap skill aktif di semua sub class benar-benar aktif dalam pertarungan'
   for (const type of Object.keys(Sim.HEROES)) for (const sub of Sim.subsOf(type)) for (const s of Object.values(sub.byId).filter(s => s.active)) {
     const { S, h } = arena(type); Sim.spawn(S, 'pelari', h.x, h.y - 50); const e = S.enemies[0];
     const low = s.trigger.on !== 'hp' ? 9e5 : type === 'pemburu' ? 5e5 : 3e5;
-    e.hp = e.maxHp = 1e9; Sim.buy(S, 'ksatria', 60, 400); h.sub = sub.key; h.skills = { [s.id]: s.max }; h.maxHp = 1e6; h.hp = low;
+    e.hp = e.maxHp = 1e9; Sim.buy(S, 'ksatria', 470, 480); h.sub = sub.key; h.skills = { [s.id]: s.max }; h.maxHp = 1e6; h.hp = low;
     const on = s.trigger.on; if (on === 'hilang') h.counts = { [s.id]: s.trigger.every }; if (on === 'bunuh') e.hp = 1; if (type === 'penyihir') { Sim.spawn(S, 'raksasa', h.x + 30, h.y - 50); S.enemies[1].hp = S.enemies[1].maxHp = 1e9; } if (on === 'mati') h.hp = 1;
-    const ally = S.heroes[1]; ally.maxHp = 5000; ally.hp = 2000;
+    const ally = S.heroes[1]; ally.maxHp = 5000; ally.hp = 2000; ally.cool = 1e9;
     let seen = false; run(S, 30, () => { if (on !== 'mati') h.hp = low; seen = seen || !!(h.casts && h.casts[s.id]); });
     assert.ok(seen, `${sub.name} ${s.id}`);
   }
 });
 test('Buff tarikan menambah tarikan sementara', () => {
-  const { S, h } = arena('ksatria'); Sim.addEffect(h, { k: 'pull', v: 3, t: 1 }); assert.equal(Sim.pullMax(h), 8); run(S, 1.1); assert.equal(Sim.pullMax(h), 5);
+  const { S, h } = arena('ksatria'); Sim.addEffect(h, { k: 'pull', v: 3, t: 1 }); assert.equal(Sim.pullMax(h), 11); run(S, 1.1); assert.equal(Sim.pullMax(h), 8);
 });
 test('Simpanan sebelum sub class: emas skill kembali dan karakter berlebih dijual penuh', () => {
   const S = Sim.create(1); S.v = 4; S.gold = 0; for (const h of S.heroes) delete h.sub;
@@ -446,7 +454,7 @@ test('Possess: Specter masuk ke teman, tidak bisa kena, lalu keluar di dekatnya'
 test('Nightshade: racun, Smoke Bomb, Decoy, dan Flicker', () => {
   const a = close('nightshade', { A1: 2 }); let sick = false; run(a.S, 20, () => { sick = sick || !!a.e[0].poison; }); assert.ok(sick);
   const b = close('nightshade', { A2: 2 }, spread); const k = Sim.buy(b.S, 'ksatria', 300, 440); run(b.S, 0.1); near(Sim.plus(b.h, 'dodge'), 0.4, 1e-9); near(Sim.plus(k, 'dodge'), 0.4, 1e-9);
-  const c = close('nightshade', { B2: 1 }); c.e[0].held = c.h.id; const y = c.h.y; while (!c.S.minions.length) Sim.hit(c.S, c.h, { dmg: 1, crit: 0, critDmg: 1, by: c.e[0].id }); assert.ok(c.h.y > y + 40); assert.equal(c.e[0].held, c.S.minions[0].id); assert.equal(Sim.pullMax(c.S.minions[0]), 4);
+  const c = close('nightshade', { B2: 1 }); c.e[0].held = c.h.id; const y = c.h.y; while (!c.S.minions.length) Sim.hit(c.S, c.h, { dmg: 1, crit: 0, critDmg: 1, by: c.e[0].id }); assert.ok(c.h.y > y + 40); assert.equal(c.e[0].held, c.S.minions[0].id); assert.equal(Sim.pullMax(c.S.minions[0]), 6);
   const d = close('nightshade', { C2: 2 }, spread); d.h.cool = 99; run(d.S, 0.1); assert.ok(d.h.hide > 0); run(d.S, 1.3); assert.ok(!(d.h.hide > 0)); assert.ok(d.e.filter(e => lostHp(e) > 20).length >= 4);
 });
 const guard = (sub, skills, spots) => close(sub, skills, spots, 'ksatria');
@@ -530,7 +538,7 @@ test('Alchemist: ramuan api, beku, penyembuh, dan slime', () => {
   o = mage('alchemist', { B1: 2 }); o.e[0].fx = []; let cold = false; run(o.S, 200, () => { o.e[0].y = 400; cold = cold || o.e[0].fx.some(f => f.k === 'freeze'); }); assert.ok(cold);
   o = mage('alchemist', { B2: 1 }); run(o.S, 1.2); near(Sim.mult(o.e[0], 'speed'), 0.7, 1e-9);
   o = mage('alchemist', { C1: 2, C2: 1 }); const k = Sim.buy(o.S, 'ksatria', 60, 480); k.hp = 100; run(o.S, 0.05); near(k.hp, 100 + 23.1 * 1.2, 0.1); run(o.S, 24); near(fxOf(k, 'potion').v, 0.3, 1e-9);
-  o = mage('alchemist', { D2: 2 }); run(o.S, 11); assert.equal(o.S.minions.length, 2); assert.equal(Sim.pullMax(o.S.minions[0]), 3);
+  o = mage('alchemist', { D2: 2 }); run(o.S, 11); assert.equal(o.S.minions.length, 2); assert.equal(Sim.pullMax(o.S.minions[0]), 4);
 });
 test('Bishop: petir, pelemah, tanah suci, konsekrasi, dan energi penyembuh', () => {
   let o = ready(mage('bishop', { A2: 2, B1: 2 }, [[255, 400], [120, 380]]), 'A2', 3); run(o.S, 0.02); assert.equal(hurt(o), 2); run(o.S, 1); near(Sim.mult(o.e[0], 'atk'), 0.75, 1e-9);

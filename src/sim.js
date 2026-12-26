@@ -6,6 +6,7 @@
   const SKILL_TEXT = node ? require('./skills-data.js') : root.SKILL_TEXT;
   const W = 510, H = 680, GATE = 646, MAX_HEROES = 4;
   const LURE = 85; // jarak saat musuh mulai tertarik ke karakter
+  const LURE_BACK = 170; // jarak untuk musuh yang sudah melewati karakter: ia berbalik begitu ada jatah tarikan kosong
 
   // Tempat deploy: jarak dekat bebas di area depan (sampai MELEE_END), jarak jauh hanya di tiga panggung.
   const MELEE_END = 510;
@@ -33,25 +34,25 @@
   const HEROES = {
     ksatria: {
       name: 'Guardian', kind: 'melee', cost: 60, hp: 220, dmg: 11, aspd: 1.25, dodge: 0.05, crit: 0.1, critDmg: 1.5,
-      speed: 70, reach: 28, pull: 5, advance: 400, inflict: { k: 'atk', v: -0.25, t: 3 },
+      speed: 70, reach: 28, pull: 8, advance: 400, inflict: { k: 'atk', v: -0.25, t: 3 },
       rule: 'Tank. Intercepts the lead enemy within its advance limit and draws the most aggro.',
       skill: 'Hits lower enemy atk by 25% for 3s.',
     },
     pemburu: {
       name: 'Fighter', kind: 'melee', cost: 90, hp: 130, dmg: 26, aspd: 1, dodge: 0.15, crit: 0.25, critDmg: 2,
-      speed: 88, reach: 30, pull: 2, advance: Infinity, engage: 400, onCrit: { k: 'aspd', v: 0.4, t: 3 },
+      speed: 88, reach: 30, pull: 4, advance: Infinity, engage: 400, onCrit: { k: 'aspd', v: 0.4, t: 3 },
       rule: 'Waits until enemies cross its engage line, then chases the one with the most HP. Recovers at its post when HP drops below 35%.',
       skill: 'Each crit raises its own aspd by 40% for 3s.',
     },
     pemanah: {
       name: 'Archer', kind: 'range', cost: 50, hp: 70, dmg: 9, aspd: 1.35, dodge: 0.2, crit: 0.2, critDmg: 1.8,
-      speed: 74, range: 420, pull: 1, targets: 1, killHeal: 0, inflict: { k: 'aspd', v: -0.25, t: 2 },
+      speed: 74, range: 420, pull: 2, targets: 1, killHeal: 0, inflict: { k: 'aspd', v: -0.25, t: 2 },
       rule: 'Holds its platform and shoots the enemies closest to the gate.',
       skill: 'Arrows lower enemy aspd by 25% for 2s.',
     },
     penyihir: {
       name: 'Mage', kind: 'range', cost: 100, hp: 55, dmg: 21, aspd: 0.53, dodge: 0.1, crit: 0.1, critDmg: 1.5,
-      speed: 58, range: 340, splash: 46, magic: true, pull: 1, targets: 1,
+      speed: 58, range: 340, splash: 46, magic: true, pull: 2, targets: 1,
       inflict: { k: 'taken', v: 0.25, t: 4 }, ward: { k: 'taken', v: -0.2, t: 4 },
       rule: 'Holds its platform. Blasts the densest crowd and ignores armor.',
       skill: 'Blasted enemies take 25% more dmg. A fighting melee ally takes 20% less dmg.',
@@ -1069,17 +1070,19 @@
   const stunned = e => (e.fx || []).some(f => f.k === 'stun' || f.k === 'freeze');
   const pace = e => ((e.fx || []).some(f => f.k === 'root' || f.k === 'stun' || f.k === 'freeze') ? 0 : mult(e, 'speed'));
   const pullMax = h => Math.max(0, Math.round(def(h).pull + plus(h, 'pull')));
+  const passed = (h, e) => e.y > h.y + 10;
   function pull(S) {
     const count = {}, all = units(S);
     for (const e of S.enemies) {
       const h = e.held && all.find(h => h.id === e.held);
-      if (!h || e.hp <= 0 || !canPull(h) || dist(h, e) > LURE + 60) e.held = 0;
+      if (!h || e.hp <= 0 || !canPull(h) || dist(h, e) > (passed(h, e) ? LURE_BACK : LURE) + 60) e.held = 0;
       else count[h.id] = (count[h.id] || 0) + 1;
     }
-    for (const e of S.enemies) {
+    // Musuh yang sudah lewat didahulukan mengisi jatah kosong, lalu yang baru datang.
+    for (const back of [true, false]) for (const e of S.enemies) {
       if (e.held || e.hp <= 0 || e.y < 0 || e.y > GATE - 25) continue;
       // Tank didahulukan, lalu yang terdekat.
-      const h = best(all.filter(h => canPull(h) && dist(h, e) <= LURE && (count[h.id] || 0) < pullMax(h)),
+      const h = best(all.filter(h => canPull(h) && (back ? passed(h, e) && dist(h, e) <= LURE_BACK : dist(h, e) <= LURE) && (count[h.id] || 0) < pullMax(h)),
         h => pullMax(h) * 1000 - dist(h, e));
       if (h) { e.held = h.id; count[h.id] = (count[h.id] || 0) + 1; }
     }
