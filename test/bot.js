@@ -14,7 +14,7 @@ function play(order, seed) {
       const type = order[i];
       if (type && S.heroes.length < Sim.MAX_HEROES) {
         if (S.gold < Sim.HEROES[type].cost) return;
-        const spot = SPOTS[type].slice(used[type] || 0).find(([x, y]) => Sim.postOk(S, x, y));
+        const spot = SPOTS[type].slice(used[type] || 0).find(([x, y]) => Sim.postOk(S, type, x, y));
         used[type] = SPOTS[type].indexOf(spot) + 1;
         if (!Sim.buy(S, type, ...spot)) return;
         i++;

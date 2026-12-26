@@ -127,33 +127,31 @@ const Render = (() => {
   const shadow = (x, y, r) => dot(x, y, r, r * .38, 'rgba(43,29,46,.28)');
   const label = (s, x, y, size, col) => { c.font = `400 ${size}px "Lilita One",Nunito,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = LINE; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
 
-  // Garis penuh = batas gerak dari pos. Garis putus = jangkauan serangan dari posisi sekarang.
-  function area(type, px, py, at) {
-    const d = HEROES[type];
-    c.beginPath(); c.arc(px, py, d.roam, 0, TAU); c.fillStyle = 'rgba(255,255,255,.2)'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
-    if (d.range && at) { c.beginPath(); c.arc(at.x, at.y, d.range, 0, TAU); c.setLineDash([4, 6]); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.4; c.stroke(); c.setLineDash([]); }
+  // Garis penuh = batas maju dari gerbang. Lingkaran putus = jangkauan serangan dari titik at.
+  function zone(type, at) {
+    const y = Sim.limit(type), r = HEROES[type].range;
+    c.fillStyle = 'rgba(255,255,255,.17)'; c.fillRect(-W, y, W * 3, GATE - y);
+    if (HEROES[type].advance < GATE) { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y); c.lineTo(W * 2, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label('Batas maju ' + HEROES[type].name, W / 2, y - 6, 13, '#fff'); }
+    if (r && at) { c.beginPath(); c.arc(at.x, at.y, r, 0, TAU); c.setLineDash([4, 6]); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.4; c.stroke(); c.setLineDash([]); }
   }
 
   // ui: { sel: id karakter terpilih, place: jenis yang akan dipasang, moving: bool, at: titik yang sedang ditekan }
   function frame(ctx, S, ui) {
     c = ctx;
     const sel = S.heroes.find(h => h.id === ui.sel);
-    if (ui.place || ui.moving) {
-      c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(6, 78, W - 12, GATE - 96);
-      c.setLineDash([7, 6]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(6, 78, W - 12, GATE - 96); c.setLineDash([]);
-      for (const h of S.heroes) if (h !== sel) { c.beginPath(); c.arc(h.px, h.py, HEROES[h.type].roam, 0, TAU); c.strokeStyle = 'rgba(23,52,58,.55)'; c.lineWidth = 1.6; c.stroke(); }
-      const type = ui.place || (sel && sel.type);
-      if (ui.at && type) {
-        area(type, ui.at.x, ui.at.y, ui.at);
-        dot(ui.at.x, ui.at.y, 13, 5.5, Sim.postOk(S, ui.at.x, ui.at.y, ui.moving ? ui.sel : 0) ? '#7ff06a' : '#ff6a3d', 1.6);
-      }
+    const type = ui.place || (ui.moving && sel && sel.type);
+    if (type) {
+      const y = Sim.postTop(type);
+      zone(type, ui.at);
+      c.setLineDash([7, 6]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(6, y, W - 12, GATE - 22 - y); c.setLineDash([]);
+      if (ui.at) dot(ui.at.x, ui.at.y, 13, 5.5, Sim.postOk(S, type, ui.at.x, ui.at.y, ui.moving ? ui.sel : 0) ? '#7ff06a' : '#ff6a3d', 1.6);
     }
     for (const h of S.heroes) { // penanda pos
       const on = h === sel;
       c.beginPath(); c.ellipse(h.px, h.py, 13, 5.5, 0, 0, TAU); c.strokeStyle = on ? '#fff' : 'rgba(43,29,46,.4)'; c.lineWidth = on ? 2.4 : 1.5; c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]);
     }
     if (sel) {
-      if (!ui.at) area(sel.type, sel.px, sel.py, sel.ko ? null : sel);
+      if (!type) zone(sel.type, sel.ko ? null : sel);
       const t = S.enemies.find(e => e.id === sel.target);
       for (const e of S.enemies) if (e.held === sel.id && !sel.ko) stroke([[e.x, e.y - 6], [sel.x, sel.y - 6]], 'rgba(217,67,31,.75)', 2);
       if (t && !sel.ko) { c.setLineDash([3, 5]); stroke([[sel.x, sel.y - 10], [t.x, t.y - 10]], '#fff', 2); c.setLineDash([]); }

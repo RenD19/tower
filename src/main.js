@@ -92,6 +92,7 @@
     ui.sel = near ? near.id : 0;
   }
 
+  const reachText = t => HEROES[t].advance === Infinity ? 'gerak bebas' : 'batas maju ' + HEROES[t].advance;
   function hud() {
     put('base', S.base); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('speed', speed + 'x');
     const h = hero(), prep = S.phase === 'prep';
@@ -99,7 +100,7 @@
     if (h) {
       const c = Sim.upgradeCost(h);
       put('hname', `${HEROES[h.type].name} Lv ${h.level}`); put('hact', h.act); put('hrule', HEROES[h.type].rule);
-      put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, menarik ${Sim.pulledBy(S, h)}/${HEROES[h.type].pull} musuh, batas gerak ${HEROES[h.type].roam}`);
+      put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, menarik ${Sim.pulledBy(S, h)}/${HEROES[h.type].pull} musuh, ${reachText(h.type)}`);
       put('up', c ? `Naik level ${c}` : 'Level maks'); $('up').disabled = !c || S.gold < c;
       put('sell', `Jual ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Batal' : 'Pindah pos');
     }
@@ -110,7 +111,7 @@
     $('start').hidden = !prep || !!ui.place || ui.moving || paused;
     put('start', 'Mulai gelombang ' + (S.wave + 1));
     let hint = noteT > 0 ? note : '';
-    if (!hint && ui.place) hint = `${HEROES[ui.place].name}: ${HEROES[ui.place].rule} HP ${HEROES[ui.place].hp}, menarik ${HEROES[ui.place].pull} musuh. Tekan lapangan, geser, lalu lepas untuk memasang.`;
+    if (!hint && ui.place) hint = `${HEROES[ui.place].name}: ${HEROES[ui.place].rule} HP ${HEROES[ui.place].hp}, menarik ${HEROES[ui.place].pull} musuh, ${reachText(ui.place)}. Tekan lapangan, geser, lalu lepas untuk memasang.`;
     else if (!hint && ui.moving) hint = 'Tekan lapangan, geser ke pos baru, lalu lepas.';
     else if (!hint && prep) {
       const n = {}; for (const [t, k] of WAVES[S.wave]) n[t] = (n[t] || 0) + k;

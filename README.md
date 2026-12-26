@@ -4,16 +4,17 @@ Tower defense potret untuk HP. "Tower"-nya adalah karakter yang bergerak sendiri
 
 Buka `index.html` di browser. Tidak ada langkah build.
 
-Tiap karakter hanya boleh bergerak sejauh `roam` dari posnya (lebar lapangan 360).
+Batas maju (`advance`) adalah jarak terjauh dari gerbang yang boleh didatangi suatu kelas; jarak gerbang ke tepi atas sekitar 446.
+Ke samping selalu bebas. Pos hanya tempat berdiri saat tidak ada musuh.
 Musuh yang mendekat dalam jarak 75 akan tertarik, meninggalkan jalurnya, dan menyerang karakter itu.
 Tiap kelas hanya bisa menarik sejumlah musuh; sisanya lewat menuju gerbang.
 
-| Karakter | Jenis | HP | Tarikan | Batas gerak | Aturan |
+| Karakter | Jenis | HP | Tarikan | Batas maju | Aturan |
 |---|---|---|---|---|---|
-| Ksatria | Jarak dekat | 220 | 5 | 80 | Tank, mencegat musuh terdepan di areanya |
-| Pemburu | Jarak dekat | 130 | 2 | 130 | Mengejar musuh darat ber-HP terbesar di areanya, kembali ke pos untuk pulih saat HP di bawah 35% |
-| Pemanah | Jarak jauh | 70 | 1 | 60 | Menembak musuh yang paling dekat ke gerbang, menjauh kalau didekati |
-| Penyihir | Jarak jauh | 55 | 1 | 45 | Berlindung di belakang karakter jarak dekat, meledakkan kerumunan terpadat |
+| Ksatria | Jarak dekat | 220 | 5 | 280 | Tank, mencegat musuh terdepan dalam batas majunya |
+| Pemburu | Jarak dekat | 130 | 2 | bebas | Mengejar musuh darat ber-HP terbesar di mana pun, kembali ke pos untuk pulih saat HP di bawah 35% |
+| Pemanah | Jarak jauh | 70 | 1 | 200 | Menembak musuh yang paling dekat ke gerbang, menjauh kalau didekati |
+| Penyihir | Jarak jauh | 55 | 1 | 150 | Berlindung di belakang karakter jarak dekat, meledakkan kerumunan terpadat |
 
 - `src/sim.js`: aturan, angka, dan gelombang (tanpa DOM). Ubah keseimbangan di sini.
 - `src/render.js`: gambar. `src/main.js`: sentuhan dan antarmuka.

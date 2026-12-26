@@ -9,11 +9,12 @@ function arena(type, x = 180, y = 300) {
   return { S, h };
 }
 
-test('Ksatria mencegat di areanya, tidak keluar, lalu kembali ke pos', () => {
-  const { S, h } = arena('ksatria');
-  Sim.spawn(S, 'lendir', 180, 100); Sim.spawn(S, 'lendir', 340, 100);
-  let far = 0; run(S, 30, () => { far = Math.max(far, Math.hypot(h.x - h.px, h.y - h.py)); });
-  assert.equal(S.kills, 1); assert.ok(far > 5 && far <= Sim.HEROES.ksatria.roam + 0.01);
+test('Ksatria menunggu di garis batas, bebas ke samping, lalu kembali ke pos', () => {
+  const { S, h } = arena('ksatria', 60);
+  Sim.spawn(S, 'lendir', 330, 60);
+  run(S, 0.5); assert.ok(Math.hypot(h.x - h.px, h.y - h.py) < 3); // musuh masih di luar batas
+  let top = 999, right = 0; run(S, 30, () => { top = Math.min(top, h.y); right = Math.max(right, h.x); });
+  assert.equal(S.kills, 1); assert.ok(right > 200); assert.ok(top >= Sim.limit('ksatria'));
   assert.ok(Math.hypot(h.x - h.px, h.y - h.py) < 3);
 });
 test('Musuh meninggalkan jalur dan menyerang karakter yang menariknya', () => {
@@ -42,31 +43,33 @@ test('Simpanan lama memakai HP kelas yang baru', () => {
   const S = Sim.create(1); S.heroes[0].hp = 75; S.heroes[0].maxHp = 150; Sim.refresh(S);
   assert.equal(S.heroes[0].maxHp, Sim.HEROES.ksatria.hp); assert.equal(S.heroes[0].hp, Sim.HEROES.ksatria.hp / 2);
 });
-test('Pemburu memilih HP terbesar di areanya dan mengabaikan yang di luar', () => {
-  const { S, h } = arena('pemburu');
-  Sim.spawn(S, 'lendir', 180, 260); Sim.spawn(S, 'pelempar', 100, 240); Sim.spawn(S, 'raksasa', 60, 60); run(S, 0.1);
-  assert.equal(S.enemies.find(e => e.id === h.target).type, 'pelempar');
+test('Pemburu bebas mengejar HP terbesar sampai ke tepi hutan', () => {
+  const { S, h } = arena('pemburu', 180, 400);
+  Sim.spawn(S, 'lendir', 180, 330); Sim.spawn(S, 'raksasa', 60, 30); run(S, 0.1);
+  assert.equal(S.enemies.find(e => e.id === h.target).type, 'raksasa');
+  let top = 999; run(S, 7, () => { top = Math.min(top, h.y); }); assert.ok(top < 150);
 });
 test('Pemburu kembali ke pos saat HP rendah lalu pulih', () => {
   const { S, h } = arena('pemburu');
   h.x = 100; h.y = 220; h.hp = 20; run(S, 2); assert.ok(h.retreat && Math.hypot(h.x - h.px, h.y - h.py) < 3);
   run(S, 6); assert.ok(!h.retreat);
 });
-test('Tidak ada karakter yang melewati batas geraknya selama 10 gelombang', () => {
+test('Tidak ada karakter yang melewati batas majunya selama 10 gelombang', () => {
   const S = Sim.create(3); S.gold = 9999; S.base = 9999;
   for (const [t, x, y] of [['pemburu', 90, 200], ['pemburu', 270, 210], ['penyihir', 150, 330], ['pemanah', 280, 360], ['penyihir', 60, 380], ['ksatria', 100, 290]]) assert.ok(Sim.buy(S, t, x, y));
-  const out = {}; let worst = 0;
+  const top = {};
   while (S.phase !== 'won') {
     if (S.phase === 'prep') Sim.startWave(S);
     Sim.step(S, 1 / 60);
-    for (const h of S.heroes) {
-      const d = Math.hypot(h.x - h.px, h.y - h.py);
-      if (h.ko) { out[h.id] = true; continue; } // setelah pingsan ia berjalan lagi dari gerbang
-      if (d <= Sim.HEROES[h.type].roam) out[h.id] = false;
-      else if (!out[h.id]) worst = Math.max(worst, d - Sim.HEROES[h.type].roam);
-    }
+    for (const h of S.heroes) top[h.type] = Math.min(top[h.type] ?? 999, h.y);
   }
-  assert.ok(worst < 0.01, 'lewat ' + worst);
+  for (const t in top) assert.ok(top[t] >= Sim.limit(t), t);
+  assert.ok(top.pemburu < Sim.limit('ksatria'));
+});
+test('Pos harus di dalam batas maju kelasnya', () => {
+  const S = Sim.create(1); S.gold = 999;
+  assert.equal(Sim.buy(S, 'penyihir', 60, 200), null); assert.ok(Sim.buy(S, 'pemburu', 60, 100));
+  S.heroes[1].py = 120; Sim.refresh(S); assert.equal(S.heroes[1].py, Sim.limit('pemanah'));
 });
 test('Pemanah menjaga jarak dan tetap menembak', () => {
   const { S, h } = arena('pemanah');
