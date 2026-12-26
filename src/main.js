@@ -44,7 +44,7 @@
   const put = (id, s) => { const e = $(id); if (e.textContent !== String(s)) e.textContent = s; };
 
   function save() { try { S.phase === 'prep' ? localStorage.setItem(KEY, JSON.stringify(S)) : /won|lost/.test(S.phase) && localStorage.removeItem(KEY); } catch {} }
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 7 && s.phase === 'prep' ? s : null; } catch { return null; } }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 8 && s.phase === 'prep' ? s : null; } catch { return null; } }
   function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = menu = false; $('tree').hidden = true; note = ''; $('dialog').hidden = true; save(); }
 
   function dialog(title, text, main, alt, legend) {
@@ -61,7 +61,10 @@
   $('pause').onclick = pause;
   document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.phase === 'wave') pause(); });
   $('speed').onclick = () => { speed = speed === 1 ? 2 : 1; };
-  $('start').onclick = () => { ui.place = null; ui.moving = false; Sim.startWave(S); note = ''; const t = newTip(S.wave); if (t) say(t, 7); };
+  $('start').onclick = () => {
+    if (!S.heroes.length && S.gold >= Sim.COST) return say('Deploy a character first. Pick a class below.');
+    ui.place = null; ui.moving = false; Sim.startWave(S); note = ''; const t = newTip(S.wave); if (t) say(t, 7);
+  };
 
   const newTip = n => {
     const seen = new Set(WAVES.slice(0, n - 1).flat().map(g => g[0]));
@@ -208,7 +211,8 @@
     else if (!hint && ui.moving) hint = Sim.isRange(h.type) ? 'Pick another empty platform.' : 'Press the field, drag to a new post, then release.';
     else if (!hint && prep) {
       const n = {}; for (const [t, k] of WAVES[S.wave]) n[t] = (n[t] || 0) + k;
-      hint = 'Next: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + `. Team ${S.heroes.length}/${Sim.MAX_HEROES}.` + (S.heroes.some(h => !h.sub) ? ' Tap a character marked ? to pick its subclass.' : '');
+      if (!S.heroes.length && S.gold >= Sim.COST) hint = `Pick a class below to deploy your first character. Each costs ${Sim.COST} gold.`;
+      else hint = 'Next: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + `. Team ${S.heroes.length}/${Sim.MAX_HEROES}.` + (S.heroes.some(h => !h.sub) ? ' Tap a character marked ? to pick its subclass.' : '');
     }
     put('hint', hint);
   }

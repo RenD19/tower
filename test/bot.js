@@ -40,8 +40,8 @@ module.exports = play;
 if (require.main === module) {
   const K = 'ksatria', B = 'pemburu', A = 'pemanah', M = 'penyihir';
   const plans = {
-    campuran: [M, B], 'dua ksatria': [M, K], 'tiga jarak jauh': [M, M], 'tanpa sihir': [A, B], 'dua pemanah': [A, K],
-    'tanpa jarak jauh lagi': [K, B], 'pemburu saja': [B, B], 'tanpa belanja': null,
+    campuran: [K, A, M, B], 'mulai penyihir': [K, M, A, B], 'dua ksatria': [K, A, M, K], 'tiga jarak jauh': [K, A, M, M], 'tanpa sihir': [K, A, A, B], 'dua pemanah': [K, A, A, K],
+    'tanpa jarak jauh lagi': [K, A, K, B], 'pemburu saja': [K, A, B, B], 'tanpa karakter': null,
   };
   // Beri nama strategi sebagai argumen untuk menjalankan satu saja.
   const only = process.argv.slice(2);

@@ -4,6 +4,7 @@ Tower defense potret untuk HP. "Tower"-nya adalah karakter yang bergerak sendiri
 
 Buka `index.html` di browser. Tidak ada langkah build.
 
+Permainan dimulai tanpa karakter. Semua kelas berbiaya 75 emas (`COST` di `src/sim.js`) dan emas awal 150, pas untuk dua karakter.
 Maksimal 4 karakter. Jarak dekat ditempatkan bebas di area depan; jarak jauh hanya di tiga panggung (kiri, tengah, kanan) dan tidak pernah bergerak.
 Batas maju (`advance`) adalah jarak terjauh dari gerbang yang boleh didatangi karakter jarak dekat; jarak gerbang ke tepi atas sekitar 646. Ke samping bebas.
 Karakter jarak dekat hanya bergerak saat ada musuh yang bisa dipukul di dalam batas itu, dan kembali ke pos setelah gelombang selesai.

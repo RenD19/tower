@@ -1,6 +1,8 @@
 const test = require('node:test'), assert = require('node:assert');
 const Sim = require('../src/sim.js'), play = require('./bot.js');
 const run = (S, sec, each) => { for (let i = 0; i < sec * 60; i++) { Sim.step(S, 1 / 60); each && each(); } };
+// Permainan dengan Guardian di depan dan Archer di panggung tengah.
+const duo = seed => { const S = Sim.create(seed); Sim.buy(S, 'ksatria', 255, 380); Sim.buy(S, 'pemanah', Sim.SLOTS[1].x, Sim.SLOTS[1].y); return S; };
 // Arena dengan satu karakter; gelombang dibuat tidak pernah selesai supaya fase tetap 'wave'.
 function arena(type, x = 180, y = 500) {
   const S = Sim.create(1); S.heroes = []; S.gold = 999;
@@ -33,7 +35,7 @@ test('Karakter jarak jauh hanya bisa di tiga panggung, satu per panggung', () =>
   assert.ok(Sim.buy(S, 'ksatria', 255, 400)); assert.equal(Sim.buy(S, 'pemburu', 100, 300), null); // maksimal 4
 });
 test('Karakter jarak jauh tidak pernah bergerak saat gelombang, dan hanya bisa pindah di antaranya', () => {
-  const S = Sim.create(2); S.gold = 9999; S.base = 9999; Sim.buy(S, 'penyihir', 90, 575); Sim.buy(S, 'ksatria', 100, 400);
+  const S = duo(2); S.gold = 9999; S.base = 9999; Sim.buy(S, 'penyihir', 90, 575); Sim.buy(S, 'ksatria', 100, 400);
   while (S.wave < 5 || S.phase !== 'prep') {
     if (S.phase === 'prep') Sim.startWave(S);
     Sim.step(S, 1 / 60);
@@ -75,7 +77,7 @@ test('Tarikan lepas saat karakter pingsan, lalu musuh lanjut ke gerbang', () => 
   h.hp = 1; run(S, 2); assert.ok(h.ko); assert.equal(e.held, 0); const y = e.y; run(S, 1); assert.ok(e.y > y);
 });
 test('Simpanan lama memakai HP kelas yang baru', () => {
-  const S = Sim.create(1); S.heroes[0].hp = 75; S.heroes[0].maxHp = 150; Sim.refresh(S);
+  const S = duo(1); S.heroes[0].hp = 75; S.heroes[0].maxHp = 150; Sim.refresh(S);
   assert.equal(S.heroes[0].maxHp, Sim.HEROES.ksatria.hp); assert.equal(S.heroes[0].hp, Sim.HEROES.ksatria.hp / 2);
 });
 test('Fighter menunggu sampai musuh melewati garisnya, lalu mengejar HP terbesar', () => {
@@ -93,7 +95,7 @@ test('Pemburu kembali ke pos saat HP rendah lalu pulih', () => {
   run(S, 6); assert.ok(!h.retreat);
 });
 test('Tidak ada karakter yang melewati batas majunya selama 10 gelombang', () => {
-  const S = Sim.create(3); S.gold = 9999; S.base = 9999;
+  const S = duo(3); S.gold = 9999; S.base = 9999;
   for (const [t, x, y] of [['pemburu', 90, 300], ['penyihir', 90, 575]]) assert.ok(Sim.buy(S, t, x, y));
   const top = {};
   while (S.phase !== 'won') {
@@ -137,7 +139,7 @@ test('Kelelawar menyerang semua kelas; jarak dekat hanya bisa membalas, tidak me
   for (const type of ['ksatria', 'pemburu']) { const { S, h } = arena(type, 60, 480); Sim.spawn(S, 'kelelawar', 400, 400); run(S, 3); assert.equal(h.x, 60); assert.equal(S.enemies[0].hp, S.enemies[0].maxHp); }
 });
 test('State bisa disimpan sebagai JSON di tengah gelombang', () => {
-  const a = Sim.create(5); Sim.startWave(a); run(a, 12);
+  const a = duo(5); Sim.startWave(a); run(a, 12);
   const b = JSON.parse(JSON.stringify(a)); run(a, 5); run(b, 5); assert.deepEqual(a, b);
 });
 // ---- Mekanisme tempur ----
@@ -183,7 +185,17 @@ test('Setiap efek kelas dan musuh benar-benar muncul dalam pertarungan', () => {
 });
 test('Simpanan dengan aturan deploy lama: emas kembali dan tim diulang', () => {
   const S = Sim.create(1); S.v = 2; S.gold = 10; S.wave = 4; S.heroes = Array.from({ length: 7 }, (_, i) => ({ type: 'pemanah', level: 2, spent: 95, x: 50 * i, y: 400 }));
-  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 2); assert.equal(S.wave, 4); assert.equal(S.v, 7);
+  Sim.refresh(S); assert.equal(S.gold, 10 + 7 * 95); assert.equal(S.heroes.length, 0); assert.equal(S.wave, 4); assert.equal(S.v, 8);
+});
+test('Mulai tanpa karakter, biaya semua kelas sama, dan emas awal pas untuk dua', () => {
+  const S = Sim.create(1); assert.equal(S.heroes.length, 0);
+  assert.equal(new Set(Object.values(Sim.HEROES).map(h => h.cost)).size, 1);
+  assert.ok(Sim.buy(S, 'ksatria', 255, 380)); assert.ok(Sim.buy(S, 'penyihir', 255, 575)); assert.equal(S.gold, 0); assert.equal(Sim.buy(S, 'pemburu', 100, 380), null);
+});
+test('Simpanan versi 7: yang belum mulai memakai awal baru, yang sudah berjalan tetap', () => {
+  const a = duo(1); a.v = 7; a.gold = 80; Sim.refresh(a); assert.deepEqual([a.heroes.length, a.gold, a.v], [0, Sim.COST * 2, 8]);
+  const b = duo(1); b.v = 7; b.wave = 3; b.gold = 20; b.heroes[0].free = true; b.heroes[0].spent = 0; b.heroes[1].spent = 50;
+  Sim.refresh(b); assert.deepEqual([b.heroes.length, b.gold, b.heroes[0].spent, b.heroes[1].spent], [2, 20, 0, Sim.COST]);
 });
 // ---- Skill tree ----
 const SkillTree = require('../src/skilltree.js');
@@ -266,7 +278,7 @@ Trigger: every 12 seconds`);
   assert.deepEqual(en, id);
 });
 test('Sub class: hanya milik kelasnya, sekali pilih, dan tidak boleh sama dalam satu tim', () => {
-  const S = Sim.create(1); S.gold = 9999; const [k, a] = S.heroes;
+  const S = duo(1); S.gold = 9999; const [k, a] = S.heroes;
   assert.equal(Sim.learn(S, k.id, 'A1'), false); // belum punya sub class, belum ada pohon
   assert.equal(Sim.chooseSub(S, k.id, 'warrior'), false);
   assert.ok(Sim.chooseSub(S, k.id, 'commander')); assert.equal(k.maxHp, 253); assert.equal(k.hp, 253); assert.equal(Sim.pullMax(k), 8);
@@ -303,8 +315,8 @@ test('Buff tarikan menambah tarikan sementara', () => {
   const { S, h } = arena('ksatria'); Sim.addEffect(h, { k: 'pull', v: 3, t: 1 }); assert.equal(Sim.pullMax(h), 11); run(S, 1.1); assert.equal(Sim.pullMax(h), 8);
 });
 test('Simpanan sebelum sub class: emas skill kembali dan karakter berlebih dijual penuh', () => {
-  const S = Sim.create(1); S.v = 4; S.gold = 0; for (const h of S.heroes) delete h.sub;
-  const a = S.heroes[1]; a.skills = { A1: 2 }; a.spent = 80;
+  const S = duo(1); S.v = 4; S.wave = 1; S.gold = 0; for (const h of S.heroes) delete h.sub;
+  const a = S.heroes[1]; a.free = true; a.skills = { A1: 2 }; a.spent = 80;
   S.heroes.push({ ...a, id: 91, free: false, skills: {}, spent: 50, px: 90, x: 90 }, { ...a, id: 92, free: false, skills: {}, spent: 50, px: 420, x: 420 });
   Sim.refresh(S); assert.equal(S.heroes.length, 3); assert.equal(S.gold, 130); assert.ok(S.heroes.every(h => h.sub === '' && !Object.keys(h.skills).length));
 });
@@ -565,7 +577,7 @@ test('Panggilan ikut tersimpan di tengah gelombang dan hasilnya sama setelah dim
   const { S } = guard('abyss lord', { C2: 2 }); run(S, 1); const b = JSON.parse(JSON.stringify(S)); run(S, 4); run(b, 4); assert.deepEqual(JSON.parse(JSON.stringify(S)), JSON.parse(JSON.stringify(b)));
 });
 test('Keseimbangan: campuran menang, satu jenis jarak dekat kalah', () => {
-  const mix = [1, 2, 3].map(s => play(['penyihir', 'pemburu'], s).phase);
+  const mix = [1, 2, 3].map(s => play(['ksatria', 'pemanah', 'penyihir', 'pemburu'], s).phase);
   assert.ok(mix.filter(p => p === 'won').length >= 2);
-  assert.equal(play(['pemburu', 'pemburu'], 1).phase, 'lost');
+  assert.equal(play(['ksatria', 'pemanah', 'pemburu', 'pemburu'], 1).phase, 'lost');
 });

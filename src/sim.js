@@ -31,27 +31,28 @@
   // advance (jarak dekat): jarak terjauh dari gerbang yang boleh didatangi. Ke samping selalu bebas.
   // engage: musuh baru dikejar setelah jaraknya ke gerbang tinggal segini. Setelah itu geraknya bebas.
   // Jarak jauh tidak punya advance karena tidak pernah meninggalkan panggungnya.
+  const COST = 75; // biaya deploy, sama untuk semua kelas; emas awal pas untuk dua karakter
   const HEROES = {
     ksatria: {
-      name: 'Guardian', kind: 'melee', cost: 60, hp: 220, dmg: 11, aspd: 1.25, dodge: 0.05, crit: 0.1, critDmg: 1.5,
+      name: 'Guardian', kind: 'melee', cost: COST, hp: 220, dmg: 11, aspd: 1.25, dodge: 0.05, crit: 0.1, critDmg: 1.5,
       speed: 70, reach: 28, pull: 8, advance: 400, inflict: { k: 'atk', v: -0.25, t: 3 },
       rule: 'Tank. Intercepts the lead enemy within its advance limit and draws the most aggro.',
       skill: 'Hits lower enemy atk by 25% for 3s.',
     },
     pemburu: {
-      name: 'Fighter', kind: 'melee', cost: 90, hp: 130, dmg: 26, aspd: 1, dodge: 0.15, crit: 0.25, critDmg: 2,
+      name: 'Fighter', kind: 'melee', cost: COST, hp: 130, dmg: 26, aspd: 1, dodge: 0.15, crit: 0.25, critDmg: 2,
       speed: 88, reach: 30, pull: 4, advance: Infinity, engage: 400, onCrit: { k: 'aspd', v: 0.4, t: 3 },
       rule: 'Waits until enemies cross its engage line, then chases the one with the most HP. Recovers at its post when HP drops below 35%.',
       skill: 'Each crit raises its own aspd by 40% for 3s.',
     },
     pemanah: {
-      name: 'Archer', kind: 'range', cost: 50, hp: 70, dmg: 9, aspd: 1.35, dodge: 0.2, crit: 0.2, critDmg: 1.8,
+      name: 'Archer', kind: 'range', cost: COST, hp: 70, dmg: 9, aspd: 1.35, dodge: 0.2, crit: 0.2, critDmg: 1.8,
       speed: 74, range: 420, pull: 2, targets: 1, killHeal: 0, inflict: { k: 'aspd', v: -0.25, t: 2 },
       rule: 'Holds its platform and shoots the enemies closest to the gate.',
       skill: 'Arrows lower enemy aspd by 25% for 2s.',
     },
     penyihir: {
-      name: 'Mage', kind: 'range', cost: 100, hp: 55, dmg: 21, aspd: 0.53, dodge: 0.1, crit: 0.1, critDmg: 1.5,
+      name: 'Mage', kind: 'range', cost: COST, hp: 55, dmg: 21, aspd: 0.53, dodge: 0.1, crit: 0.1, critDmg: 1.5,
       speed: 58, range: 340, splash: 46, magic: true, pull: 2, targets: 1,
       inflict: { k: 'taken', v: 0.25, t: 4 }, ward: { k: 'taken', v: -0.2, t: 4 },
       rule: 'Holds its platform. Blasts the densest crowd and ignores armor.',
@@ -174,19 +175,13 @@
   const sellValue = h => Math.round(h.spent * 0.6);
 
   function create(seed) {
-    const S = { v: 7, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: 20, gold: 80, kills: 0, heroes: [], enemies: [], minions: [], shots: [], fx: [], queue: [] };
-    starters(S);
+    const S = { v: 8, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: 20, gold: COST * 2, kills: 0, heroes: [], enemies: [], minions: [], shots: [], fx: [], queue: [] };
     return S;
   }
 
-  function starters(S) {
-    addHero(S, 'ksatria', 255, 380, 0);
-    addHero(S, 'pemanah', SLOTS[1].x, SLOTS[1].y, 0);
-  }
   function addHero(S, type, x, y, paid) {
     const hp = HEROES[type].hp;
     const h = { id: S.id++, type, sub: '', skills: {}, timers: {}, spent: paid, x, y, px: x, py: y, hp, maxHp: hp, cool: 0, ko: 0, retreat: false, target: 0, act: 'Guarding', face: 1, swing: 0, hurt: 0, walk: 0 };
-    if (!paid) h.free = true;
     S.heroes.push(h);
     return h;
   }
@@ -245,16 +240,17 @@
 
   // Menyamakan simpanan lama dengan angka kelas yang sekarang.
   function refresh(S) {
-    if (S.v < 4) { // sebelum skill tree: kembalikan semua emas dan mulai lagi dengan dua karakter awal
-      S.gold += S.heroes.reduce((n, h) => n + h.spent, 0);
+    if (S.v < 8 && S.wave === 0) return Object.assign(S, create(S.seed)); // belum mulai: pakai awal permainan yang baru
+    if (S.v < 4) { // sebelum skill tree: kembalikan semua emas, cukup untuk dua karakter
+      S.gold = Math.max(COST * 2, S.gold + S.heroes.reduce((n, h) => n + h.spent, 0));
       S.heroes = []; S.enemies = []; S.shots = []; S.fx = []; S.v = 5;
-      starters(S);
     }
     if (S.v < 5) { // sebelum ada sub class: karakter yang melebihi jatah kelasnya dijual dengan harga penuh
       for (const h of [...S.heroes].reverse()) if (S.heroes.filter(o => o.type === h.type).length > subsOf(h.type).length) { S.gold += h.spent; S.heroes = S.heroes.filter(o => o !== h); }
       S.v = 5;
     }
-    S.v = 7; S.minions = S.minions || [];
+    if (S.v < 8) for (const h of S.heroes) if (!h.free) h.spent += COST - { ksatria: 60, pemburu: 90, pemanah: 50, penyihir: 100 }[h.type]; // dulu biaya tiap kelas berbeda
+    S.v = 8; S.minions = S.minions || [];
     for (const h of S.heroes) {
       if (!SUBS[h.sub]) h.sub = '';
       // Skill yang sudah tidak ada di pohon dihapus dan seluruh emas skill-nya dikembalikan.
@@ -1245,7 +1241,7 @@
     }
   }
 
-  const Sim = { W, H, GATE, MAX_HEROES, POINT, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, SPECIAL, cooldown, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { W, H, GATE, MAX_HEROES, POINT, COST, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, SPECIAL, cooldown, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);
