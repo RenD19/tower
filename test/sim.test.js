@@ -506,24 +506,25 @@ test('Bonus Mage: jangkauan datar, target, HP, regen, dan penyembuhan', () => {
   const o = mage('druid', {}, []); o.h.hp = 20; run(o.S, 10); near(o.h.hp, 20 + 0.02 * o.h.maxHp, 0.05);
   const a = mage('archmage', {}, [[255, 400], [150, 300]]); run(a.S, 1.2); assert.equal(hurt(a), 2);
 });
-test('Pyromancer: aspd -30%, luas ledakan 2x, semua yang kena mendapat dmg penuh, ditambah Great Fireball', () => {
-  const d = Sim.def({ type: 'penyihir', sub: 'pyromancer', skills: {} }); near(d.aspd, 0.53 * 0.7, 1e-9); near((d.splash / Sim.HEROES.penyihir.splash) ** 2, 2, 0.02);
+test('Pyromancer: aspd -50%, luas ledakan 2x, semua yang kena mendapat dmg penuh, ditambah Great Fireball', () => {
+  const d = Sim.def({ type: 'penyihir', sub: 'pyromancer', skills: {} }); near(d.aspd, 0.53 * 0.5, 1e-9); near((d.splash / Sim.HEROES.penyihir.splash) ** 2, 2, 0.02);
   for (const [skills, part] of [[{}, 1], [{ B1: 1 }, 1.5], [{ B1: 2 }, 2]]) {
     const o = mage('pyromancer', skills, [[255, 400], [315, 400], [410, 400]]); o.h.fx = [{ k: 'crit', v: -1, t: 99 }]; run(o.S, 0.9);
     assert.deepEqual(o.e.map(e => Math.abs(lostHp(e) - 24.15 * part) <= 1), [true, true, false]);
   }
 });
-test('Flame Lance: 4 level, nilai terakhir dipakai untuk level sisanya', () => {
-  const s = Sim.tree({ sub: 'pyromancer' }).byId.A2; assert.equal(s.max, 4);
+test('Flame Lance: pasif, 60% tiap serangan, tombaknya tambahan, dan 4 level', () => {
+  const s = Sim.tree({ sub: 'pyromancer' }).byId.A2; assert.equal(s.max, 4); assert.equal(s.active, false);
+  const swing = o => { o.h.cool = 0; o.S.shots = []; run(o.S, 0.02); return o.S.shots.filter(s => s.k === 'api'); };
   for (const [level, count, pierce, dmg] of [[1, 3, 3, 0.8], [2, 5, 3, 1.2], [3, 5, 5, 1.2], [4, 5, 7, 1.2]]) {
-    const o = mage('pyromancer', { A2: level }, pack); for (let i = 0; i < 20 && !o.h.casts; i++) { o.h.cool = 0; o.S.shots = []; run(o.S, 0.02); }
-    const l = o.S.shots.filter(s => s.k === 'api'); assert.equal(l.length, count); assert.ok(l.every(s => s.max === pierce)); near(l[0].a.dmg, 24.15 * dmg, 0.01);
+    const o = mage('pyromancer', { A2: level }, pack); let l = []; for (let i = 0; i < 30 && !l.length; i++) l = swing(o);
+    assert.equal(l.length, count); assert.equal(o.S.shots.length, count + 1); assert.ok(l.every(s => s.max === pierce)); near(l[0].a.dmg, 24.15 * dmg, 0.01);
+    assert.equal(new Set(l.map(s => s.dx.toFixed(3))).size, count);
   }
+  const o = mage('pyromancer', { A2: 1 }); let n = 0; for (let i = 0; i < 500; i++) if (swing(o).length) n++; near(n / 500, 0.6, 0.07);
 });
 test('Pyromancer: terbakar, tombak api, ledakan, ledakan berantai, hujan bola api, dan pingsan', () => {
   let o = mage('pyromancer', { A1: 2 }), burnt = false; run(o.S, 20, () => { burnt = burnt || !!o.e[0].burn; }); assert.ok(burnt);
-  o = mage('pyromancer', { A2: 1 }, pack); for (let i = 0; i < 20 && !o.h.casts; i++) { o.h.cool = 0; o.S.shots = []; run(o.S, 0.02); } const lances = o.S.shots.filter(s => s.k === 'api'); assert.equal(lances.length, 3); assert.ok(lances.every(s => s.max === 3)); assert.equal(new Set(lances.map(s => s.dx.toFixed(3))).size, 3);
-  const five = mage('pyromancer', { A2: 2 }); for (let i = 0; i < 20 && !five.h.casts; i++) { five.h.cool = 0; five.S.shots = []; run(five.S, 0.02); } assert.equal(new Set(five.S.shots.filter(s => s.k === 'api').map(s => s.dx.toFixed(3))).size, 5);
   o = mage('pyromancer', { B2: 1 }, [[255, 400], [310, 400]]); o.e[0].hp = 1; o.e[0].fx = []; run(o.S, 1.2); assert.equal(o.h.casts.B2, 1); assert.equal(Sim.blocked({ gold: 1e4 }, { ...o.h, skills: { A1: 1, A2: 1, B1: 1 } }, 'B2'), '');
   o = mage('pyromancer', { C2: 2 }, pack); run(o.S, 0.02); assert.equal(o.S.shots.length, 6);
   o = mage('pyromancer', { D2: 2 }, pack); o.e.forEach(e => { e.fx = [{ k: 'root', v: -1, t: 99, id: 'uji' }]; }); run(o.S, 0.05); assert.ok(o.e[0].fx.some(f => f.k === 'stun')); assert.ok(lostHp(o.e[0]) >= Math.floor(21 * 1.15 * 3.75));

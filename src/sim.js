@@ -480,6 +480,13 @@
   }
   const line = (h, foe, a, more) => { const y = h.y - 24, l = Math.hypot(foe.x - h.x, foe.y - y) || 1; return { x: h.x, y, dx: (foe.x - h.x) / l, dy: (foe.y - y) / l, a, seen: [], ...more }; };
   const zone = (S, o) => { (S.fires = S.fires || []).push({ next: 0.1, ...o }); return true; };
+  function flameLances(S, h, p, foe) { // tiap tombak ke arah yang berbeda; kalau musuhnya kurang, sisanya menyebar di sekitar sasaran
+    const angle = e => Math.atan2(e.y - h.y + 24, e.x - h.x), dirs = [angle(foe)];
+    const open = a => dirs.length < p.count && dirs.every(b => Math.abs(a - b) > 0.1);
+    for (const e of seenBy(S, h).sort((a, b) => b.y - a.y)) if (open(angle(e))) dirs.push(angle(e));
+    for (let i = 1; dirs.length < p.count; i++) for (const a of [dirs[0] + i * 0.16, dirs[0] - i * 0.16]) if (open(a)) dirs.push(a);
+    for (const a of dirs) S.shots.push(line(h, { x: h.x + Math.cos(a) * 99, y: h.y - 24 + Math.sin(a) * 99 }, skillHit(h, p.dmg), { k: 'api', w: 14, v: 420, max: p.pierce }));
+  }
   function cast1(S, h, d, targets) { // satu serangan Mage
     const c = d.codes;
     if (c.deathFocus) {
@@ -494,6 +501,7 @@
       ...(c.brittle && { shatter: { count: c.brittle.count, a: skillHit(h, c.brittle.dmg) } }),
     }));
     if (c.doubleCharge && rand(S) < c.doubleCharge.chance) S.shots.push(bolt(h, targets[0], skillHit(h, c.doubleCharge.dmg * boost), { ...blast(d), v: 260 }));
+    if (c.flameLance && rand(S) < c.flameLance.chance) flameLances(S, h, c.flameLance, targets[0]);
     if (c.extraMissiles) { const near = seenBy(S, h).sort((a, b) => dist(a, targets[0]) - dist(b, targets[0])); for (let i = 0; i < c.extraMissiles.count; i++) S.shots.push(missile(h, near[i % near.length], skillHit(h, c.extraMissiles.dmg), i)); }
     if (c.wildSeed) {
       h.swings = (h.swings || 0) + 1;
@@ -728,14 +736,6 @@
       return true;
     },
     // ---- Mage ----
-    flameLance(S, h, p, foe) { // tiap tombak ke arah yang berbeda; kalau musuhnya kurang, sisanya menyebar di sekitar sasaran
-      const angle = e => Math.atan2(e.y - h.y + 24, e.x - h.x), dirs = [angle(foe)];
-      const open = a => dirs.length < p.count && dirs.every(b => Math.abs(a - b) > 0.1);
-      for (const e of seenBy(S, h).sort((a, b) => b.y - a.y)) if (open(angle(e))) dirs.push(angle(e));
-      for (let i = 1; dirs.length < p.count; i++) for (const a of [dirs[0] + i * 0.16, dirs[0] - i * 0.16]) if (open(a)) dirs.push(a);
-      for (const a of dirs) S.shots.push(line(h, { x: h.x + Math.cos(a) * 99, y: h.y - 24 + Math.sin(a) * 99 }, power(h, p), { k: 'api', w: 14, v: 420, max: p.pierce }));
-      return true;
-    },
     chainExplosion: (S, h, p, foe) => strike(S, h, foe, p.radius, p, '#ff8a3c'),
     fireballRain(S, h, p) {
       const list = randomFoes(S, h, p.count);
