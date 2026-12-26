@@ -23,6 +23,12 @@
   <button id="start">Mulai</button>
   <div id="dialog" role="dialog" aria-labelledby="dtitle" hidden>
     <h1 id="dtitle"></h1><p id="dtext"></p>
+    <div id="legend">
+      <canvas width="120" height="60" data-k="atk"></canvas><span>Atk naik atau turun</span>
+      <canvas width="120" height="60" data-k="aspd"></canvas><span>Aspd naik atau turun</span>
+      <canvas width="120" height="60" data-k="taken"></canvas><span>Dmg diterima berkurang atau bertambah</span>
+      <small>Hijau berarti buff, merah berarti debuff.</small>
+    </div>
     <button id="dmain"></button><button id="dalt" class="plain">Ulang dari awal</button>
   </div>
 </main>
@@ -31,6 +37,7 @@
   <div id="detail" hidden>
     <div class="who"><b id="hname"></b><span id="hact"></span></div>
     <p id="hstat"></p>
+    <p id="hbattle"><span id="satk"></span><span id="saspd"></span><span id="scrit"></span><span id="sdodge"></span><span id="staken"></span></p>
     <p id="hrule"></p>
     <div class="acts">
       <button id="up"></button><button id="move">Pindah pos</button><button id="sell"></button><button id="close" class="plain">Tutup</button>

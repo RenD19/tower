@@ -32,16 +32,21 @@
     };
   });
 
+  document.querySelectorAll('#legend canvas').forEach(el => {
+    const g = el.getContext('2d'); g.setTransform(3, 0, 0, 3, 0, 0);
+    Render.drawIcon(g, 10, 10, el.dataset.k, true); Render.drawIcon(g, 30, 10, el.dataset.k, false);
+  });
+
   const say = (s, sec = 4) => { note = s; noteT = sec; };
   const put = (id, s) => { const e = $(id); if (e.textContent !== String(s)) e.textContent = s; };
 
   function save() { try { S.phase === 'prep' ? localStorage.setItem(KEY, JSON.stringify(S)) : /won|lost/.test(S.phase) && localStorage.removeItem(KEY); } catch {} }
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 && s.phase === 'prep' ? s : null; } catch { return null; } }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && (s.v === 1 || s.v === 2) && s.phase === 'prep' ? s : null; } catch { return null; } }
   function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = false; note = ''; $('dialog').hidden = true; save(); }
 
   function dialog(title, text, main, alt) {
     put('dtitle', title); put('dtext', text); put('dmain', main);
-    $('dalt').hidden = !alt; $('dialog').hidden = false; $('dmain').focus();
+    $('dalt').hidden = $('legend').hidden = !alt; $('dialog').hidden = false; $('dmain').focus();
   }
   $('dmain').onclick = () => { if (over) reset(); else { paused = false; $('dialog').hidden = true; } };
   $('dalt').onclick = reset;
@@ -78,7 +83,7 @@
     if (paused || over) return;
     const { x, y } = point(ev);
     if (ui.place) {
-      if (Sim.buy(S, ui.place, x, y)) { say(HEROES[ui.place].name + ' siap. Ketuk karakter untuk melihat aturannya.'); ui.place = null; save(); }
+      if (Sim.buy(S, ui.place, x, y)) { say(HEROES[ui.place].name + ' siap. Ketuk karakter untuk melihat angkanya.'); ui.place = null; save(); }
       else say(S.gold < HEROES[ui.place].cost ? 'Emas belum cukup.' : 'Tidak bisa di situ. Pilih tempat kosong di dalam garis putus-putus.');
       return;
     }
@@ -87,11 +92,22 @@
     }
   });
   function pick({ x, y }) {
-    let near = null, nd = 30;
-    for (const h of S.heroes) { const d = h.ko ? Math.hypot(h.px - x, h.py - y) : Math.hypot(h.x - x, h.y - 14 - y); if (d < nd) { nd = d; near = h; } }
+    let near = null, nd = 40;
+    for (const h of S.heroes) { const d = h.ko ? Math.hypot(h.px - x, h.py - y) : Math.hypot(h.x - x, h.y - 18 - y); if (d < nd) { nd = d; near = h; } }
     ui.sel = near ? near.id : 0;
   }
 
+  const num = (n, d) => n.toFixed(d).replace('.', ',');
+  // Angka tempur saat ini: hijau kalau sedang terbantu buff, merah kalau terkena debuff.
+  function battle(h) {
+    const d = HEROES[h.type], atk = Sim.mult(h, 'atk'), aspd = Sim.mult(h, 'aspd'), taken = Sim.mult(h, 'taken');
+    const set = (id, s, m) => { put(id, s); $(id).className = Math.abs(m) < 0.001 ? '' : m > 0 ? 'good' : 'bad'; };
+    set('satk', 'Atk ' + Math.round(Sim.stats(h.type, h.level).dmg * atk), atk - 1);
+    set('saspd', 'Aspd ' + num(d.aspd * aspd, 2), aspd - 1);
+    set('scrit', `Crit ${Math.round(d.crit * 100)}% x${num(d.critDmg, 1)}`, 0);
+    set('sdodge', `Dodge ${Math.round(d.dodge * 100)}%`, 0);
+    set('staken', Math.abs(taken - 1) < 0.001 ? '' : `Dmg diterima ${Math.round(taken * 100)}%`, 1 - taken);
+  }
   const reachText = t => HEROES[t].advance === Infinity ? 'gerak bebas' : 'batas maju ' + HEROES[t].advance;
   function hud() {
     put('base', S.base); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('speed', speed + 'x');
@@ -99,8 +115,8 @@
     $('detail').hidden = !h || !!ui.place; $('cards').hidden = !$('detail').hidden;
     if (h) {
       const c = Sim.upgradeCost(h);
-      put('hname', `${HEROES[h.type].name} Lv ${h.level}`); put('hact', h.act); put('hrule', HEROES[h.type].rule);
-      put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, menarik ${Sim.pulledBy(S, h)}/${HEROES[h.type].pull} musuh, ${reachText(h.type)}`);
+      put('hname', `${HEROES[h.type].name} Lv ${h.level}`); put('hact', h.act); put('hrule', HEROES[h.type].skill); battle(h);
+      put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, tarikan ${Sim.pulledBy(S, h)}/${HEROES[h.type].pull}, ${reachText(h.type)}`);
       put('up', c ? `Naik level ${c}` : 'Level maks'); $('up').disabled = !c || S.gold < c;
       put('sell', `Jual ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Batal' : 'Pindah pos');
     }

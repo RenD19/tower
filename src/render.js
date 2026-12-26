@@ -97,18 +97,18 @@ const Render = (() => {
     let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let y = 0; y < H; y += 60) { c.fillStyle = '#8bbd57'; c.fillRect(L, y, R - L, 30); }
     // jalan tanah lebar dari hutan ke gerbang
-    poly([[70, T], [290, T], [312, 120], [296, 260], [318, 380], [300, B], [60, B], [42, 380], [64, 260], [48, 120]], '#e3c083');
-    for (let i = 0; i < 46; i++) dot(75 + rnd() * 210, 70 + rnd() * 360, 2 + rnd() * 4, 1.2 + rnd() * 1.6, '#cfa665');
-    for (let i = 0; i < 150; i++) {
+    poly([[95, T], [415, T], [448, 170], [422, 370], [456, 545], [430, B], [80, B], [54, 545], [88, 370], [62, 170]], '#e3c083');
+    for (let i = 0; i < 80; i++) dot(105 + rnd() * 300, 80 + rnd() * 540, 2 + rnd() * 4, 1.2 + rnd() * 1.6, '#cfa665');
+    for (let i = 0; i < 220; i++) {
       const x = L + rnd() * (R - L), y = 40 + rnd() * (H - 60);
-      if (x > 36 && x < 324) continue;
+      if (x > 48 && x < 462) continue;
       if (rnd() > .25) stroke([[x - 3, y - 5], [x, y], [x + 3, y - 6]], '#5d9438', 1.6);
       else { dot(x, y, 2.6, null, rnd() > .5 ? '#fff3d6' : '#ff8f6b'); dot(x, y, 1, null, '#ffd35c'); }
     }
     // hutan di atas, tempat musuh muncul
     c.fillStyle = '#1d4a3a'; c.fillRect(L, T, R - L, -T + 6);
-    for (let row = 0; row < 2; row++) for (let x = L; x < R + 20; x += 27) {
-      const y = row * 15 + rnd() * 7, r = 17 + rnd() * 6;
+    for (let row = 0; row < 2; row++) for (let x = L; x < R + 20; x += 32) {
+      const y = row * 18 + rnd() * 8, r = 20 + rnd() * 7;
       dot(x, y + 5, r, r * .85, '#16382f'); dot(x, y, r, r * .85, row ? '#2f7350' : '#245c43'); dot(x - 5, y - 5, r * .4, r * .25, row ? '#449066' : '#2f7350');
     }
     // tembok dan gerbang markas
@@ -118,23 +118,34 @@ const Render = (() => {
     c.fillStyle = '#8d8174'; for (let x = L, i = 0; x < R; x += 24, i++) { c.fillRect(x, y + 13, 2, 11); c.fillRect(x + 12, y + 25, 2, 11); }
     c.fillRect(L, y + 12, R - L, 2); c.fillRect(L, y + 24, R - L, 2);
     for (let x = Math.floor(L / 24) * 24; x < R; x += 24) box(x + 3, y - 7, 15, 12, 2, '#d3c9ba', 1.6);
-    box(138, y - 14, 84, B - y + 30, 6, '#8a5328', 2.4);
-    for (let x = 152; x < 222; x += 14) stroke([[x, y - 12], [x, B]], '#5e3517', 2);
-    for (const x of [126, 214]) { box(x, y - 24, 20, B - y + 40, 4, '#d3c9ba', 2.2); poly([[x - 5, y - 24], [x + 10, y - 42], [x + 25, y - 24]], '#d9431f', 2.2); }
+    box(W / 2 - 50, y - 16, 100, B - y + 30, 6, '#8a5328', 2.4);
+    for (let x = W / 2 - 35; x < W / 2 + 45; x += 14) stroke([[x, y - 14], [x, B]], '#5e3517', 2);
+    for (const x of [W / 2 - 64, W / 2 + 44]) { box(x, y - 24, 20, B - y + 40, 4, '#d3c9ba', 2.2); poly([[x - 5, y - 24], [x + 10, y - 42], [x + 25, y - 24]], '#d9431f', 2.2); }
   }
 
-  const bar = (x, y, w, p, col) => { c.fillStyle = LINE; c.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); c.fillStyle = col; c.fillRect(x - w / 2, y, w * Math.max(0, p), 3); };
+  const bar = (x, y, w, p, col) => { c.fillStyle = LINE; c.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); c.fillStyle = col; c.fillRect(x - w / 2, y, w * Math.max(0, p), 4); };
   const shadow = (x, y, r) => dot(x, y, r, r * .38, 'rgba(43,29,46,.28)');
   const label = (s, x, y, size, col) => { c.font = `400 ${size}px "Lilita One",Nunito,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = LINE; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
+
+  // Ikon efek: hijau = buff, merah = debuff. Pedang = atk, kilat = aspd, perisai = dmg diterima.
+  function icon(x, y, k, good) {
+    c.save(); c.translate(x, y);
+    dot(0, 0, 8, 8, good ? '#2f9e44' : '#d0312d', 1.6);
+    if (k === 'atk') { stroke([[-3.2, 3.2], [3.4, -3.4]], '#fff', 2.2); stroke([[-3.6, -.2], [.2, 3.6]], '#fff', 1.6); }
+    else if (k === 'aspd') poly([[1.6, -5.4], [-3.6, .8], [-.4, .8], [-1.6, 5.4], [3.6, -1], [.4, -1]], '#fff');
+    else poly([[-4, -4], [0, -5.2], [4, -4], [3.4, 1.6], [0, 5], [-3.4, 1.6]], '#fff');
+    c.restore();
+  }
+  const drawIcon = (ctx, x, y, k, good) => { c = ctx; icon(x, y, k, good); };
 
   // Garis penuh = batas maju dari gerbang. Garis putus = jarak serang (batas maju + jangkauan). Lingkaran putus = jangkauan serangan dari titik at.
   function zone(type, at) {
     const y = Sim.limit(type), r = HEROES[type].range;
     c.fillStyle = 'rgba(255,255,255,.17)'; c.fillRect(-W, y, W * 3, GATE - y);
-    if (HEROES[type].advance < GATE) { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y); c.lineTo(W * 2, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label('Batas maju ' + HEROES[type].name, W / 2, y - 6, 13, '#fff'); }
+    if (HEROES[type].advance < GATE) { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y); c.lineTo(W * 2, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label('Batas maju ' + HEROES[type].name, W / 2, y - 7, 17, '#fff'); }
     if (r && y - r > 0) {
       c.setLineDash([9, 7]); c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y - r); c.lineTo(W * 2, y - r); c.strokeStyle = '#d9431f'; c.lineWidth = 2.5; c.stroke(); c.setLineDash([]);
-      label('Bergerak saat musuh lewat sini', W / 2, y - r + 16, 13, '#ffd35c');
+      label('Bergerak saat musuh lewat sini', W / 2, y - r + 20, 17, '#ffd35c');
     }
     if (r && at) { c.beginPath(); c.arc(at.x, at.y, r, 0, TAU); c.setLineDash([4, 6]); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.4; c.stroke(); c.setLineDash([]); }
   }
@@ -148,11 +159,11 @@ const Render = (() => {
       const y = Sim.postTop(type);
       zone(type, ui.at);
       c.setLineDash([7, 6]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(6, y, W - 12, GATE - 22 - y); c.setLineDash([]);
-      if (ui.at) dot(ui.at.x, ui.at.y, 13, 5.5, Sim.postOk(S, type, ui.at.x, ui.at.y, ui.moving ? ui.sel : 0) ? '#7ff06a' : '#ff6a3d', 1.6);
+      if (ui.at) dot(ui.at.x, ui.at.y, 16, 7, Sim.postOk(S, type, ui.at.x, ui.at.y, ui.moving ? ui.sel : 0) ? '#7ff06a' : '#ff6a3d', 1.6);
     }
     for (const h of S.heroes) { // penanda pos
       const on = h === sel;
-      c.beginPath(); c.ellipse(h.px, h.py, 13, 5.5, 0, 0, TAU); c.strokeStyle = on ? '#fff' : 'rgba(43,29,46,.4)'; c.lineWidth = on ? 2.4 : 1.5; c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.ellipse(h.px, h.py, 16, 7, 0, 0, TAU); c.strokeStyle = on ? '#fff' : 'rgba(43,29,46,.4)'; c.lineWidth = on ? 2.4 : 1.5; c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]);
     }
     if (sel) {
       if (!type) zone(sel.type, sel.ko ? null : sel);
@@ -162,10 +173,10 @@ const Render = (() => {
     }
     const all = [...S.heroes.filter(h => !h.ko).map(o => ({ o, hero: true })), ...S.enemies.map(o => ({ o }))].sort((a, b) => a.o.y - b.o.y);
     for (const { o, hero } of all) {
-      const r = hero ? 10 : ENEMIES[o.type].r;
+      const r = hero ? 12 : ENEMIES[o.type].r;
       shadow(o.x, o.y, r);
       c.save(); c.translate(o.x, o.y);
-      if (hero) { c.scale(o.face * 1.08, 1.08); if (o.act.startsWith('M') || o.act.startsWith('K')) c.translate(0, -Math.abs(Math.sin(o.walk)) * 1.5); }
+      if (hero) { c.scale(o.face * 1.32, 1.32); if (o.act.startsWith('M') || o.act.startsWith('K')) c.translate(0, -Math.abs(Math.sin(o.walk)) * 1.5); } else c.scale(1.2, 1.2);
       if (o.hurt > 0) c.translate(Math.sin(o.hurt * 90) * 1.6, 0);
       if (o.bite > 0) { // sentakan saat musuh memukul
         const h = S.heroes.find(h => h.id === o.held), l = h && Math.hypot(h.x - o.x, h.y - o.y);
@@ -174,29 +185,32 @@ const Render = (() => {
       sprite(c, o.type, o, S.t);
       c.restore();
       if (hero) {
-        const top = o.y - (o.type === 'penyihir' ? 53 : 43);
-        bar(o.x, top, 24, o.hp / o.maxHp, o.hp < o.maxHp * .35 ? '#ff6a3d' : '#7ff06a');
-        for (let i = 1; i < o.level; i++) dot(o.x - 4 + (i - 1) * 8, top - 6, 2.8, null, '#ffd35c', 1.2);
+        const top = o.y - (o.type === 'penyihir' ? 64 : 52);
+        bar(o.x, top, 30, o.hp / o.maxHp, o.hp < o.maxHp * .35 ? '#ff6a3d' : '#7ff06a');
+        for (let i = 1; i < o.level; i++) dot(o.x + 21 + (i - 1) * 8, top + 2, 3.2, null, '#ffd35c', 1.2);
       } else {
-        const top = o.y - (o.type === 'raja' ? 68 : r * 2 + 16);
+        const top = o.y - (o.type === 'raja' ? 82 : r * 2 + 19);
         if (o.hp < o.maxHp) bar(o.x, top, Math.max(18, r * 2), o.hp / o.maxHp, '#ff5fa8');
-        if (o.held) label('!', o.x, top - 3, 14, '#ff8a3c'); // sedang tertarik ke karakter
+        if (o.held) label('!', o.x + r + 6, top + 8, 18, '#ff8a3c'); // sedang tertarik ke karakter
       }
+      const top = o.y - (hero ? (o.type === 'penyihir' ? 64 : 52) : (o.type === 'raja' ? 82 : r * 2 + 19));
+      (o.fx || []).forEach((f, i, all) => icon(o.x + (i - (all.length - 1) / 2) * 17, top - 11, f.k, Sim.isBuff(f)));
     }
-    for (const h of S.heroes) if (h.ko) { shadow(h.px, h.py, 9); label(Math.ceil(h.ko), h.px, h.py + 5, 17, '#fff'); }
+    for (const h of S.heroes) if (h.ko) { shadow(h.px, h.py, 9); label(Math.ceil(h.ko), h.px, h.py + 6, 22, '#fff'); }
     for (const s of S.shots) {
-      if (s.k === 'panah') { const x = Math.cos(s.a || 0) * 6, y = Math.sin(s.a || 0) * 6; stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], LINE, 3.4); stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], '#fff3d6', 1.6); }
+      if (s.k === 'panah') { const x = Math.cos(s.dir || 0) * 7, y = Math.sin(s.dir || 0) * 7; stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], LINE, 3.4); stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], '#fff3d6', 1.6); }
       else if (s.k === 'sihir') { dot(s.x, s.y, 7, null, 'rgba(95,240,224,.5)'); dot(s.x, s.y, 4.2, null, '#5ff0e0', 1.6); }
       else dot(s.x, s.y, 4.5, null, '#8f8a86', 1.6);
     }
     for (const f of S.fx) {
       const p = f.t / .6; c.globalAlpha = 1 - p;
-      if (f.k === 'num') label(f.n, f.x, f.y - p * 14, 12, '#fff');
-      else if (f.k === 'leak') label('-' + f.n, f.x, f.y - 14 - p * 18, 24, '#ff8a6b');
+      if (f.k === 'num') label(f.crit ? f.n + '!' : f.n, f.x, f.y - p * 18, f.crit ? 25 : 15, f.foe ? '#ff8a6b' : f.crit ? '#ffd35c' : '#fff');
+      else if (f.k === 'dodge') label('Dodge', f.x, f.y - p * 18, 16, '#bfe9ff');
+      else if (f.k === 'leak') label('-' + f.n, f.x, f.y - 14 - p * 18, 30, '#ff8a6b');
       else if (f.k === 'boom') { dot(f.x, f.y, f.r * (.5 + p * .5), null, 'rgba(95,240,224,.55)'); c.strokeStyle = '#0f8f8a'; c.lineWidth = 2.5; c.stroke(); }
       else for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; dot(f.x + Math.cos(a) * f.r * (.5 + p * 1.5), f.y - 8 + Math.sin(a) * f.r * (.5 + p * 1.2), 4 * (1 - p) + 1, null, '#fff3d6'); }
       c.globalAlpha = 1;
     }
   }
-  return { background, frame, sprite };
+  return { background, frame, sprite, drawIcon };
 })();

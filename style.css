@@ -24,8 +24,10 @@ canvas{display:block}
 main{overflow:hidden}
 #dialog h1{margin:0;font:400 34px/1.05 "Lilita One",Nunito,sans-serif}
 #dialog p{margin:0 0 6px}
-footer{padding:8px 8px 10px}
+footer{position:relative;height:150px;padding:8px 8px 10px}
 footer>div{height:132px}
+/* Panel tumbuh ke atas menutupi tembok, supaya ukuran lapangan tidak berubah. */
+footer>#detail{position:absolute;bottom:0;left:0;right:0;height:auto;min-height:150px;padding:8px 8px 10px;gap:5px;background:var(--deep);border-radius:14px 14px 0 0}
 #cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 .card{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:5px 2px 7px;background:var(--cream);color:var(--ink);border-radius:14px;font-size:14px;line-height:1.1}
 .card canvas{width:54px;height:50px}
@@ -38,6 +40,11 @@ footer>div{height:132px}
 .who b{font:400 20px/1 "Lilita One",Nunito,sans-serif;white-space:nowrap}
 .who span{color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #hstat{font-weight:800}
+#hbattle{display:flex;flex-wrap:wrap;gap:0 11px}
+#hbattle .good{color:#8df07a;font-weight:800}#hbattle .bad{color:#ff9d85;font-weight:800}
+#legend{display:grid;grid-template-columns:40px 1fr;gap:6px 10px;align-items:center;text-align:left;margin-bottom:6px}
+#legend canvas{width:40px;height:20px}
+#legend small{grid-column:1/-1;font-size:14px}
 #detail p{margin:0;font-size:14px;line-height:1.25}
 .acts{display:grid;grid-template-columns:1.25fr 1fr 1fr .8fr;gap:6px}
 .acts button{padding:0 4px;font-size:14px}
