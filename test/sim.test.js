@@ -310,8 +310,8 @@ test('Setiap skill mengubah jalannya pertarungan', () => {
   // Pertarungan yang sama dengan dan tanpa satu skill harus memberi hasil berbeda. Menangkap skill yang tidak terpasang.
   const story = (sub, ids, wave) => {
     const type = typeOf(sub), S = Sim.create(5); S.gold = 1e6; const h = Sim.buy(S, type, ...POSTS[type]); h.sub = sub; h.skills = Object.fromEntries(ids.map(id => [id, 1])); h.maxHp = h.hp = Sim.def(h).hp;
-    for (const [t, x, y] of [['ksatria', 100, 420], ['pemburu', 400, 470], ['pemanah', 90, 575]]) Sim.buy(S, t, x, y);
-    S.phase = 'wave'; S.wave = wave; S.waveT = 0; S.queue = [{ type: 'lendir', at: 1e9 }];
+    for (const [t, x, y] of [['ksatria', 100, 420], ['pemburu', 400, 470], ['pemanah', 90, 575]]) if (wave || t !== 'pemburu') Sim.buy(S, t, x, y); // wave 0: tanpa teman Fighter, yang merebut musuh lebih dulu
+    S.phase = 'wave'; S.wave = wave || 1; S.waveT = 0; S.queue = [{ type: 'lendir', at: 1e9 }];
     for (let i = 0; i < 26; i++) Sim.spawn(S, ['lendir', 'pelari', 'raksasa'][i % 3], 60 + (i * 97) % 400, 60 + (i * 53) % 260);
     let n = 0; run(S, 36, () => { if (++n === 1200) Sim.hit(S, h, { dmg: 1e5, crit: 0, critDmg: 1, by: 0 }); S.base = 3000; if (S.enemies.length < 14) { Sim.spawn(S, 'raksasa', 60 + (S.kills * 97) % 400, 120); Sim.spawn(S, 'lendir', h.x, h.y - 45); S.enemies.at(-1).hp = 4; } });
     return JSON.stringify([S.kills, S.enemies.map(e => [e.hp, e.x]), S.heroes.map(h => [h.hp, h.maxHp]), S.seed]);
@@ -319,7 +319,7 @@ test('Setiap skill mengubah jalannya pertarungan', () => {
   for (const t of Object.keys(Sim.HEROES).flatMap(Sim.subsOf)) for (const s of Object.values(t.byId)) {
     if (t.key === 'alchemist' && s.id === 'ULT') continue; // hanya memberi skill gratis, diuji sendiri
     const b = s.branch, base = { 1: [], 2: [b + 1], 3: [b + 1], 4: [b + 1, b + 2], 0: [] }[s.order], other = { 1: [], 2: [b + 1], 3: [b + 1], 4: [b + 1, b + 3], 0: [] }[s.order];
-    const works = list => [1, 8, 4].some(w => story(t.key, list, w) !== story(t.key, [...list, s.id], w));
+    const works = list => [1, 8, 4, 0].some(w => story(t.key, list, w) !== story(t.key, [...list, s.id], w));
     assert.ok(works(base) || works(other) || works(['A1', 'B1', 'C1', 'D1'].filter(id => id !== s.id).concat(base)), `${t.name} ${s.id}`);
   }
 });

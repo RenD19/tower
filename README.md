@@ -24,7 +24,7 @@ Proporsinya adalah stat `gateCost` (dasar 100%); skill dan buff bisa mengubahnya
 | Karakter | Jenis | HP | Tarikan | Jarak | Aturan |
 |---|---|---|---|---|---|
 | Guardian | Jarak dekat | 220 | 8 | batas maju 400 | Tank, mencegat musuh terdepan dalam batas majunya |
-| Fighter | Jarak dekat | 130 | 4 | bebas, mulai maju di 400 | Menunggu musuh berjarak 400 dari gerbang (`engage`), lalu mengejar yang ber-HP terbesar, kembali ke pos untuk pulih saat HP di bawah 35% |
+| Fighter | Jarak dekat | 130 | 4 | bebas, mulai maju di 550 | Menunggu musuh berjarak 550 dari gerbang (`engage`), lalu mengejar yang ber-HP terbesar, kembali ke pos untuk pulih saat HP di bawah 35% |
 | Hunter | Jarak jauh | 70 | 2 | attack range 420 | Menembak musuh yang paling dekat ke gerbang; sub class dan skill menambah jumlah target |
 | Mage | Jarak jauh | 55 | 2 | attack range 340 | Meledakkan kerumunan terpadat, menembus zirah |
 

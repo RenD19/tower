@@ -50,7 +50,7 @@
     },
     pemburu: {
       name: 'Fighter', kind: 'melee', cost: COST, hp: 130, dmg: 26, aspd: 1, dodge: 0.15, crit: 0.25, critDmg: 2,
-      speed: 88, reach: 30, pull: 4, advance: Infinity, engage: 400, onCrit: { k: 'aspd', v: 0.4, t: 3 },
+      speed: 88, reach: 30, pull: 4, advance: Infinity, engage: 550, onCrit: { k: 'aspd', v: 0.4, t: 3 },
       rule: 'Waits until enemies cross its engage line, then chases the one with the most HP. Recovers at its post when HP drops below 35%.',
       skill: 'Each crit raises its own aspd by 40% for 3s.',
     },
