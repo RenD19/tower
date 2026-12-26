@@ -36,6 +36,29 @@ Urutan satu serangan: dodge, crit, zirah, lalu pengali dmg yang diterima.
 
 Efek sejenis dan searah tidak bertumpuk: diambil yang terkuat dan waktunya diperbarui. Buff dan debuff pada stat yang sama saling mengurangi.
 
+## Skill tree
+
+Isi pohon ada di `src/skills-data.js` sebagai teks biasa. **Isinya masih placeholder.** Ganti teksnya, lalu jalankan `npm run skills` untuk melihat bagian yang belum dikenali.
+
+```
+KELAS: Ksatria
+Cabang: A = Bertahan, B = Menyerang
+
+[A2] Teriakan Perang
+Tipe: aktif
+Syarat: A1 level 2, tidak bisa bersama B2
+Biaya: 2
+Level maks: 1
+Efek: tarikan musuh +3, dmg diterima -20%, selama 5 detik
+Pemicu: otomatis tiap 15 detik
+```
+
+- **Biaya:** 1 poin = 40 emas untuk tiap level (`POINT` di `src/sim.js`).
+- **Efek:** HP, atk, aspd, dodge, crit chance, crit dmg, attack range, tarikan, zirah, gerak, dmg diterima. `dmg 150% atk` memberi dmg langsung. Nilai tiap level dipisah garis miring.
+- **Sasaran** (hanya skill aktif): diri sendiri, `musuh` (yang sedang dilawan), `musuh sekitar` (radius 120), atau `teman` (seluruh tim). Tanpa `selama`, efek berlangsung 5 detik.
+- **Pemicu:** `tiap N detik`, `setiap N serangan`, `saat menyerang`, `saat crit`, `saat dodge`, `saat HP di bawah N%`. Bisa ditambah `jeda N detik` dan `peluang N%`.
+- Efek atau pemicu di luar daftar ini perlu ditambahkan di `src/skilltree.js` dan `src/sim.js`.
+
 - `src/sim.js`: aturan, angka, dan gelombang (tanpa DOM). Ubah keseimbangan di sini.
 - `src/render.js`: gambar. `src/main.js`: sentuhan dan antarmuka.
 - `npm test` menguji aturan. `npm run balance` memainkan 10 gelombang otomatis dengan beberapa strategi.

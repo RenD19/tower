@@ -1,0 +1,114 @@
+// Membaca teks skill tree (lihat README) menjadi data yang dipakai sim.js.
+(function (root) {
+  const num = s => parseFloat(String(s).replace(',', '.'));
+
+  // Urutan penting: yang lebih spesifik diperiksa lebih dulu.
+  const STATS = [
+    ['taken', /dmg (yang )?diterima|damage (yang )?diterima|damage taken/],
+    ['crit', /crit(ical)?( hit)? (chance|rate)|(peluang|chance) crit/],
+    ['critDmg', /crit(ical)?( hit)? (dmg|damage)|(dmg|damage) crit/],
+    ['range', /attack range|jarak serang|jangkauan|\brange\b/],
+    ['pull', /tarikan( musuh)?/],
+    ['aspd', /\baspd\b|attack speed|kecepatan serang/],
+    ['dodge', /\bdodge\b/],
+    ['armor', /\bzirah\b|\barmor\b/],
+    ['speed', /kecepatan gerak|move(ment)? speed|\bgerak\b/],
+    ['hit', /^(dmg|damage)\s+[\d.,%\s/]+(dari\s+)?(atk|attack)\b/],
+    ['atk', /\batk\b|\battack\b|\bdmg\b|\bdamage\b/],
+    ['hp', /\bhp\b|\bpulih/],
+  ];
+  const ADDITIVE = ['pull', 'armor']; // ditulis sebagai angka biasa, bukan persen
+
+  // "atk +10% / +20%, aspd musuh -15%, selama 5 detik" -> daftar { stat, target, area, values }
+  function parseEffect(text) {
+    const out = { effects: [], duration: null, unknown: [] };
+    const clean = text.toLowerCase().replace(/selama\s+([\d.,\s/]+?)\s*(detik|dtk)/, (_, n) => { out.duration = n.split('/').map(num); return ''; });
+    for (const raw of clean.split(/,(?!\d)|;|\s+dan\s+/)) {
+      const clause = raw.trim();
+      if (!clause) continue;
+      const stat = STATS.find(([, re]) => re.test(clause));
+      const nums = [...clause.matchAll(/([+-]?)\s*(\d+(?:[.,]\d+)?)\s*(%?)/g)];
+      if (!stat || !nums.length) { out.unknown.push(clause); continue; }
+      const [key, re] = stat, down = /turun|berkurang|lebih kecil/.test(clause);
+      const values = nums.map(([, sign, n, pct]) => {
+        let v = num(n);
+        if (pct || !(ADDITIVE.includes(key) || key === 'critDmg')) v /= 100;
+        return sign === '-' || (!sign && down) ? -v : v;
+      });
+      const rest = clause.replace(re, ' ');
+      const target = key === 'hit' || /musuh/.test(rest) ? 'foe' : /teman|sekutu|\btim\b/.test(rest) ? 'ally' : 'self';
+      out.effects.push({ stat: key, target, area: /sekitar|\barea\b|semua musuh/.test(rest), values });
+    }
+    return out;
+  }
+
+  function parseTrigger(text) {
+    const t = text.toLowerCase(), m = re => (t.match(re) || [])[1];
+    const extra = { gap: num(m(/jeda\s+([\d.,]+)/) || 0), chance: num(m(/peluang\s+([\d.,]+)\s*%/) || 100) / 100 };
+    if (m(/(?:se)?tiap\s+(\d+)\s+(?:kali\s+)?serang/)) return { on: 'serang', every: num(m(/(?:se)?tiap\s+(\d+)/)), ...extra };
+    if (m(/hp\s+(?:di\s*bawah|<)\s*([\d.,]+)/)) return { on: 'hp', below: num(m(/hp\s+(?:di\s*bawah|<)\s*([\d.,]+)/)) / 100, ...extra, gap: extra.gap || 10 };
+    if (m(/tiap\s+([\d.,]+)\s*(?:detik|dtk)/)) return { on: 'waktu', every: num(m(/tiap\s+([\d.,]+)/)), ...extra };
+    if (/crit/.test(t)) return { on: 'crit', ...extra };
+    if (/dodge/.test(t)) return { on: 'dodge', ...extra };
+    if (/serang|pukul|tembak/.test(t)) return { on: 'serang', every: 1, ...extra };
+    return null;
+  }
+
+  function parseNeeds(text) {
+    const needs = [], not = [];
+    for (const part of text.split(/,|;|\s+dan\s+/)) {
+      const id = (part.match(/\b([A-Z]\d+)\b/i) || [])[1];
+      if (!id) continue;
+      if (/tidak/i.test(part)) not.push(id.toUpperCase());
+      else needs.push({ id: id.toUpperCase(), level: parseInt((part.match(/level\s+(\d+)/i) || [])[1] || 1, 10) });
+    }
+    return { needs, not };
+  }
+
+  // Hasil: { trees: { ksatria: { branches: [{ id, name, skills }], byId } }, problems: [teks] }
+  function parse(text) {
+    const trees = {}, problems = [];
+    let tree = null, skill = null, cls = '', last = '';
+    for (const lineRaw of text.split('\n')) {
+      const line = lineRaw.trim();
+      let m;
+      if (!line || line.startsWith('```')) continue;
+      if ((m = line.match(/^KELAS\s*:\s*(.+)$/i))) { cls = m[1].trim(); tree = trees[cls.toLowerCase()] = { names: {}, byId: {} }; skill = null; continue; }
+      if (!tree) { problems.push(`Baris sebelum KELAS: "${line}"`); continue; }
+      if ((m = line.match(/^Cabang\s*:\s*(.+)$/i))) { for (const p of m[1].split(',')) { const [k, v] = p.split('='); if (v) tree.names[k.trim().toUpperCase()] = v.trim(); } continue; }
+      if ((m = line.match(/^\[([A-Z])(\d+)\]\s*(.*)$/i))) {
+        const id = (m[1] + m[2]).toUpperCase();
+        if (tree.byId[id]) problems.push(`${cls} ${id}: kode dipakai dua kali`);
+        skill = tree.byId[id] = { id, branch: m[1].toUpperCase(), order: +m[2], name: m[3].trim() || id, raw: {} };
+        continue;
+      }
+      if (!skill) { problems.push(`${cls}: baris tidak dikenali "${line}"`); continue; }
+      if ((m = line.match(/^(Tipe|Syarat|Biaya|Level maks|Efek|Pemicu)\s*:\s*(.*)$/i))) skill.raw[last = m[1].toLowerCase()] = m[2].trim();
+      else if (last) skill.raw[last] += ' ' + line; // sambungan baris sebelumnya
+    }
+    for (const [key, t] of Object.entries(trees)) {
+      for (const s of Object.values(t.byId)) {
+        const at = `${key} ${s.id}`, r = s.raw, e = parseEffect(r.efek || '');
+        s.active = /aktif/i.test(r.tipe || '');
+        s.cost = Math.max(1, parseInt(r.biaya, 10) || 1);
+        s.max = Math.max(1, parseInt(r['level maks'], 10) || 1);
+        Object.assign(s, parseNeeds(r.syarat || ''), { text: r.efek || '', effects: e.effects, duration: e.duration });
+        s.trigger = s.active ? parseTrigger(r.pemicu || '') : null;
+        s.triggerText = s.active ? r.pemicu || '' : '';
+        if (!r.efek) problems.push(`${at}: Efek kosong`);
+        e.unknown.forEach(u => problems.push(`${at}: efek belum dikenali "${u}"`));
+        if (s.active && !s.trigger) problems.push(`${at}: Pemicu belum dikenali "${r.pemicu || ''}"`);
+        if (!s.active) for (const x of s.effects) if (x.target !== 'self' || x.stat === 'hit') problems.push(`${at}: skill pasif hanya bisa mengubah diri sendiri`);
+        for (const id of [...s.needs.map(n => n.id), ...s.not]) if (!t.byId[id]) problems.push(`${at}: syarat ${id} tidak ada`);
+      }
+      const ids = [...new Set(Object.values(t.byId).map(s => s.branch))].sort();
+      t.branches = ids.map(id => ({ id, name: t.names[id] || 'Cabang ' + id, skills: Object.values(t.byId).filter(s => s.branch === id).sort((a, b) => a.order - b.order) }));
+    }
+    return { trees, problems };
+  }
+  const at = (list, level) => list[Math.min(level, list.length) - 1];
+
+  const SkillTree = { parse, at };
+  if (typeof module !== 'undefined' && module.exports) module.exports = SkillTree;
+  else root.SkillTree = SkillTree;
+})(typeof self !== 'undefined' ? self : this);

@@ -1,7 +1,10 @@
 // Logika permainan murni (tanpa DOM). State selalu berupa JSON biasa, jadi bisa
 // disimpan, dimuat ulang, dan diuji di Node.
 (function (root) {
-  const W = 510, H = 680, GATE = 646, MAX_HEROES = 4, MAX_LEVEL = 3;
+  const node = typeof module !== 'undefined' && module.exports;
+  const SkillTree = node ? require('./skilltree.js') : root.SkillTree;
+  const SKILL_TEXT = node ? require('./skills-data.js') : root.SKILL_TEXT;
+  const W = 510, H = 680, GATE = 646, MAX_HEROES = 4;
   const LURE = 85; // jarak saat musuh mulai tertarik ke karakter
 
   // Tempat deploy: jarak dekat bebas di area depan (sampai MELEE_END), jarak jauh hanya di tiga panggung.
@@ -72,7 +75,7 @@
     [['raksasa', 8, 2.4, 0], ['kelelawar', 13, 0.8, 5], ['pelempar', 6, 1.6, 9]],
     [['lendir', 15, 0.8, 0], ['raja', 1, 1, 6], ['raksasa', 5, 4, 9], ['kelelawar', 13, 1.1, 12]],
   ];
-  const hpScale = n => Math.pow(1.05, n - 1);
+  const hpScale = n => Math.pow(1.065, n - 1);
 
   // Garis batas maju tiap kelas (koordinat y; makin kecil makin jauh dari gerbang).
   const isRange = type => HEROES[type].kind === 'range';
@@ -88,15 +91,65 @@
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  function stats(type, level) {
-    const d = HEROES[type], m = Math.pow(1.5, level - 1);
-    return { hp: Math.round(d.hp * m), dmg: Math.round(d.dmg * m) };
+  // ---- Skill tree ----
+  // h.skills = { A1: 2, ... }. Isi pohon dibaca dari skills-data.js.
+  const POINT = 40; // harga 1 poin Biaya dalam emas
+  const TREES = SkillTree.parse(SKILL_TEXT).trees;
+  const at = SkillTree.at;
+  const tree = type => TREES[type] || { branches: [], byId: {} };
+  const cache = new Map();
+  // Angka dasar kelas ditambah semua skill pasif yang sudah dipelajari.
+  function def(h) {
+    if (!HEROES[h.type]) return ENEMIES[h.type];
+    const key = h.type + JSON.stringify(h.skills || {});
+    if (cache.has(key)) return cache.get(key);
+    const d = { taken: 1, armor: 0, ...HEROES[h.type] };
+    for (const [id, level] of Object.entries(h.skills || {})) {
+      const s = tree(h.type).byId[id];
+      if (!s || s.active) continue;
+      for (const e of s.effects) {
+        const v = at(e.values, level);
+        if (e.stat === 'atk') d.dmg *= 1 + v;
+        else if (['dodge', 'crit', 'critDmg', 'pull', 'armor'].includes(e.stat)) d[e.stat] += v;
+        else if (d[e.stat]) d[e.stat] *= 1 + v;
+      }
+    }
+    d.hp = Math.round(d.hp);
+    cache.set(key, d);
+    return d;
   }
-  const upgradeCost = h => h.level >= MAX_LEVEL ? null : Math.round(HEROES[h.type].cost * (h.level === 1 ? 0.9 : 1.6) / 5) * 5;
+  // Kenapa skill ini belum bisa dipelajari; string kosong berarti bisa.
+  function blocked(S, h, id) {
+    const s = tree(h.type).byId[id], has = h.skills;
+    if (!s) return 'Skill tidak ada';
+    if ((has[id] || 0) >= s.max) return 'Level maksimal';
+    const no = s.not.find(x => has[x]) || Object.keys(has).find(x => tree(h.type).byId[x]?.not.includes(id));
+    if (no) return 'Tidak bisa bersama ' + tree(h.type).byId[no].name;
+    const need = s.needs.find(n => (has[n.id] || 0) < n.level);
+    if (need) return `Butuh ${tree(h.type).byId[need.id]?.name || need.id} level ${need.level}`;
+    if (S.gold < s.cost * POINT) return 'Emas belum cukup';
+    return '';
+  }
+  function learn(S, heroId, id) {
+    const h = S.heroes.find(h => h.id === heroId);
+    if (!h || blocked(S, h, id)) return false;
+    const c = tree(h.type).byId[id].cost * POINT;
+    S.gold -= c; h.spent += c; h.skills[id] = (h.skills[id] || 0) + 1;
+    syncHp(h, true);
+    return true;
+  }
+  function syncHp(h, grow) {
+    const m = def(h).hp;
+    if (m === h.maxHp) return;
+    if (!h.ko) h.hp = grow ? h.hp + m - h.maxHp : h.hp / h.maxHp * m;
+    h.maxHp = m;
+  }
+  const skillCount = h => Object.values(h.skills || {}).reduce((a, b) => a + b, 0);
+
   const sellValue = h => Math.round(h.spent * 0.6);
 
   function create(seed) {
-    const S = { v: 3, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: 20, gold: 80, kills: 0, heroes: [], enemies: [], shots: [], fx: [], queue: [] };
+    const S = { v: 4, seed: seed | 0, t: 0, id: 1, phase: 'prep', wave: 0, base: 20, gold: 80, kills: 0, heroes: [], enemies: [], shots: [], fx: [], queue: [] };
     starters(S);
     return S;
   }
@@ -106,8 +159,9 @@
     addHero(S, 'pemanah', SLOTS[1].x, SLOTS[1].y, 0);
   }
   function addHero(S, type, x, y, paid) {
-    const hp = stats(type, 1).hp;
-    const h = { id: S.id++, type, level: 1, spent: paid, x, y, px: x, py: y, hp, maxHp: hp, cool: 0, ko: 0, retreat: false, target: 0, act: 'Berjaga', face: 1, swing: 0, hurt: 0, walk: 0 };
+    const hp = HEROES[type].hp;
+    const h = { id: S.id++, type, skills: {}, timers: {}, spent: paid, x, y, px: x, py: y, hp, maxHp: hp, cool: 0, ko: 0, retreat: false, target: 0, act: 'Berjaga', face: 1, swing: 0, hurt: 0, walk: 0 };
+    if (!paid) h.free = true;
     S.heroes.push(h);
     return h;
   }
@@ -131,15 +185,6 @@
     if (S.gold < c || S.heroes.length >= MAX_HEROES || !at) return null;
     S.gold -= c;
     return addHero(S, type, at.x, at.y, c);
-  }
-  function upgrade(S, id) {
-    const h = S.heroes.find(h => h.id === id), c = h && upgradeCost(h);
-    if (!c || S.gold < c) return false;
-    S.gold -= c; h.spent += c; h.level++;
-    const m = stats(h.type, h.level).hp;
-    if (!h.ko) h.hp += m - h.maxHp;
-    h.maxHp = m;
-    return true;
   }
   function sell(S, id) {
     const h = S.heroes.find(h => h.id === id);
@@ -174,14 +219,18 @@
 
   // Menyamakan simpanan lama dengan angka kelas yang sekarang.
   function refresh(S) {
-    if (S.v < 3) { // aturan deploy lama: kembalikan semua emas dan mulai lagi dengan dua karakter awal
+    if (S.v < 4) { // sebelum skill tree: kembalikan semua emas dan mulai lagi dengan dua karakter awal
       S.gold += S.heroes.reduce((n, h) => n + h.spent, 0);
-      S.heroes = []; S.enemies = []; S.shots = []; S.fx = []; S.v = 3;
+      S.heroes = []; S.enemies = []; S.shots = []; S.fx = []; S.v = 4;
       starters(S);
     }
     for (const h of S.heroes) {
-      const m = stats(h.type, h.level).hp;
-      if (m !== h.maxHp) { h.hp = h.hp / h.maxHp * m; h.maxHp = m; }
+      // Skill yang sudah tidak ada di pohon dihapus dan seluruh emas skill-nya dikembalikan.
+      if (Object.entries(h.skills).some(([id, n]) => !(tree(h.type).byId[id]?.max >= n))) {
+        const base = Math.min(h.spent, HEROES[h.type].cost);
+        S.gold += h.spent - (h.free ? 0 : base); h.spent = h.free ? 0 : base; h.skills = {}; h.timers = {};
+      }
+      syncHp(h);
     }
     return S;
   }
@@ -202,33 +251,88 @@
     for (const f of u.fx) f.t -= dt;
     u.fx = u.fx.filter(f => f.t > 0);
   }
-  const defOf = u => HEROES[u.type] || ENEMIES[u.type];
+  const plus = (u, k) => (u.fx || []).reduce((n, f) => (f.k === k ? n + f.v : n), 0);
   // Isi serangan dikunci saat dilepaskan, jadi buff yang habis saat panah melayang tetap dihitung.
   const attack = (u, dmg) => {
-    const d = defOf(u);
-    return { dmg: dmg * mult(u, 'atk'), crit: d.crit || 0, critDmg: d.critDmg || 1.5, magic: !!d.magic, inflict: d.inflict || null, by: u.id };
+    const d = def(u);
+    return { dmg: dmg * mult(u, 'atk'), crit: (d.crit || 0) + plus(u, 'crit'), critDmg: (d.critDmg || 1.5) + plus(u, 'critDmg'), magic: !!d.magic, inflict: d.inflict || null, by: u.id };
   };
   // Urutan: dodge -> crit -> zirah -> pengali dmg yang diterima.
   function hit(S, u, a) {
-    const hero = !!HEROES[u.type], d = defOf(u);
+    const hero = !!HEROES[u.type], d = def(u);
     if (u.ko || u.hp <= 0) return;
     const top = u.y - (hero ? 34 : d.r * 1.2 + 8);
-    if (rand(S) < (d.dodge || 0)) { fx(S, { k: 'dodge', x: u.x, y: top }); return; }
+    const by = S.heroes.find(h => h.id === a.by && !h.ko);
+    if (rand(S) < (d.dodge || 0) + plus(u, 'dodge')) {
+      fx(S, { k: 'dodge', x: u.x, y: top });
+      if (hero) trigger(S, u, 'dodge', S.enemies.find(e => e.id === a.by));
+      return;
+    }
     const crit = rand(S) < a.crit;
     let n = a.dmg * (crit ? a.critDmg : 1);
-    if (!a.magic) n = Math.max(2, n - (d.armor || 0));
-    n = Math.max(1, Math.round(n * mult(u, 'taken')));
+    if (!a.magic) n = Math.max(2, n - (d.armor || 0) - plus(u, 'armor'));
+    n = Math.max(1, Math.round(n * (d.taken || 1) * mult(u, 'taken')));
     u.hp -= n; u.hurt = 0.14;
     if (!hero || crit) fx(S, { k: 'num', x: u.x, y: top, n, crit, foe: hero });
     if (a.inflict) addEffect(u, a.inflict);
-    if (crit) {
-      const by = S.heroes.find(h => h.id === a.by);
-      if (by && !by.ko && HEROES[by.type].onCrit) addEffect(by, HEROES[by.type].onCrit);
-    }
-    if (u.hp > 0) return;
+    if (u.hp <= 0) fall(S, u, d, hero);
+    if (!by || a.skill) return; // dmg dari skill tidak memicu skill lain
+    if (crit && def(by).onCrit) addEffect(by, def(by).onCrit);
+    if (crit) trigger(S, by, 'crit', u);
+  }
+  function fall(S, u, d, hero) {
     fx(S, { k: 'pop', x: u.x, y: u.y, r: hero ? 14 : d.r });
     if (hero) { u.hp = 0; u.ko = 10; u.retreat = false; u.target = 0; u.fx = []; u.act = 'Pingsan'; }
     else { S.gold += d.gold; S.kills++; }
+  }
+
+  // ---- Skill aktif ----
+  const AREA = 120;
+  const known = h => Object.entries(h.skills || {}).map(([id, level]) => [tree(h.type).byId[id], level]).filter(([s]) => s && s.active && s.trigger);
+  function cast(S, h, s, level, foe) {
+    const secs = s.duration ? at(s.duration, level) : 5;
+    let used = false;
+    for (const e of s.effects) {
+      const v = at(e.values, level);
+      const near = foe || h; // area dihitung di sekitar sasaran
+      const targets = e.target === 'self' ? [h] : e.target === 'ally' ? S.heroes.filter(o => !o.ko)
+        : e.area ? S.enemies.filter(o => o.hp > 0 && dist(o, near) <= AREA) : foe && foe.hp > 0 ? [foe] : [];
+      if (e.area && targets.length && e.stat === 'hit') fx(S, { k: 'boom', x: near.x, y: near.y, r: AREA });
+      for (const u of targets) {
+        used = true;
+        if (e.stat === 'hit') hit(S, u, { ...attack(h, def(h).dmg * v), inflict: null, skill: true });
+        else if (e.stat === 'hp') { u.hp = Math.min(u.maxHp, u.hp + u.maxHp * v); fx(S, { k: 'heal', x: u.x, y: u.y - 40, n: Math.round(u.maxHp * v) }); }
+        else addEffect(u, { k: e.stat, v, t: secs });
+      }
+    }
+    if (used) fx(S, { k: 'skill', x: h.x, y: h.y - 70, name: s.name });
+    return used;
+  }
+  // timers[id]: jeda tersisa. counts[id]: serangan sejak terakhir aktif.
+  function trigger(S, h, on, foe) {
+    for (const [s, level] of known(h)) {
+      const t = s.trigger;
+      if (t.on !== on || (h.timers[s.id] || 0) > 0) continue;
+      if (on === 'serang') {
+        h.counts = h.counts || {};
+        h.counts[s.id] = (h.counts[s.id] || 0) + 1;
+        if (h.counts[s.id] < t.every) continue;
+        h.counts[s.id] = 0;
+      }
+      if (t.chance < 1 && rand(S) >= t.chance) continue;
+      if (cast(S, h, s, level, foe)) h.timers[s.id] = t.gap;
+    }
+  }
+  // Pemicu waktu dan HP. Skill hanya aktif saat karakter sedang melawan musuh.
+  function tickSkills(S, h, dt) {
+    const foe = S.enemies.find(e => e.id === h.target && e.hp > 0);
+    for (const [s, level] of known(h)) {
+      const t = s.trigger;
+      if (h.timers[s.id] > 0) h.timers[s.id] -= dt;
+      if (!foe || h.timers[s.id] > 0) continue;
+      if (t.on === 'waktu' && cast(S, h, s, level, foe)) h.timers[s.id] = t.every;
+      else if (t.on === 'hp' && h.hp < h.maxHp * t.below && cast(S, h, s, level, foe)) h.timers[s.id] = t.gap;
+    }
   }
 
   function moveTo(h, x, y, speed, dt) {
@@ -255,7 +359,7 @@
   const contact = (d, e) => d.reach + ENEMIES[e.type].r - 8;
   // Jarak dekat hanya bergerak kalau ada musuh yang bisa dipukul tanpa melewati batas maju.
   const inReach = (h, d, live) => live.filter(e => !ENEMIES[e.type].fly && e.y > 0 && e.y >= limit(h.type) - contact(d, e) + 2);
-  const inRange = (h, d, live) => live.filter(e => e.y > 5 && dist(h, e) <= d.range);
+  const inRange = (h, d, live) => live.filter(e => e.y > 5 && dist(h, e) <= d.range * mult(h, 'range'));
   // Tidak ada musuh terjangkau: diam di tempat, kecuali pemain baru memindahkan posnya.
   function hold(h, d, dt) {
     h.on = false;
@@ -266,7 +370,7 @@
     h.target = e.id;
     if (dist(h, e) > contact(d, e)) { h.act = 'Mengejar ' + ENEMIES[e.type].name; moveTo(h, e.x, e.y, d.speed, dt); return; }
     h.act = 'Melawan ' + ENEMIES[e.type].name; faceTo(h, e);
-    if (h.cool <= 0) { h.cool = 1 / d.aspd; h.swing = 0.25; hit(S, e, attack(h, dmg)); }
+    if (h.cool <= 0) { h.cool = 1 / d.aspd; h.swing = 0.25; hit(S, e, attack(h, dmg)); trigger(S, h, 'serang', e); }
   }
 
   const AI = {
@@ -290,7 +394,7 @@
       const e = best(inRange(h, d, live), e => e.y);
       if (!e) { h.act = 'Menunggu musuh'; return; }
       h.target = e.id; faceTo(h, e); h.act = 'Menembak ' + ENEMIES[e.type].name;
-      if (h.cool <= 0) { h.cool = 1 / d.aspd; h.swing = 0.2; S.shots.push({ k: 'panah', x: h.x, y: h.y - 24, to: e.id, tx: e.x, ty: e.y, a: attack(h, dmg), v: 480 }); }
+      if (h.cool <= 0) { h.cool = 1 / d.aspd; h.swing = 0.2; S.shots.push({ k: 'panah', x: h.x, y: h.y - 24, to: e.id, tx: e.x, ty: e.y, a: attack(h, dmg), v: 480 }); trigger(S, h, 'serang', e); }
     },
     penyihir(S, h, d, dmg, live) {
       const seen = inRange(h, d, live);
@@ -300,6 +404,7 @@
       if (h.cool > 0) return;
       h.cool = 1 / d.aspd; h.swing = 0.35;
       S.shots.push({ k: 'sihir', x: h.x, y: h.y - 30, to: e.id, tx: e.x, ty: e.y, a: attack(h, dmg), v: 340, splash: d.splash });
+      trigger(S, h, 'serang', e);
       // Lindungi teman jarak dekat yang sedang bertarung dan paling banyak menarik musuh.
       const ally = best(S.heroes.filter(o => !isRange(o.type) && !o.ko && !o.retreat && o.target), o => pulledBy(S, o) * 1000 - dist(h, o));
       if (ally) addEffect(ally, d.ward);
@@ -309,6 +414,7 @@
   // ---- Tarikan: musuh meninggalkan jalurnya untuk menyerang karakter ----
   const pulledBy = (S, h) => S.enemies.filter(e => e.hp > 0 && e.held === h.id).length;
   const canPull = (h, e) => !h.ko && !h.retreat && !(ENEMIES[e.type].fly && HEROES[h.type].kind === 'melee');
+  const pullMax = h => Math.max(0, Math.round(def(h).pull + plus(h, 'pull')));
   function pull(S) {
     const count = {};
     for (const e of S.enemies) {
@@ -319,8 +425,8 @@
     for (const e of S.enemies) {
       if (e.held || e.hp <= 0 || e.y < 0 || e.y > GATE - 25) continue;
       // Tank didahulukan, lalu yang terdekat.
-      const h = best(S.heroes.filter(h => canPull(h, e) && dist(h, e) <= LURE && (count[h.id] || 0) < HEROES[h.type].pull),
-        h => HEROES[h.type].pull * 1000 - dist(h, e));
+      const h = best(S.heroes.filter(h => canPull(h, e) && dist(h, e) <= LURE && (count[h.id] || 0) < pullMax(h)),
+        h => pullMax(h) * 1000 - dist(h, e));
       if (h) { e.held = h.id; count[h.id] = (count[h.id] || 0) + 1; }
     }
   }
@@ -338,7 +444,7 @@
 
     const live = S.enemies;
     for (const h of S.heroes) {
-      const d = HEROES[h.type];
+      const d = def(h);
       tickEffects(h, dt); h.cool -= dt * mult(h, 'aspd'); h.swing = Math.max(0, h.swing - dt); h.hurt = Math.max(0, h.hurt - dt);
       if (h.ko) {
         h.ko -= dt;
@@ -346,9 +452,10 @@
         continue;
       }
       h.target = live.some(e => e.id === h.target && e.hp > 0) ? h.target : 0;
-      if (S.phase === 'prep') { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.5 * dt); h.retreat = h.march = h.on = false; h.fx = []; goHome(h, d.speed, dt); continue; }
+      if (S.phase === 'prep') { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.5 * dt); h.retreat = h.march = h.on = false; h.fx = []; h.timers = {}; h.counts = {}; goHome(h, d.speed, dt); continue; }
       h.on = !isRange(h.type);
-      AI[h.type](S, h, d, stats(h.type, h.level).dmg, live.filter(e => e.hp > 0), dt);
+      AI[h.type](S, h, d, d.dmg, live.filter(e => e.hp > 0), dt);
+      tickSkills(S, h, dt);
     }
 
     pull(S);
@@ -359,9 +466,9 @@
       tickEffects(e, dt); e.cool -= dt * mult(e, 'aspd'); e.hurt = Math.max(0, e.hurt - dt);
       const foe = e.held && S.heroes.find(h => h.id === e.held && !h.ko);
       const gap = foe ? dist(foe, e) : 0, hitAt = d.range || d.r + 16;
-      if (!foe) { e.y += d.speed * dt; e.walk += d.speed * dt * 0.25; }
+      if (!foe) { e.y += d.speed * mult(e, 'speed') * dt; e.walk += d.speed * mult(e, 'speed') * dt * 0.25; }
       else if (gap > hitAt) {
-        const s = Math.min(d.speed * dt, gap - hitAt + 0.5);
+        const s = Math.min(d.speed * mult(e, 'speed') * dt, gap - hitAt + 0.5);
         e.x += (foe.x - e.x) / gap * s; e.y += (foe.y - e.y) / gap * s; e.walk += s * 0.25;
       }
       if (e.type === 'raja' && e.y > 0 && (e.summon -= dt) <= 0) {
@@ -414,7 +521,7 @@
     }
   }
 
-  const Sim = { W, H, GATE, MAX_HEROES, MAX_LEVEL, HEROES, ENEMIES, WAVES, create, step, buy, upgrade, sell, movePost, startWave, postOk, stats, upgradeCost, sellValue, spawn, refresh, pulledBy, limit, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { W, H, GATE, MAX_HEROES, POINT, HEROES, ENEMIES, WAVES, create, step, buy, learn, blocked, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);

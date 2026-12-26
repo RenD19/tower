@@ -27,6 +27,7 @@
       <canvas width="120" height="60" data-k="atk"></canvas><span>Atk naik atau turun</span>
       <canvas width="120" height="60" data-k="aspd"></canvas><span>Aspd naik atau turun</span>
       <canvas width="120" height="60" data-k="taken"></canvas><span>Dmg diterima berkurang atau bertambah</span>
+      <canvas width="120" height="60" data-k="lain"></canvas><span>Efek lain naik atau turun</span>
       <small>Hijau berarti buff, merah berarti debuff.</small>
     </div>
     <button id="dmain"></button><button id="dalt" class="plain">Ulang dari awal</button>
@@ -44,6 +45,17 @@
     </div>
   </div>
 </footer>
+<section id="tree" role="dialog" aria-labelledby="ttitle" hidden>
+  <div class="thead"><h1 id="ttitle"></h1><b id="tgold"></b><button id="tclose">Tutup</button></div>
+  <p id="tnote">Isi skill ini masih placeholder. Permainan berhenti selama layar ini terbuka.</p>
+  <div id="tcols"></div>
+  <div id="tinfo">
+    <b id="tname"></b><small id="ttype"></small><p id="teffect"></p>
+    <button id="tlearn"></button>
+  </div>
+</section>
+<script src="src/skills-data.js"></script>
+<script src="src/skilltree.js"></script>
 <script src="src/sim.js"></script>
 <script src="src/render.js"></script>
 <script src="src/main.js"></script>

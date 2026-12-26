@@ -43,8 +43,8 @@
   const put = (id, s) => { const e = $(id); if (e.textContent !== String(s)) e.textContent = s; };
 
   function save() { try { S.phase === 'prep' ? localStorage.setItem(KEY, JSON.stringify(S)) : /won|lost/.test(S.phase) && localStorage.removeItem(KEY); } catch {} }
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 3 && s.phase === 'prep' ? s : null; } catch { return null; } }
-  function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = false; note = ''; $('dialog').hidden = true; save(); }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v >= 1 && s.v <= 4 && s.phase === 'prep' ? s : null; } catch { return null; } }
+  function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = menu = false; $('tree').hidden = true; note = ''; $('dialog').hidden = true; save(); }
 
   function dialog(title, text, main, alt) {
     put('dtitle', title); put('dtext', text); put('dmain', main);
@@ -65,7 +65,37 @@
   };
 
   const hero = () => S.heroes.find(h => h.id === ui.sel);
-  $('up').onclick = () => { if (Sim.upgrade(S, ui.sel)) save(); };
+  $('up').onclick = () => openTree();
+
+  // ---- Layar skill tree. Permainan berhenti selama layar ini terbuka. ----
+  let menu = false, picked = '';
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function openTree() { const h = hero(); if (!h) return; menu = true; picked = Sim.tree(h.type).branches[0]?.skills[0]?.id || ''; $('tree').hidden = false; drawTree(); $('tclose').focus(); }
+  function closeTree() { menu = false; $('tree').hidden = true; }
+  function drawTree() {
+    const h = hero(), t = Sim.tree(h.type), box = $('tcols');
+    put('ttitle', 'Skill ' + HEROES[h.type].name); put('tgold', S.gold + ' emas');
+    box.replaceChildren(...t.branches.map(b => {
+      const col = el('div', 'col'); col.append(el('h2', '', b.name));
+      for (const s of b.skills) {
+        const lv = h.skills[s.id] || 0, why = Sim.blocked(S, h, s.id);
+        const n = el('button', 'node' + (lv ? ' own' : why && why !== 'Emas belum cukup' ? ' lock' : '')); n.id = 'node-' + s.id;
+        n.setAttribute('aria-pressed', picked === s.id);
+        n.append(el('b', '', s.name), el('span', '', `Level ${lv}/${s.max}`));
+        n.onclick = () => { picked = s.id; drawTree(); $('node-' + s.id).focus(); };
+        col.append(n);
+      }
+      return col;
+    }));
+    box.style.gridTemplateColumns = `repeat(${Math.max(1, t.branches.length)}, minmax(0, 1fr))`;
+    const s = t.byId[picked]; $('tinfo').hidden = !s;
+    if (!s) return;
+    const why = Sim.blocked(S, h, s.id);
+    put('tname', s.name); put('ttype', s.active ? 'Aktif, ' + s.triggerText : 'Pasif'); put('teffect', s.text);
+    put('tlearn', why || `Pelajari, ${s.cost * Sim.POINT} emas`); $('tlearn').disabled = !!why;
+  }
+  $('tlearn').onclick = () => { if (Sim.learn(S, ui.sel, picked)) { save(); drawTree(); } };
+  $('tclose').onclick = closeTree;
   $('sell').onclick = () => { Sim.sell(S, ui.sel); ui.sel = 0; ui.moving = false; save(); };
   $('move').onclick = () => { ui.moving = !ui.moving; };
   $('close').onclick = () => { ui.sel = 0; ui.moving = false; };
@@ -102,24 +132,23 @@
   const num = (n, d) => n.toFixed(d).replace('.', ',');
   // Angka tempur saat ini: hijau kalau sedang terbantu buff, merah kalau terkena debuff.
   function battle(h) {
-    const d = HEROES[h.type], atk = Sim.mult(h, 'atk'), aspd = Sim.mult(h, 'aspd'), taken = Sim.mult(h, 'taken');
+    const d = Sim.def(h), crit = Sim.plus(h, 'crit'), dodge = Sim.plus(h, 'dodge'), atk = Sim.mult(h, 'atk'), aspd = Sim.mult(h, 'aspd'), taken = d.taken * Sim.mult(h, 'taken');
     const set = (id, s, m) => { put(id, s); $(id).className = Math.abs(m) < 0.001 ? '' : m > 0 ? 'good' : 'bad'; };
-    set('satk', 'Atk ' + Math.round(Sim.stats(h.type, h.level).dmg * atk), atk - 1);
+    set('satk', 'Atk ' + Math.round(d.dmg * atk), atk - 1);
     set('saspd', 'Aspd ' + num(d.aspd * aspd, 2), aspd - 1);
-    set('scrit', `Crit ${Math.round(d.crit * 100)}% x${num(d.critDmg, 1)}`, 0);
-    set('sdodge', `Dodge ${Math.round(d.dodge * 100)}%`, 0);
+    set('scrit', `Crit ${Math.round((d.crit + crit) * 100)}% x${num(d.critDmg + Sim.plus(h, 'critDmg'), 1)}`, crit);
+    set('sdodge', `Dodge ${Math.round((d.dodge + dodge) * 100)}%`, dodge);
     set('staken', Math.abs(taken - 1) < 0.001 ? '' : `Dmg diterima ${Math.round(taken * 100)}%`, 1 - taken);
   }
-  const reachText = t => HEROES[t].range ? 'attack range ' + HEROES[t].range : HEROES[t].advance === Infinity ? 'gerak bebas' : 'batas maju ' + HEROES[t].advance;
+  const reachText = (t, d = HEROES[t]) => d.range ? 'attack range ' + Math.round(d.range) : HEROES[t].advance === Infinity ? 'gerak bebas' : 'batas maju ' + HEROES[t].advance;
   function hud() {
     put('base', S.base); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('speed', speed + 'x');
     const h = hero(), prep = S.phase === 'prep';
     $('detail').hidden = !h || !!ui.place; $('cards').hidden = !$('detail').hidden;
     if (h) {
-      const c = Sim.upgradeCost(h);
-      put('hname', `${HEROES[h.type].name} Lv ${h.level}`); put('hact', h.act); put('hrule', HEROES[h.type].skill); battle(h);
-      put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, tarikan ${Sim.pulledBy(S, h)}/${HEROES[h.type].pull}, ${reachText(h.type)}`);
-      put('up', c ? `Naik level ${c}` : 'Level maks'); $('up').disabled = !c || S.gold < c;
+      put('hname', `${HEROES[h.type].name}`); put('hact', h.act); put('hrule', HEROES[h.type].skill); battle(h);
+      put('hstat', `HP ${Math.ceil(h.hp)}/${h.maxHp}, tarikan ${Sim.pulledBy(S, h)}/${Sim.pullMax(h)}, ${reachText(h.type, Sim.def(h))}`);
+      put('up', 'Skill tree');
       put('sell', `Jual ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Batal' : 'Pindah pos'); $('move').disabled = !Sim.canMove(S, h);
     }
     document.querySelectorAll('.card').forEach(b => {
@@ -141,7 +170,7 @@
   let last = 0, acc = 0;
   function tick(now) {
     const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
-    if (!paused && !over) {
+    if (!paused && !over && !menu) {
       noteT -= dt; acc += dt * speed;
       while (acc >= 1 / 60) { const was = S.phase; Sim.step(S, 1 / 60); acc -= 1 / 60; if (was !== S.phase) save(); }
       if (S.phase === 'won' || S.phase === 'lost') {
@@ -158,7 +187,7 @@
 
   // Permainan yang sedang berjalan tetap lanjut saat halaman artifact diperbarui.
   const hot = window.claude?.hot;
-  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 3; Sim.refresh(S); if (old) say('Aturan deploy berubah. Semua emas karaktermu dikembalikan, silakan susun tim baru.', 8); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
+  function boot(d) { S = d?.S || load(); if (!S) reset(); const old = S.v < 4; Sim.refresh(S); if (old) say('Upgrade diganti skill tree. Semua emas karaktermu dikembalikan, silakan susun tim baru.', 8); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
   hot?.snapshot?.(() => ({ S, speed }));
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
   window.__game = { get S() { return S; }, ui };

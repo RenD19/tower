@@ -20,8 +20,9 @@ function play(order, seed) {
         i++;
         continue;
       }
-      const h = S.heroes.filter(Sim.upgradeCost).sort((a, b) => Sim.upgradeCost(a) - Sim.upgradeCost(b))[0];
-      if (!h || !Sim.upgrade(S, h.id)) return;
+      // Belajar skill bergantian: karakter dengan skill paling sedikit dulu. Cabang awal tergantung benih.
+      const want = S.heroes.flatMap(h => Object.keys(Sim.tree(h.type).byId).sort((a, b) => (a[0] === 'AB'[seed % 2] ? 0 : 1) - (b[0] === 'AB'[seed % 2] ? 0 : 1) || a.localeCompare(b)).filter(id => ['', 'Emas belum cukup'].includes(Sim.blocked(S, h, id))).slice(0, 1).map(id => ({ h, id }))).sort((a, b) => Sim.skillCount(a.h) - Sim.skillCount(b.h))[0];
+      if (!want || !Sim.learn(S, want.h.id, want.id)) return;
     }
   };
   for (let n = 0; n < 60 * 60 * 30 && S.phase !== 'won' && S.phase !== 'lost'; n++) {

@@ -134,6 +134,7 @@ const Render = (() => {
     dot(0, 0, 8, 8, good ? '#2f9e44' : '#d0312d', 1.6);
     if (k === 'atk') { stroke([[-3.2, 3.2], [3.4, -3.4]], '#fff', 2.2); stroke([[-3.6, -.2], [.2, 3.6]], '#fff', 1.6); }
     else if (k === 'aspd') poly([[1.6, -5.4], [-3.6, .8], [-.4, .8], [-1.6, 5.4], [3.6, -1], [.4, -1]], '#fff');
+    else if (k !== 'taken') { const u = good ? 1 : -1; poly([[0, -5 * u], [4.6, .4 * u], [1.7, .4 * u], [1.7, 5 * u], [-1.7, 5 * u], [-1.7, .4 * u], [-4.6, .4 * u]], '#fff'); }
     else poly([[-4, -4], [0, -5.2], [4, -4], [3.4, 1.6], [0, 5], [-3.4, 1.6]], '#fff');
     c.restore();
   }
@@ -205,7 +206,7 @@ const Render = (() => {
       if (hero) {
         const top = o.y - (o.type === 'penyihir' ? 64 : 52);
         bar(o.x, top, 30, o.hp / o.maxHp, o.hp < o.maxHp * .35 ? '#ff6a3d' : '#7ff06a');
-        for (let i = 1; i < o.level; i++) dot(o.x + 21 + (i - 1) * 8, top + 2, 3.2, null, '#ffd35c', 1.2);
+        const n = Sim.skillCount(o); if (n) label(n, o.x + 25, top + 7, 14, '#ffd35c'); // jumlah level skill
       } else {
         const top = o.y - (o.type === 'raja' ? 82 : r * 2 + 19);
         if (o.hp < o.maxHp) bar(o.x, top, Math.max(18, r * 2), o.hp / o.maxHp, '#ff5fa8');
@@ -223,6 +224,8 @@ const Render = (() => {
     for (const f of S.fx) {
       const p = f.t / .6; c.globalAlpha = 1 - p;
       if (f.k === 'num') label(f.crit ? f.n + '!' : f.n, f.x, f.y - p * 18, f.crit ? 25 : 15, f.foe ? '#ff8a6b' : f.crit ? '#ffd35c' : '#fff');
+      else if (f.k === 'skill') label(f.name, f.x, f.y - p * 14, 16, '#5ff0e0');
+      else if (f.k === 'heal') label('+' + f.n, f.x, f.y - p * 18, 16, '#8df07a');
       else if (f.k === 'dodge') label('Dodge', f.x, f.y - p * 18, 16, '#bfe9ff');
       else if (f.k === 'leak') label('-' + f.n, f.x, f.y - 14 - p * 18, 30, '#ff8a6b');
       else if (f.k === 'boom') { dot(f.x, f.y, f.r * (.5 + p * .5), null, 'rgba(95,240,224,.55)'); c.strokeStyle = '#0f8f8a'; c.lineWidth = 2.5; c.stroke(); }
