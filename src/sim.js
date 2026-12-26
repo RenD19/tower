@@ -70,12 +70,12 @@
   };
 
   const ENEMIES = {
-    lendir: { name: 'Slime', hp: 34, dmg: 6, aspd: 1, crit: 0.05, speed: 14.5, gold: 6, r: 12, leak: 100 },
-    pelari: { name: 'Runner', hp: 26, dmg: 5, aspd: 1.4, dodge: 0.25, crit: 0.1, speed: 30, gold: 6, r: 11, leak: 100, tip: 'Runners are very fast and dodge often. Guard the gate closely.' },
-    kelelawar: { name: 'Bat', hp: 30, dmg: 5, aspd: 1.2, dodge: 0.15, crit: 0.1, speed: 19, gold: 7, r: 11, leak: 100, fly: true, inflict: { k: 'aspd', v: -0.2, t: 3 }, tip: 'Bats bite anyone and lower aspd. They fly, so melee can only hit back at bats that attack them.' },
-    raksasa: { name: 'Brute', hp: 170, dmg: 24, aspd: 0.8, crit: 0.1, speed: 9.5, gold: 18, r: 18, leak: 300, armor: 8, inflict: { k: 'taken', v: 0.25, t: 3 }, tip: 'Brutes are armored. Their slams make the target take more dmg.' },
-    pelempar: { name: 'Thrower', hp: 48, dmg: 11, aspd: 0.6, crit: 0.1, speed: 12, gold: 10, r: 12, leak: 100, range: 130, inflict: { k: 'atk', v: -0.2, t: 3 }, tip: 'Throwers attack from afar and lower atk. The Fighter can reach them.' },
-    raja: { name: 'Slime King', hp: 5500, dmg: 45, aspd: 0.9, crit: 0.15, speed: 7, gold: 100, r: 31, leak: GATE_HP, armor: 5, rally: { k: 'atk', v: 0.3, t: 5 }, tip: 'The Slime King summons minions and raises their atk. Do not let it through!' },
+    lendir: { name: 'Slime', hp: 34, dmg: 6, aspd: 1, crit: 0.05, speed: 14.5, gold: 2, r: 12, leak: 100 },
+    pelari: { name: 'Runner', hp: 26, dmg: 5, aspd: 1.4, dodge: 0.25, crit: 0.1, speed: 30, gold: 2, r: 11, leak: 100, tip: 'Runners are very fast and dodge often. Guard the gate closely.' },
+    kelelawar: { name: 'Bat', hp: 30, dmg: 5, aspd: 1.2, dodge: 0.15, crit: 0.1, speed: 19, gold: 3, r: 11, leak: 100, fly: true, inflict: { k: 'aspd', v: -0.2, t: 3 }, tip: 'Bats bite anyone and lower aspd. They fly, so melee can only hit back at bats that attack them.' },
+    raksasa: { name: 'Brute', hp: 170, dmg: 24, aspd: 0.8, crit: 0.1, speed: 9.5, gold: 6, r: 18, leak: 300, armor: 8, inflict: { k: 'taken', v: 0.25, t: 3 }, tip: 'Brutes are armored. Their slams make the target take more dmg.' },
+    pelempar: { name: 'Thrower', hp: 48, dmg: 11, aspd: 0.6, crit: 0.1, speed: 12, gold: 3, r: 12, leak: 100, range: 130, inflict: { k: 'atk', v: -0.2, t: 3 }, tip: 'Throwers attack from afar and lower atk. The Fighter can reach them.' },
+    raja: { name: 'Slime King', hp: 700, dmg: 45, aspd: 0.9, crit: 0.15, speed: 7, gold: 60, r: 31, leak: GATE_HP, armor: 5, rally: { k: 'atk', v: 0.3, t: 5 }, tip: 'The Slime King summons minions and raises their atk. Do not let it through!' },
   };
 
   // [jenis, jumlah, jeda antar musuh, mulai detik ke-]
@@ -85,16 +85,36 @@
     [['lendir', 20, 1.1, 0], ['pelari', 12, 1.0, 6]],
     [['lendir', 20, 1.1, 0], ['kelelawar', 16, 1.1, 5]],
     [['raksasa', 6, 4, 0], ['lendir', 28, 0.9, 2]],
-    [['pelempar', 14, 1.6, 0], ['pelari', 22, 0.8, 6]],
-    [['kelelawar', 30, 0.8, 0], ['raksasa', 8, 4, 3]],
-    [['lendir', 44, 0.6, 0], ['pelempar', 16, 1.4, 4], ['pelari', 20, 0.7, 12]],
-    [['raksasa', 16, 2.4, 0], ['kelelawar', 26, 0.8, 5], ['pelempar', 12, 1.6, 9]],
-    [['lendir', 30, 0.8, 0], ['raja', 1, 1, 6], ['raksasa', 10, 4, 9], ['kelelawar', 26, 1.1, 12]],
+    [['pelempar', 11, 1.5, 0], ['pelari', 20, 0.6, 6]],
+    [['kelelawar', 24, 0.7, 0], ['raksasa', 5, 3, 3]],
+    [['lendir', 32, 0.5, 0], ['pelempar', 7, 1.8, 4], ['pelari', 12, 0.7, 9]],
+    [['raksasa', 6, 2.6, 0], ['kelelawar', 18, 0.8, 3], ['pelempar', 6, 1.8, 6]],
+    [['lendir', 24, 0.7, 0], ['raja', 1, 1, 4], ['raksasa', 4, 3, 5], ['kelelawar', 12, 0.8, 7]],
+    [['lendir', 30, 0.6, 0], ['pelari', 16, 1.0, 4]],
+    [['pelempar', 18, 1.0, 0], ['kelelawar', 24, 0.7, 3]],
+    [['raksasa', 14, 1.3, 0], ['lendir', 24, 0.7, 3]],
+    [['pelari', 44, 0.4, 0], ['kelelawar', 18, 0.8, 5]],
+    [['raksasa', 12, 1.5, 0], ['pelempar', 18, 1.0, 2], ['lendir', 20, 0.8, 4]],
+    [['kelelawar', 44, 0.4, 0], ['pelari', 18, 0.8, 5]],
+    [['lendir', 54, 0.33, 0], ['pelempar', 16, 1.0, 4]],
+    [['raksasa', 18, 1.0, 0], ['pelari', 26, 0.6, 5]],
+    [['pelempar', 24, 0.75, 0], ['kelelawar', 26, 0.6, 3], ['raksasa', 8, 2, 4]],
+    [['lendir', 30, 0.6, 0], ['raja', 1, 1, 4], ['pelempar', 16, 0.9, 5], ['pelari', 20, 0.6, 7]],
+    [['lendir', 40, 0.45, 0], ['kelelawar', 24, 0.7, 3]],
+    [['pelari', 56, 0.32, 0], ['raksasa', 8, 2, 3]],
+    [['raksasa', 20, 0.9, 0], ['kelelawar', 26, 0.6, 3]],
+    [['pelempar', 32, 0.55, 0], ['lendir', 32, 0.5, 2]],
+    [['kelelawar', 54, 0.33, 0], ['raksasa', 12, 1.4, 2]],
+    [['lendir', 60, 0.3, 0], ['pelari', 24, 0.6, 4]],
+    [['raksasa', 24, 0.75, 0], ['pelempar', 20, 0.8, 3]],
+    [['pelari', 40, 0.45, 0], ['kelelawar', 34, 0.5, 2]],
+    [['raksasa', 20, 0.9, 0], ['pelempar', 22, 0.7, 2], ['lendir', 34, 0.5, 1]],
+    [['lendir', 40, 0.6, 0], ['raja', 1, 1, 5], ['raksasa', 12, 2, 10], ['kelelawar', 30, 0.8, 12], ['pelempar', 12, 1.6, 16]],
   ];
   // Tiap gelombang mendapat WAVE_TIME detik sejak dimulai, lalu gelombang berikutnya masuk walaupun musuh sebelumnya masih ada.
   // Semua musuhnya sudah keluar SPARE detik sebelum itu. Gelombang terakhir tidak dibatasi.
   const WAVE_TIME = 20, SPARE = 2;
-  const hpScale = n => Math.pow(1.3, n - 1);
+  const hpScale = n => Math.pow(1.1, n - 1);
 
   // Garis batas maju tiap kelas (koordinat y; makin kecil makin jauh dari gerbang).
   const isRange = type => HEROES[type].kind === 'range';
@@ -245,7 +265,7 @@
     S.queue = S.queue.concat(list).sort((a, b) => a.at - b.at);
     S.next = last ? 0 : WAVE_TIME;
   }
-  const reward = S => { S.gold += 25 + S.wave * 5; }; // sekali per gelombang: saat lapangan bersih, atau saat gelombang berikutnya masuk
+  const reward = S => { S.gold += 70; }; // sekali per gelombang: saat lapangan bersih, atau saat gelombang berikutnya masuk
   function countdown(S, dt) {
     if (!(S.next > 0) || (S.next -= dt) > 0) return;
     if (S.phase === 'prep') return void startWave(S);
@@ -253,7 +273,7 @@
   }
 
   function spawn(S, type, x, y, wave = S.wave) {
-    const d = ENEMIES[type], hp = Math.round(d.hp * (type === 'raja' ? 1 : hpScale(wave)));
+    const d = ENEMIES[type], hp = Math.round(d.hp * hpScale(wave));
     S.enemies.push({ id: S.id++, type, x: x ?? LEFT + 50 + rand(S) * (RIGHT - LEFT - 100), y: y ?? TOP - 20, hp, maxHp: hp, cool: 0.4, held: 0, hurt: 0, walk: rand(S) * 6, summon: 6 });
   }
 

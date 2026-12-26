@@ -9,6 +9,7 @@ Untuk playtest, menu Pause punya tombol cheat penambah emas.
 Tombol di kiri atas arena membuka tracker realtime per karakter: dmg diberikan, dmg diterima, dan penyembuhan (`tally` di `src/sim.js`).
 Permainan berhenti sementara selama pemain memasang atau memindahkan karakter, memilih sub class, atau membuka skill tree.
 Gelombang 1 dimulai dengan tombol. Sesudah itu gelombang berikutnya masuk sendiri tiap 20 detik (`WAVE_TIME`), walaupun musuh sebelumnya masih ada. Kalau lapangan bersih lebih cepat, karakter pulih, cooldown siap lagi, dan tombolnya bisa dipakai untuk memanggil gelombang lebih awal.
+Permainan terdiri dari 30 gelombang dengan Slime King di gelombang 10, 20, dan 30. HP musuh naik 10% per gelombang (`hpScale`) dan tiap gelombang memberi 70 emas, supaya semua skill baru lengkap sekitar gelombang 20.
 Maksimal 4 karakter. Jarak dekat ditempatkan bebas di area depan; jarak jauh hanya di tiga panggung (kiri, tengah, kanan) dan tidak pernah bergerak.
 Batas maju (`advance`) adalah jarak terjauh dari gerbang yang boleh didatangi karakter jarak dekat; jarak gerbang ke tepi atas sekitar 800. Ke samping bebas.
 Seret karakter untuk memindahkan posnya (jarak jauh hanya ke panggung lain, dan langsung berpindah).
@@ -99,4 +100,4 @@ Aturan umum skill:
 
 - `src/sim.js`: aturan, angka, dan gelombang (tanpa DOM). Kekuatan musuh ada di sini (`hpScale`, `WAVES`).
 - `src/render.js`: gambar. `src/main.js`: sentuhan dan antarmuka.
-- `npm test` menguji aturan. `npm run balance` memainkan 10 gelombang otomatis dengan beberapa strategi.
+- `npm test` menguji aturan. `npm run balance` memainkan 30 gelombang otomatis dengan beberapa strategi.

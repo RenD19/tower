@@ -202,12 +202,12 @@ test('Simpanan versi 7: yang belum mulai memakai awal baru, yang sudah berjalan 
 test('Gelombang berikutnya masuk sendiri setelah 20 detik dan musuh lama tetap ada', () => {
   const S = Sim.create(1); S.base = 1e9; run(S, 30); assert.equal(S.wave, 0); // gelombang 1 menunggu tombol
   Sim.startWave(S); run(S, 19.9); assert.equal(S.wave, 1); assert.equal(S.queue.length, 0); const n = S.enemies.length, gold = S.gold; assert.ok(n > 0);
-  run(S, 0.2); assert.equal(S.wave, 2); assert.equal(S.gold, gold + 30); assert.ok(S.enemies.length >= n); near(S.next, 20, 0.2);
-  assert.equal(Sim.startWave(S), false); run(S, 160); assert.equal(S.wave, 10); assert.equal(S.next, 0);
+  run(S, 0.2); assert.equal(S.wave, 2); assert.equal(S.gold, gold + 70); assert.ok(S.enemies.length >= n); near(S.next, 20, 0.2);
+  assert.equal(Sim.startWave(S), false); run(S, 160); assert.equal(S.wave, 10); assert.ok(S.next > 0); run(S, 420); assert.equal(S.wave, 30); assert.equal(S.next, 0); // S.next 0: wave terakhir
 });
 test('Lapangan bersih lebih cepat: jeda dengan hitungan tetap berjalan, hadiah hanya sekali', () => {
-  const S = Sim.create(1); Sim.startWave(S); run(S, 2); S.queue = []; S.enemies = []; const gold = S.gold; run(S, 1); assert.equal(S.phase, 'prep'); assert.equal(S.gold, gold + 30);
-  run(S, 16.9); assert.equal(S.wave, 1); run(S, 0.3); assert.equal(S.wave, 2); assert.equal(S.phase, 'wave'); assert.equal(S.gold, gold + 30);
+  const S = Sim.create(1); Sim.startWave(S); run(S, 2); S.queue = []; S.enemies = []; const gold = S.gold; run(S, 1); assert.equal(S.phase, 'prep'); assert.equal(S.gold, gold + 70);
+  run(S, 16.9); assert.equal(S.wave, 1); run(S, 0.3); assert.equal(S.wave, 2); assert.equal(S.phase, 'wave'); assert.equal(S.gold, gold + 70);
 });
 // ---- HP gate ----
 const down = (type = 'ksatria') => { const o = arena(type); o.h.ko = 1; o.h.hp = 0; return o; };
