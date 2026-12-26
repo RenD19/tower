@@ -494,12 +494,18 @@ test('Bonus Mage: jangkauan datar, target, HP, regen, dan penyembuhan', () => {
   const o = mage('druid', {}, []); o.h.hp = 20; run(o.S, 10); near(o.h.hp, 20 + 0.02 * o.h.maxHp, 0.05);
   const a = mage('archmage', {}, [[255, 400], [150, 300]]); run(a.S, 1.2); assert.equal(hurt(a), 2);
 });
-test('Pyromancer: aspd setengah; sasaran utama kena penuh, sekitarnya 50%, lalu 70% / 100% dengan Great Fireball', () => {
-  near(Sim.def({ type: 'penyihir', sub: 'pyromancer', skills: {} }).aspd, 0.265, 1e-9);
-  for (const [skills, part, spots] of [[{}, 0.5, [[255, 400], [320, 400], [160, 400]]], [{ B1: 1 }, 0.7, [[255, 400], [345, 400]]], [{ B1: 2 }, 1, [[255, 400], [345, 400]]]]) {
-    const o = mage('pyromancer', skills, spots); Sim.def(o.h); o.h.fx = [{ k: 'crit', v: -1, t: 99 }]; run(o.S, 0.9);
-    const main = Math.max(...o.e.map(lostHp)), side = o.e.map(lostHp).filter(n => n && n < main); near(main, 24, 1); if (part < 1) near(side[0], 24.15 * part, 1); else assert.equal(o.e.filter(e => Math.abs(lostHp(e) - main) <= 1).length, 2);
-    if (spots.length > 2) assert.equal(hurt(o), 2);
+test('Pyromancer: aspd -30%, luas ledakan 2x, semua yang kena mendapat dmg penuh, ditambah Great Fireball', () => {
+  const d = Sim.def({ type: 'penyihir', sub: 'pyromancer', skills: {} }); near(d.aspd, 0.53 * 0.7, 1e-9); near((d.splash / Sim.HEROES.penyihir.splash) ** 2, 2, 0.02);
+  for (const [skills, part] of [[{}, 1], [{ B1: 1 }, 1.5], [{ B1: 2 }, 2]]) {
+    const o = mage('pyromancer', skills, [[255, 400], [315, 400], [410, 400]]); o.h.fx = [{ k: 'crit', v: -1, t: 99 }]; run(o.S, 0.9);
+    assert.deepEqual(o.e.map(e => Math.abs(lostHp(e) - 24.15 * part) <= 1), [true, true, false]);
+  }
+});
+test('Flame Lance: 4 level, nilai terakhir dipakai untuk level sisanya', () => {
+  const s = Sim.tree({ sub: 'pyromancer' }).byId.A2; assert.equal(s.max, 4);
+  for (const [level, count, pierce, dmg] of [[1, 3, 3, 0.8], [2, 5, 3, 1.2], [3, 5, 5, 1.2], [4, 5, 7, 1.2]]) {
+    const o = mage('pyromancer', { A2: level }, pack); for (let i = 0; i < 20 && !o.h.casts; i++) { o.h.cool = 0; o.S.shots = []; run(o.S, 0.02); }
+    const l = o.S.shots.filter(s => s.k === 'api'); assert.equal(l.length, count); assert.ok(l.every(s => s.max === pierce)); near(l[0].a.dmg, 24.15 * dmg, 0.01);
   }
 });
 test('Pyromancer: terbakar, tombak api, ledakan, ledakan berantai, hujan bola api, dan pingsan', () => {

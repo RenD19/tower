@@ -137,7 +137,7 @@
         else if (d[e.stat]) d[e.stat] *= 1 + v;
       }
     }
-    if (d.codes.explosion) d.splash = d.codes.explosion.radius; // Pyromancer: ledakan lebih luas, tetapi hanya sasaran utama yang kena penuh
+    if (d.codes.explosion) d.splash = d.codes.explosion.radius; // Pyromancer: luas ledakan 2x (radius 46 menjadi 65)
     d.hp = Math.round(d.hp);
     cache.set(key, d);
     return d;
@@ -472,8 +472,7 @@
   const ignite = (h, e, p) => { e.burn = { t: p.secs, dps: def(h).dmg * mult(h, 'atk') * p.dps, by: h.id, next: 0.5 }; };
   // Peluru Mage yang mengejar sasaran. more: splash, burn, leave (area yang tertinggal), shatter (pecahan).
   const bolt = (h, e, a, more) => ({ k: 'sihir', x: h.x, y: h.y - 30, to: e.id, tx: e.x, ty: e.y, a, v: 340, ...more });
-  // Ledakan bola Mage. edge = bagian dmg untuk musuh di sekitar sasaran utama.
-  const blast = d => ({ splash: d.splash, ...(d.codes.explosion && { edge: d.codes.explosion.dmg, col: '#ff8a3c' }) });
+  const blast = d => ({ splash: d.splash, ...(d.codes.explosion && { col: '#ff8a3c' }) });
   const missile = (h, e, a, i = 0) => bolt(h, e, a, { k: 'misil', v: 300 + i * 25 });
   const seenBy = (S, h) => inRange(h, def(h), S.enemies.filter(e => e.hp > 0));
   // n musuh acak yang berbeda; kalau musuhnya kurang, diulang.
@@ -493,11 +492,12 @@
       else stack(h, 'aim', 'atk', c.deathFocus.atk, c.deathFocus.max, 30);
       h.aim = e.id;
     }
-    for (const e of targets) S.shots.push(bolt(h, e, { ...attack(h, d.dmg), basic: true }, {
+    const boost = 1 + (c.greatFireball ? c.greatFireball.extra : 0); // Great Fireball: dmg tambahan pada bola serangan biasa dan Double Charge
+    for (const e of targets) S.shots.push(bolt(h, e, { ...attack(h, d.dmg * boost), basic: true }, {
       ...blast(d),
       ...(c.brittle && { shatter: { count: c.brittle.count, a: skillHit(h, c.brittle.dmg) } }),
     }));
-    if (c.doubleCharge && rand(S) < c.doubleCharge.chance) S.shots.push(bolt(h, targets[0], skillHit(h, c.doubleCharge.dmg), { ...blast(d), v: 260 }));
+    if (c.doubleCharge && rand(S) < c.doubleCharge.chance) S.shots.push(bolt(h, targets[0], skillHit(h, c.doubleCharge.dmg * boost), { ...blast(d), v: 260 }));
     if (c.extraMissiles) { const near = seenBy(S, h).sort((a, b) => dist(a, targets[0]) - dist(b, targets[0])); for (let i = 0; i < c.extraMissiles.count; i++) S.shots.push(missile(h, near[i % near.length], skillHit(h, c.extraMissiles.dmg), i)); }
     if (c.wildSeed) {
       h.swings = (h.swings || 0) + 1;
@@ -1218,7 +1218,7 @@
       s.done = true;
       if (s.splash) {
         fx(S, { k: 'boom', x: s.tx, y: s.ty, r: s.splash, ...(s.col && { col: s.col }) });
-        for (const e of live) if (e.hp > 0 && Math.hypot(e.x - s.tx, e.y - s.ty) <= s.splash) { hit(S, e, s.edge && e.id !== s.to ? { ...s.a, dmg: s.a.dmg * s.edge } : s.a); if (s.burn && e.hp > 0) e.burn = { ...s.burn, next: 0.5 }; }
+        for (const e of live) if (e.hp > 0 && Math.hypot(e.x - s.tx, e.y - s.ty) <= s.splash) { hit(S, e, s.a); if (s.burn && e.hp > 0) e.burn = { ...s.burn, next: 0.5 }; }
         if (s.leave) zone(S, { x: s.tx, y: s.ty, ...s.leave });
       } else if (o) hit(S, o, s.a);
       if (s.shatter) {
