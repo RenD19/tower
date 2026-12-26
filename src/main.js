@@ -1,6 +1,6 @@
 // Masukan, tampilan angka, dan putaran waktu.
 (() => {
-  const { W, H, HEROES, ENEMIES, WAVES } = Sim;
+  const { LEFT, RIGHT, TOP, H, HEROES, ENEMIES, WAVES } = Sim;
   const $ = id => document.getElementById(id);
   const KEY = 'tower-prototipe-1';
   let S, speed = 1, paused = false, over = false, note = '', noteT = 0;
@@ -12,7 +12,7 @@
     const w = $('stage').clientWidth, h = $('stage').clientHeight;
     if (!w || !h) return;
     dpr = Math.min(2, devicePixelRatio || 1);
-    scale = Math.min(w / W, h / H); ox = (w - W * scale) / 2; oy = (h - H * scale) / 2;
+    scale = Math.min(w / (RIGHT - LEFT), h / (H - TOP)); ox = (w - (LEFT + RIGHT) * scale) / 2; oy = (h - (TOP + H) * scale) / 2;
     cv.width = bg.width = Math.round(w * dpr); cv.height = bg.height = Math.round(h * dpr);
     Render.background(bg, scale, ox, oy, dpr);
   }
@@ -140,14 +140,33 @@
 
   const point = ev => { const b = cv.getBoundingClientRect(); return { x: (ev.clientX - b.left - ox) / scale, y: (ev.clientY - b.top - oy) / scale }; };
   // Tekan untuk melihat area gerak, geser untuk menyesuaikan, lepas untuk memasang.
+  // Karakter yang sudah terpasang bisa langsung diseret ke pos baru; ketukan tanpa menyeret hanya memilihnya.
+  let grab = null; // { px, py: titik tekan di layar, dx, dy: jarak dari jari ke kaki karakter, on: sudah mulai diseret }
   cv.addEventListener('pointerdown', ev => {
     if (paused || over) return;
     if (ui.place || ui.moving) { ui.at = point(ev); cv.setPointerCapture(ev.pointerId); return; }
-    pick(point(ev));
+    const p = point(ev); pick(p);
+    const h = hero();
+    if (h) { grab = { px: ev.clientX, py: ev.clientY, dx: (h.ko ? h.px : h.x) - p.x, dy: (h.ko ? h.py : h.y) - p.y, on: false }; cv.setPointerCapture(ev.pointerId); }
   });
-  cv.addEventListener('pointermove', ev => { if (ui.at) ui.at = point(ev); });
-  cv.addEventListener('pointercancel', () => { ui.at = null; });
+  const held = ev => { const p = point(ev); return { x: p.x + grab.dx, y: p.y + grab.dy }; };
+  cv.addEventListener('pointermove', ev => {
+    if (grab && !grab.on && Math.hypot(ev.clientX - grab.px, ev.clientY - grab.py) > 10) {
+      if (paused || over || !hero()) grab = null;
+      else if (!Sim.canMove(S, hero())) { grab = null; say('Ranged characters can only move between waves.'); }
+      else { grab.on = ui.moving = true; note = ''; }
+    }
+    if (grab) { if (grab.on) ui.at = held(ev); } else if (ui.at) ui.at = point(ev);
+  });
+  const letGo = () => { if (grab && grab.on) ui.moving = false; grab = null; ui.at = null; };
+  cv.addEventListener('pointercancel', letGo);
   cv.addEventListener('pointerup', ev => {
+    if (grab) {
+      const at = grab.on && held(ev);
+      letGo();
+      if (at && !paused && !over && hero()) { if (Sim.movePost(S, ui.sel, at.x, at.y)) save(); else say(badSpot(hero().type)); }
+      return;
+    }
     if (!ui.at) return;
     ui.at = null;
     if (paused || over) return;
@@ -163,8 +182,8 @@
     }
   });
   function pick({ x, y }) {
-    let near = null, nd = 40;
-    for (const h of S.heroes) { const d = h.ko ? Math.hypot(h.px - x, h.py - y) : Math.hypot(h.x - x, h.y - 18 - y); if (d < nd) { nd = d; near = h; } }
+    let near = null, nd = 48;
+    for (const h of S.heroes) { const d = h.ko ? Math.hypot(h.px - x, h.py - y) : Math.hypot(h.x - x, h.y - 22 - y); if (d < nd) { nd = d; near = h; } }
     ui.sel = near ? near.id : 0;
   }
 
@@ -211,11 +230,11 @@
     put('start', 'Start wave ' + (S.wave + 1));
     let hint = noteT > 0 ? note : '';
     if (!hint && ui.place) hint = `${HEROES[ui.place].name}: ${HEROES[ui.place].rule} HP ${HEROES[ui.place].hp}, aggro ${HEROES[ui.place].pull}, ${reachText(ui.place)}. ${HEROES[ui.place].range ? 'Pick a platform.' : 'Press the field, drag, then release to deploy.'}`;
-    else if (!hint && ui.moving) hint = Sim.isRange(h.type) ? 'Pick another empty platform.' : 'Press the field, drag to a new post, then release.';
+    else if (!hint && ui.moving) hint = grab ? 'Release to set the new post.' : Sim.isRange(h.type) ? 'Pick another empty platform.' : 'Press the field, drag to a new post, then release.';
     else if (!hint && prep) {
       const n = {}; for (const [t, k] of WAVES[S.wave]) n[t] = (n[t] || 0) + k;
       if (!S.heroes.length && S.gold >= Sim.COST) hint = `Pick a class below to deploy your first character. Each costs ${Sim.COST} gold.`;
-      else hint = 'Next: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + `. Team ${S.heroes.length}/${Sim.MAX_HEROES}.` + (S.heroes.some(h => !h.sub) ? ' Tap a character marked ? to pick its subclass.' : '');
+      else hint = 'Next: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + `. Team ${S.heroes.length}/${Sim.MAX_HEROES}.` + (S.heroes.some(h => !h.sub) ? ' Tap a character marked ? to pick its subclass.' : S.heroes.length ? ' Drag a character to move its post.' : '');
     }
     put('hint', hint);
   }

@@ -7,7 +7,8 @@ Buka `index.html` di browser. Tidak ada langkah build.
 Permainan dimulai tanpa karakter. Semua kelas berbiaya 75 emas (`COST` di `src/sim.js`) dan emas awal 150, pas untuk dua karakter.
 Untuk playtest, menu Pause punya tombol cheat penambah emas.
 Maksimal 4 karakter. Jarak dekat ditempatkan bebas di area depan; jarak jauh hanya di tiga panggung (kiri, tengah, kanan) dan tidak pernah bergerak.
-Batas maju (`advance`) adalah jarak terjauh dari gerbang yang boleh didatangi karakter jarak dekat; jarak gerbang ke tepi atas sekitar 646. Ke samping bebas.
+Batas maju (`advance`) adalah jarak terjauh dari gerbang yang boleh didatangi karakter jarak dekat; jarak gerbang ke tepi atas sekitar 800. Ke samping bebas.
+Seret karakter untuk memindahkan posnya (jarak jauh hanya di antara gelombang).
 Karakter jarak dekat hanya bergerak saat ada musuh yang bisa dipukul di dalam batas itu, dan kembali ke pos setelah gelombang selesai.
 Musuh yang mendekat dalam jarak 85 akan tertarik, meninggalkan jalurnya, dan menyerang karakter itu.
 Bat (terbang) menyerang semua kelas. Karakter jarak dekat tidak bisa mengejarnya, hanya membalas Bat yang sedang menggigitnya.

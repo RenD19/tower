@@ -29,7 +29,7 @@ function play(order, seed) {
       if (!want || !Sim.learn(S, want.h.id, want.id)) return;
     }
   };
-  for (let n = 0; n < 60 * 60 * 30 && S.phase !== 'won' && S.phase !== 'lost'; n++) {
+  for (let n = 0; n < 60 * 60 * 60 && S.phase !== 'won' && S.phase !== 'lost'; n++) {
     if (n % 60 === 0) shop();
     if (S.phase === 'prep') Sim.startWave(S);
     Sim.step(S, 1 / 60);

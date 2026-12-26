@@ -1,6 +1,8 @@
 // Gambar lapangan dan karakter. Hanya membaca state, tidak pernah mengubahnya.
 const Render = (() => {
-  const { W, H, GATE, HEROES, ENEMIES } = Sim;
+  const { LEFT, RIGHT, TOP, H, GATE, HEROES, ENEMIES } = Sim;
+  const MID = (LEFT + RIGHT) / 2;
+  const ZOOM = 1.2; // karakter, musuh, dan tulisan digambar lebih besar supaya tetap terlihat jelas di HP; tidak memengaruhi aturan
   const LINE = '#2b1d2e', TAU = Math.PI * 2;
   let c;
 
@@ -207,25 +209,26 @@ const Render = (() => {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = '#7fb34d'; c.fillRect(0, 0, cv.width, cv.height);
     c.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, oy * dpr);
-    const L = -ox / scale - 10, R = W - L, T = -oy / scale - 10, B = cv.height / dpr / scale + T + 20;
+    const L = -ox / scale - 10, R = MID * 2 - L, T = -oy / scale - 10, B = cv.height / dpr / scale + T + 20;
     let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let y = 0; y < H; y += 60) { c.fillStyle = '#8bbd57'; c.fillRect(L, y, R - L, 30); }
+    for (let y = TOP; y < H; y += 60) { c.fillStyle = '#8bbd57'; c.fillRect(L, y, R - L, 30); }
     // jalan tanah lebar dari hutan ke gerbang
-    poly([[95, T], [415, T], [448, 170], [422, 370], [456, 545], [430, B], [80, B], [54, 545], [88, 370], [62, 170]], '#e3c083');
-    for (let i = 0; i < 80; i++) dot(105 + rnd() * 300, 80 + rnd() * 540, 2 + rnd() * 4, 1.2 + rnd() * 1.6, '#cfa665');
-    for (let i = 0; i < 220; i++) {
-      const x = L + rnd() * (R - L), y = 40 + rnd() * (H - 60);
-      if (x > 48 && x < 462) continue;
+    const wide = (RIGHT - LEFT) / 510, X = x => MID + (x - 255) * wide, Y = y => TOP + y * (GATE - TOP) / 646; // bentuk jalan dirancang di kisi 510 x 646
+    poly([[X(95), T], [X(415), T], [X(448), Y(170)], [X(422), Y(370)], [X(456), Y(545)], [X(430), B], [X(80), B], [X(54), Y(545)], [X(88), Y(370)], [X(62), Y(170)]], '#e3c083');
+    for (let i = 0; i < 120; i++) dot(X(105 + rnd() * 300), Y(80 + rnd() * 540), 2 + rnd() * 4, 1.2 + rnd() * 1.6, '#cfa665');
+    for (let i = 0; i < 330; i++) {
+      const x = L + rnd() * (R - L), y = TOP + 40 + rnd() * (H - TOP - 60);
+      if (x > X(48) && x < X(462)) continue;
       if (rnd() > .25) stroke([[x - 3, y - 5], [x, y], [x + 3, y - 6]], '#5d9438', 1.6);
       else { dot(x, y, 2.6, null, rnd() > .5 ? '#fff3d6' : '#ff8f6b'); dot(x, y, 1, null, '#ffd35c'); }
     }
     // hutan di atas, tempat musuh muncul
-    c.fillStyle = '#1d4a3a'; c.fillRect(L, T, R - L, -T + 6);
+    c.fillStyle = '#1d4a3a'; c.fillRect(L, T, R - L, TOP - T + 6);
     for (let row = 0; row < 2; row++) for (let x = L; x < R + 20; x += 32) {
-      const y = row * 18 + rnd() * 8, r = 20 + rnd() * 7;
+      const y = TOP + row * 18 + rnd() * 8, r = 20 + rnd() * 7;
       dot(x, y + 5, r, r * .85, '#16382f'); dot(x, y, r, r * .85, row ? '#2f7350' : '#245c43'); dot(x - 5, y - 5, r * .4, r * .25, row ? '#449066' : '#2f7350');
     }
-    for (const s of Sim.SLOTS) platform(s.x, s.y);
+    for (const s of Sim.SLOTS) zoomed(s.x, s.y, () => platform(s.x, s.y));
     // tembok dan gerbang markas
     const y = GATE + 6;
     c.fillStyle = 'rgba(40,25,20,.25)'; c.fillRect(L, y - 3, R - L, 8);
@@ -233,14 +236,16 @@ const Render = (() => {
     c.fillStyle = '#8d8174'; for (let x = L, i = 0; x < R; x += 24, i++) { c.fillRect(x, y + 13, 2, 11); c.fillRect(x + 12, y + 25, 2, 11); }
     c.fillRect(L, y + 12, R - L, 2); c.fillRect(L, y + 24, R - L, 2);
     for (let x = Math.floor(L / 24) * 24; x < R; x += 24) box(x + 3, y - 7, 15, 12, 2, '#d3c9ba', 1.6);
-    box(W / 2 - 50, y - 16, 100, B - y + 30, 6, '#8a5328', 2.4);
-    for (let x = W / 2 - 35; x < W / 2 + 45; x += 14) stroke([[x, y - 14], [x, B]], '#5e3517', 2);
-    for (const x of [W / 2 - 64, W / 2 + 44]) { box(x, y - 24, 20, B - y + 40, 4, '#d3c9ba', 2.2); poly([[x - 5, y - 24], [x + 10, y - 42], [x + 25, y - 24]], '#d9431f', 2.2); }
+    box(MID - 50, y - 16, 100, B - y + 30, 6, '#8a5328', 2.4);
+    for (let x = MID - 35; x < MID + 45; x += 14) stroke([[x, y - 14], [x, B]], '#5e3517', 2);
+    for (const x of [MID - 64, MID + 44]) { box(x, y - 24, 20, B - y + 40, 4, '#d3c9ba', 2.2); poly([[x - 5, y - 24], [x + 10, y - 42], [x + 25, y - 24]], '#d9431f', 2.2); }
   }
 
   const bar = (x, y, w, p, col) => { c.fillStyle = LINE; c.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); c.fillStyle = col; c.fillRect(x - w / 2, y, w * Math.max(0, p), 4); };
   const shadow = (x, y, r) => dot(x, y, r, r * .38, 'rgba(43,29,46,.28)');
-  const label = (s, x, y, size, col) => { c.font = `400 ${size}px "Lilita One",Nunito,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = LINE; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
+  let textZoom = ZOOM; // 1 di dalam zoomed(), karena kanvasnya sudah diperbesar
+  function zoomed(x, y, draw) { c.save(); c.translate(x, y); c.scale(ZOOM, ZOOM); c.translate(-x, -y); textZoom = 1; draw(); textZoom = ZOOM; c.restore(); }
+  const label = (s, x, y, size, col) => { c.font = `400 ${size * textZoom}px "Lilita One",Nunito,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = LINE; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
 
   // Ikon efek: hijau = buff, merah = debuff. Pedang = atk, kilat = aspd, perisai = dmg diterima.
   function icon(x, y, k, good) {
@@ -263,8 +268,8 @@ const Render = (() => {
       return;
     }
     const free = HEROES[type].advance >= GATE, y = free ? Sim.engageAt(type) : Sim.limit(type); // Fighter: garis mulai maju
-    c.fillStyle = 'rgba(255,255,255,.17)'; c.fillRect(-W, y, W * 3, GATE - y);
-    { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-W, y); c.lineTo(W * 2, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label(HEROES[type].name + (free ? ' engage line' : ' advance limit'), W / 2, y - 7, 17, '#fff'); }
+    c.fillStyle = 'rgba(255,255,255,.17)'; c.fillRect(-2000, y, 4000, GATE - y);
+    { c.lineCap = 'butt'; c.beginPath(); c.moveTo(-2000, y); c.lineTo(2000, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); label(HEROES[type].name + (free ? ' engage line' : ' advance limit'), MID, y - 7, 17, '#fff'); }
   }
   function flame(x, y, k, t) {
     const h = (13 + Math.sin(t) * 3) * k;
@@ -307,6 +312,38 @@ const Render = (() => {
     for (const s of [-16, 0, 16]) stroke([[x + s, y - 6], [x + s, y + 6]], '#7d4f26', 1.6);
   }
 
+  function unit(S, { o, hero, mini }) {
+    const r = hero ? 12 : ENEMIES[o.type].r;
+    shadow(o.x, o.y, r);
+    c.save(); c.translate(o.x, o.y);
+    if (mini) c.scale(SMALL[o.kind] || 1, SMALL[o.kind] || 1);
+    if (mini) c.globalAlpha = o.kind === 'klon' ? .6 : o.stat.ghost ? .8 : o.kind === 'tiruan' ? .85 : 1;
+    if (hero) { c.scale(o.face * 1.32, 1.32); if (/^(Chasing|Returning|Retreating)/.test(o.act)) c.translate(0, -Math.abs(Math.sin(o.walk)) * 1.5); } else c.scale(1.2, 1.2);
+    if (o.hurt > 0) c.translate(Math.sin(o.hurt * 90) * 1.6, 0);
+    if (o.bite > 0) { // sentakan saat musuh memukul
+      const h = S.heroes.find(h => h.id === o.held), l = h && Math.hypot(h.x - o.x, h.y - o.y);
+      if (l) c.translate((h.x - o.x) / l * o.bite * 25, (h.y - o.y) / l * o.bite * 25);
+    }
+    sprite(c, mini && SPRITES[o.kind] ? o.kind : o.type, o, S.t);
+    c.restore();
+    if (mini) { if (!o.stat.ghost) bar(o.x, o.y - 50, 20, o.hp / o.maxHp, '#bfe9ff'); return; }
+    if (hero) aura(S, o);
+    if (o.poison) for (let i = 0; i < 3; i++) { const q = (S.t * 1.5 + i / 3) % 1; dot(o.x + (i - 1) * r * .6, o.y - 6 - q * 20, 3 * (1 - q) + 1, null, '#a6e34d', 1); }
+    if (!hero && (o.fx || []).some(f => f.k === 'freeze')) { poly([[o.x - r - 4, o.y + 3], [o.x - r, o.y - r * 2 - 4], [o.x + r, o.y - r * 2 - 6], [o.x + r + 4, o.y + 3]], 'rgba(155,228,255,.55)', 1.6); }
+    if (o.burn) { flame(o.x - r * .5, o.y + 2, .9, S.t * 10); flame(o.x + r * .5, o.y + 2, .9, S.t * 11 + 2); }
+    if (hero) {
+      const top = o.y - (o.type === 'penyihir' ? 64 : 52);
+      bar(o.x, top, 30, o.hp / o.maxHp, o.hp < o.maxHp * .35 ? '#ff6a3d' : '#7ff06a');
+      const n = Sim.skillCount(o); if (n || !o.sub) label(o.sub ? n : '?', o.x + 25, top + 7, o.sub ? 14 : 19, '#ffd35c'); pies(o, top); // jumlah level skill, atau ? kalau belum memilih sub class
+    } else {
+      const top = o.y - (o.type === 'raja' ? 82 : r * 2 + 19);
+      if (o.hp < o.maxHp) bar(o.x, top, Math.max(18, r * 2), o.hp / o.maxHp, '#ff5fa8');
+      if (o.held) label('!', o.x + r + 6, top + 8, 18, '#ff8a3c'); // sedang tertarik ke karakter
+    }
+    const top = o.y - (hero ? (o.type === 'penyihir' ? 64 : 52) : (o.type === 'raja' ? 82 : r * 2 + 19));
+    (o.fx || []).forEach((f, i, all) => icon(o.x + (i - (all.length - 1) / 2) * 17, top - 11, f.k, Sim.isBuff(f)));
+  }
+
   // ui: { sel: id karakter terpilih, place: jenis yang akan dipasang, moving: bool, at: titik yang sedang ditekan }
   function frame(ctx, S, ui) {
     c = ctx;
@@ -322,9 +359,9 @@ const Render = (() => {
         }
       } else {
         const y = Sim.postTop(type);
-        c.setLineDash([7, 6]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(6, y, W - 12, Sim.MELEE_END - y); c.setLineDash([]);
+        c.setLineDash([7, 6]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(LEFT + 6, y, RIGHT - LEFT - 12, Sim.MELEE_END - y); c.setLineDash([]);
       }
-      if (ui.at) { const p = at || ui.at; dot(p.x, p.y, 16, 7, at ? '#7ff06a' : '#ff6a3d', 1.6); }
+      if (ui.at) { const p = at || ui.at; c.save(); c.globalAlpha = at ? .75 : .4; zoomed(p.x, p.y, () => { c.translate(p.x, p.y); c.scale(1.32, 1.32); sprite(c, type, { walk: 0, swing: 0, id: 0 }, 0); }); c.restore(); dot(p.x, p.y, 16, 7, at ? '#7ff06a' : '#ff6a3d', 1.6); }
     }
     for (const f of S.fires || []) { // api dari Ember Trail dan genangan Blood Pool
       c.globalAlpha = Math.min(1, f.t * 2);
@@ -351,42 +388,12 @@ const Render = (() => {
     }
     for (const h of S.heroes) if (h.drain && !h.ko) for (const e of S.enemies) if (h.drain.ids.includes(e.id)) { stroke([[e.x, e.y - 10], [h.x, h.y - 16]], h.drain.look ? 'rgba(120,230,90,.55)' : 'rgba(143,240,220,.4)', h.drain.look ? 11 : 6); stroke([[e.x, e.y - 10], [h.x, h.y - 16]], '#d8fff6', 1.6); }
     const all = [...S.heroes.filter(h => !h.ko && !(h.hide > 0)).map(o => ({ o, hero: true })), ...S.minions.map(o => ({ o, hero: true, mini: true })), ...S.enemies.map(o => ({ o }))].sort((a, b) => a.o.y - b.o.y);
-    for (const { o, hero, mini } of all) {
-      const r = hero ? 12 : ENEMIES[o.type].r;
-      shadow(o.x, o.y, r);
-      c.save(); c.translate(o.x, o.y);
-      if (mini) c.scale(SMALL[o.kind] || 1, SMALL[o.kind] || 1);
-      if (mini) c.globalAlpha = o.kind === 'klon' ? .6 : o.stat.ghost ? .8 : o.kind === 'tiruan' ? .85 : 1;
-      if (hero) { c.scale(o.face * 1.32, 1.32); if (/^(Chasing|Returning|Retreating)/.test(o.act)) c.translate(0, -Math.abs(Math.sin(o.walk)) * 1.5); } else c.scale(1.2, 1.2);
-      if (o.hurt > 0) c.translate(Math.sin(o.hurt * 90) * 1.6, 0);
-      if (o.bite > 0) { // sentakan saat musuh memukul
-        const h = S.heroes.find(h => h.id === o.held), l = h && Math.hypot(h.x - o.x, h.y - o.y);
-        if (l) c.translate((h.x - o.x) / l * o.bite * 25, (h.y - o.y) / l * o.bite * 25);
-      }
-      sprite(c, mini && SPRITES[o.kind] ? o.kind : o.type, o, S.t);
-      c.restore();
-      if (mini) { if (!o.stat.ghost) bar(o.x, o.y - 50, 20, o.hp / o.maxHp, '#bfe9ff'); continue; }
-      if (hero) aura(S, o);
-      if (o.poison) for (let i = 0; i < 3; i++) { const q = (S.t * 1.5 + i / 3) % 1; dot(o.x + (i - 1) * r * .6, o.y - 6 - q * 20, 3 * (1 - q) + 1, null, '#a6e34d', 1); }
-      if (!hero && (o.fx || []).some(f => f.k === 'freeze')) { poly([[o.x - r - 4, o.y + 3], [o.x - r, o.y - r * 2 - 4], [o.x + r, o.y - r * 2 - 6], [o.x + r + 4, o.y + 3]], 'rgba(155,228,255,.55)', 1.6); }
-      if (o.burn) { flame(o.x - r * .5, o.y + 2, .9, S.t * 10); flame(o.x + r * .5, o.y + 2, .9, S.t * 11 + 2); }
-      if (hero) {
-        const top = o.y - (o.type === 'penyihir' ? 64 : 52);
-        bar(o.x, top, 30, o.hp / o.maxHp, o.hp < o.maxHp * .35 ? '#ff6a3d' : '#7ff06a');
-        const n = Sim.skillCount(o); if (n || !o.sub) label(o.sub ? n : '?', o.x + 25, top + 7, o.sub ? 14 : 19, '#ffd35c'); pies(o, top); // jumlah level skill, atau ? kalau belum memilih sub class
-      } else {
-        const top = o.y - (o.type === 'raja' ? 82 : r * 2 + 19);
-        if (o.hp < o.maxHp) bar(o.x, top, Math.max(18, r * 2), o.hp / o.maxHp, '#ff5fa8');
-        if (o.held) label('!', o.x + r + 6, top + 8, 18, '#ff8a3c'); // sedang tertarik ke karakter
-      }
-      const top = o.y - (hero ? (o.type === 'penyihir' ? 64 : 52) : (o.type === 'raja' ? 82 : r * 2 + 19));
-      (o.fx || []).forEach((f, i, all) => icon(o.x + (i - (all.length - 1) / 2) * 17, top - 11, f.k, Sim.isBuff(f)));
-    }
-    for (const h of S.heroes) if (h.rise) { shadow(h.x, h.y, 12); poly([[h.x - 9, h.y], [h.x - 9, h.y - 16], [h.x, h.y - 23], [h.x + 9, h.y - 16], [h.x + 9, h.y]], '#8d9a8a', 1.8); label(Math.ceil(h.hide), h.x, h.y - 4, 17, '#c9f08a'); }
+    for (const u of all) zoomed(u.o.x, u.o.y, () => unit(S, u));
+    for (const h of S.heroes) if (h.rise) zoomed(h.x, h.y, () => { shadow(h.x, h.y, 12); poly([[h.x - 9, h.y], [h.x - 9, h.y - 16], [h.x, h.y - 23], [h.x + 9, h.y - 16], [h.x + 9, h.y]], '#8d9a8a', 1.8); label(Math.ceil(h.hide), h.x, h.y - 4, 17, '#c9f08a'); });
     for (const h of S.heroes) if (h.ko) { // HP mengalir dari gate ke karakter yang pingsan
-      const flow = h.act === 'Recovering' && S.base > 1, gy = GATE + 4, l = Math.hypot(h.px - W / 2, h.py - gy);
-      if (flow) for (let i = 0; i < 5; i++) { const q = (S.t * .7 + i / 5) % 1; dot(W / 2 + (h.px - W / 2) * q, gy + (h.py - 8 - gy) * q - Math.sin(q * Math.PI) * Math.min(26, l * .2), 4, null, '#8df07a', 1.4); }
-      shadow(h.px, h.py, 12); bar(h.px, h.py - 16, 40, h.hp / h.maxHp, flow ? '#8df07a' : '#c4ccc6'); label(Math.floor(h.hp / h.maxHp * 100) + '%', h.px, h.py + 6, 17, '#fff');
+      const flow = h.act === 'Recovering' && S.base > 1, gy = GATE + 4, l = Math.hypot(h.px - MID, h.py - gy);
+      if (flow) for (let i = 0; i < 5; i++) { const q = (S.t * .7 + i / 5) % 1; dot(MID + (h.px - MID) * q, gy + (h.py - 8 - gy) * q - Math.sin(q * Math.PI) * Math.min(26, l * .2), 4, null, '#8df07a', 1.4); }
+      zoomed(h.px, h.py, () => { shadow(h.px, h.py, 12); bar(h.px, h.py - 16, 40, h.hp / h.maxHp, flow ? '#8df07a' : '#c4ccc6'); label(Math.floor(h.hp / h.maxHp * 100) + '%', h.px, h.py + 6, 17, '#fff'); });
     }
     for (const s of S.shots) {
       if (s.k === 'panah') { const k = s.big ? 1.7 : s.small ? .75 : 1, x = Math.cos(s.dir || 0) * 7 * k, y = Math.sin(s.dir || 0) * 7 * k; stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], LINE, 3.4 * k); stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], s.magic ? '#ff7ad9' : s.big ? '#ffd35c' : '#fff3d6', 1.6 * k); }
@@ -413,7 +420,7 @@ const Render = (() => {
       else if (f.k === 'block') label('Blocked', f.x, f.y - p * 18, 16, '#ffd35c');
       else if (f.k === 'puff') for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; dot(f.x + Math.cos(a) * (8 + p * 18), f.y + Math.sin(a) * (8 + p * 14), 7 * (1 - p) + 1, null, '#cdbbe8'); }
       else if (f.k === 'smite') { stroke([[f.x, f.y - 90], [f.x, f.y]], f.col || '#ffd35c', 16 * (1 - p)); stroke([[f.x, f.y - 90], [f.x, f.y]], '#fff', 6 * (1 - p)); }
-      else if (f.k === 'paid') label('-' + f.n, W / 2 + (f.x - W / 2) * .2, GATE - 8 - p * 14, 19, '#ffb39a');
+      else if (f.k === 'paid') label('-' + f.n, MID + (f.x - MID) * .2, GATE - 8 - p * 14, 19, '#ffb39a');
       else if (f.k === 'leak') label('-' + f.n, f.x, f.y - 14 - p * 18, 30, '#ff8a6b');
       else if (f.k === 'boom') { dot(f.x, f.y, f.r * (.5 + p * .5), null, f.col ? f.col + '66' : 'rgba(95,240,224,.55)'); c.strokeStyle = f.col || '#0f8f8a'; c.lineWidth = 2.5; c.stroke(); }
       else for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; dot(f.x + Math.cos(a) * f.r * (.5 + p * 1.5), f.y - 8 + Math.sin(a) * f.r * (.5 + p * 1.2), 4 * (1 - p) + 1, null, '#fff3d6'); }

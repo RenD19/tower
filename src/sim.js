@@ -4,7 +4,8 @@
   const node = typeof module !== 'undefined' && module.exports;
   const SkillTree = node ? require('./skilltree.js') : root.SkillTree;
   const SKILL_TEXT = node ? require('./skills-data.js') : root.SKILL_TEXT;
-  const W = 510, H = 680, GATE = 646, MAX_HEROES = 4;
+  // Lapangan: x dari LEFT sampai RIGHT, y dari TOP (hutan) sampai H. Titik nolnya sudut lapangan yang lama, jadi pos di simpanan lama tetap sah.
+  const LEFT = -57, RIGHT = 567, TOP = -153, H = 680, GATE = 646, MAX_HEROES = 4;
   const LURE = 85; // jarak saat musuh mulai tertarik ke karakter
   const LURE_BACK = 170; // jarak untuk musuh yang sudah melewati karakter: ia berbalik begitu ada jatah tarikan kosong
 
@@ -63,32 +64,32 @@
   };
 
   const ENEMIES = {
-    lendir: { name: 'Slime', hp: 34, dmg: 6, aspd: 1, crit: 0.05, speed: 29, gold: 6, r: 12, leak: 100 },
-    pelari: { name: 'Runner', hp: 26, dmg: 5, aspd: 1.4, dodge: 0.25, crit: 0.1, speed: 60, gold: 6, r: 11, leak: 100, tip: 'Runners are very fast and dodge often. Guard the gate closely.' },
-    kelelawar: { name: 'Bat', hp: 30, dmg: 5, aspd: 1.2, dodge: 0.15, crit: 0.1, speed: 38, gold: 7, r: 11, leak: 100, fly: true, inflict: { k: 'aspd', v: -0.2, t: 3 }, tip: 'Bats bite anyone and lower aspd. They fly, so melee can only hit back at bats that attack them.' },
-    raksasa: { name: 'Brute', hp: 170, dmg: 24, aspd: 0.8, crit: 0.1, speed: 19, gold: 18, r: 18, leak: 300, armor: 8, inflict: { k: 'taken', v: 0.25, t: 3 }, tip: 'Brutes are armored. Their slams make the target take more dmg.' },
-    pelempar: { name: 'Thrower', hp: 48, dmg: 11, aspd: 0.6, crit: 0.1, speed: 24, gold: 10, r: 12, leak: 100, range: 130, inflict: { k: 'atk', v: -0.2, t: 3 }, tip: 'Throwers attack from afar and lower atk. The Fighter can reach them.' },
-    raja: { name: 'Slime King', hp: 2000, dmg: 45, aspd: 0.9, crit: 0.15, speed: 14, gold: 100, r: 31, leak: GATE_HP, armor: 5, rally: { k: 'atk', v: 0.3, t: 5 }, tip: 'The Slime King summons minions and raises their atk. Do not let it through!' },
+    lendir: { name: 'Slime', hp: 34, dmg: 6, aspd: 1, crit: 0.05, speed: 14.5, gold: 6, r: 12, leak: 100 },
+    pelari: { name: 'Runner', hp: 26, dmg: 5, aspd: 1.4, dodge: 0.25, crit: 0.1, speed: 30, gold: 6, r: 11, leak: 100, tip: 'Runners are very fast and dodge often. Guard the gate closely.' },
+    kelelawar: { name: 'Bat', hp: 30, dmg: 5, aspd: 1.2, dodge: 0.15, crit: 0.1, speed: 19, gold: 7, r: 11, leak: 100, fly: true, inflict: { k: 'aspd', v: -0.2, t: 3 }, tip: 'Bats bite anyone and lower aspd. They fly, so melee can only hit back at bats that attack them.' },
+    raksasa: { name: 'Brute', hp: 170, dmg: 24, aspd: 0.8, crit: 0.1, speed: 9.5, gold: 18, r: 18, leak: 300, armor: 8, inflict: { k: 'taken', v: 0.25, t: 3 }, tip: 'Brutes are armored. Their slams make the target take more dmg.' },
+    pelempar: { name: 'Thrower', hp: 48, dmg: 11, aspd: 0.6, crit: 0.1, speed: 12, gold: 10, r: 12, leak: 100, range: 130, inflict: { k: 'atk', v: -0.2, t: 3 }, tip: 'Throwers attack from afar and lower atk. The Fighter can reach them.' },
+    raja: { name: 'Slime King', hp: 2000, dmg: 45, aspd: 0.9, crit: 0.15, speed: 7, gold: 100, r: 31, leak: GATE_HP, armor: 5, rally: { k: 'atk', v: 0.3, t: 5 }, tip: 'The Slime King summons minions and raises their atk. Do not let it through!' },
   };
 
   // [jenis, jumlah, jeda antar musuh, mulai detik ke-]
   const WAVES = [
-    [['lendir', 7, 1.6, 0]],
-    [['lendir', 13, 1.0, 0]],
-    [['lendir', 10, 1.1, 0], ['pelari', 6, 1.0, 6]],
-    [['lendir', 10, 1.1, 0], ['kelelawar', 8, 1.1, 5]],
-    [['raksasa', 3, 4, 0], ['lendir', 14, 0.9, 2]],
-    [['pelempar', 7, 1.6, 0], ['pelari', 11, 0.8, 6]],
-    [['kelelawar', 15, 0.8, 0], ['raksasa', 4, 4, 3]],
-    [['lendir', 22, 0.6, 0], ['pelempar', 8, 1.4, 4], ['pelari', 10, 0.7, 12]],
-    [['raksasa', 8, 2.4, 0], ['kelelawar', 13, 0.8, 5], ['pelempar', 6, 1.6, 9]],
-    [['lendir', 15, 0.8, 0], ['raja', 1, 1, 6], ['raksasa', 5, 4, 9], ['kelelawar', 13, 1.1, 12]],
+    [['lendir', 14, 1.6, 0]],
+    [['lendir', 26, 1.0, 0]],
+    [['lendir', 20, 1.1, 0], ['pelari', 12, 1.0, 6]],
+    [['lendir', 20, 1.1, 0], ['kelelawar', 16, 1.1, 5]],
+    [['raksasa', 6, 4, 0], ['lendir', 28, 0.9, 2]],
+    [['pelempar', 14, 1.6, 0], ['pelari', 22, 0.8, 6]],
+    [['kelelawar', 30, 0.8, 0], ['raksasa', 8, 4, 3]],
+    [['lendir', 44, 0.6, 0], ['pelempar', 16, 1.4, 4], ['pelari', 20, 0.7, 12]],
+    [['raksasa', 16, 2.4, 0], ['kelelawar', 26, 0.8, 5], ['pelempar', 12, 1.6, 9]],
+    [['lendir', 30, 0.8, 0], ['raja', 1, 1, 6], ['raksasa', 10, 4, 9], ['kelelawar', 26, 1.1, 12]],
   ];
   const hpScale = n => Math.pow(1.11, n - 1);
 
   // Garis batas maju tiap kelas (koordinat y; makin kecil makin jauh dari gerbang).
   const isRange = type => HEROES[type].kind === 'range';
-  const limit = type => isRange(type) ? SLOTS[0].y : Math.max(20, GATE - HEROES[type].advance);
+  const limit = type => isRange(type) ? SLOTS[0].y : Math.max(TOP + 20, GATE - HEROES[type].advance);
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -188,7 +189,7 @@
     return h;
   }
 
-  const postTop = type => Math.max(110, limit(type));
+  const postTop = type => Math.max(TOP + 110, limit(type));
   const taken = (S, x, y, ignoreId) => S.heroes.some(h => h.id !== ignoreId && Math.hypot(h.px - x, h.py - y) < 32);
   const freeSlots = S => SLOTS.filter(s => !taken(S, s.x, s.y));
   // Titik deploy yang sah untuk ketukan di (x, y), atau null. Jarak jauh menempel ke panggung terdekat.
@@ -197,7 +198,7 @@
       const s = SLOTS.find(s => Math.abs(s.x - x) <= 83 && Math.abs(s.y - y) <= 90);
       return s && !taken(S, s.x, s.y, ignoreId) ? { x: s.x, y: s.y } : null;
     }
-    const ok = x >= 18 && x <= W - 18 && y >= postTop(type) && y <= MELEE_END && !taken(S, x, y, ignoreId);
+    const ok = x >= LEFT + 18 && x <= RIGHT - 18 && y >= postTop(type) && y <= MELEE_END && !taken(S, x, y, ignoreId);
     return ok ? { x, y } : null;
   }
   const postOk = (...a) => !!postAt(...a);
@@ -237,7 +238,7 @@
 
   function spawn(S, type, x, y) {
     const d = ENEMIES[type], hp = Math.round(d.hp * (type === 'raja' ? 1 : hpScale(S.wave)));
-    S.enemies.push({ id: S.id++, type, x: x ?? 50 + rand(S) * (W - 100), y: y ?? -20, hp, maxHp: hp, cool: 0.4, held: 0, hurt: 0, walk: rand(S) * 6, summon: 6 });
+    S.enemies.push({ id: S.id++, type, x: x ?? LEFT + 50 + rand(S) * (RIGHT - LEFT - 100), y: y ?? TOP - 20, hp, maxHp: hp, cool: 0.4, held: 0, hurt: 0, walk: rand(S) * 6, summon: 6 });
   }
 
   // Menyamakan simpanan lama dengan angka kelas yang sekarang.
@@ -402,7 +403,7 @@
   function summon(S, h, kind, part, secs, x, y, more = {}) {
     const d = def(h), hp = Math.max(1, Math.round(h.maxHp * part));
     const stat = { name: kind, hp, dmg: d.dmg * part, aspd: d.aspd, dodge: d.dodge, crit: d.crit, critDmg: d.critDmg, taken: d.taken, armor: 0, lifesteal: 0, speed: d.speed, reach: d.reach || 30, pull: 1, codes: {}, ...more };
-    x = clamp(x, 14, W - 14); y = clamp(y, 20, GATE - 10);
+    x = clamp(x, LEFT + 14, RIGHT - 14); y = clamp(y, TOP + 20, GATE - 10);
     S.minions.push({ id: S.id++, type: isRange(h.type) ? 'pemburu' : h.type, kind, sub: h.sub, own: h.id, stat, skills: {}, timers: {}, x, y, px: x, py: y, hp, maxHp: hp, t: secs, cool: 0.3, ko: 0, retreat: false, target: 0, act: '', face: h.face, swing: 0, hurt: 0, walk: 0, next: 0.5 });
     fx(S, { k: 'puff', x, y: y - 14 });
   }
@@ -413,7 +414,7 @@
     if (m.t <= 0) { m.ko = 1; fx(S, { k: 'puff', x: m.x, y: m.y - 14 }); return; }
     tickEffects(m, dt); m.cool -= dt * mult(m, 'aspd'); m.swing = Math.max(0, m.swing - dt); m.hurt = Math.max(0, m.hurt - dt);
     const air = m.kind === 'kelelawar' || m.stat.ghost || m.stat.fixed, d = m.stat;
-    const foes = (air ? live : inReach(m, d, live)).filter(e => e.hp > 0 && e.y > 0);
+    const foes = (air ? live : inReach(m, d, live)).filter(e => e.hp > 0 && e.y > TOP);
     const e = foes.find(e => e.id === m.target) || best(foes, e => -dist(e, m));
     if (d.ghost) {
       if (e) { m.target = e.id; if (dist(e, m) > 8) moveTo(m, e.x, e.y, d.speed, dt); }
@@ -531,7 +532,7 @@
     }
     if (c.illusion) {
       h.swings = (h.swings || 0) + 1;
-      const seen = S.enemies.filter(o => o.hp > 0 && o.y > 0 && !ENEMIES[o.type].fly);
+      const seen = S.enemies.filter(o => o.hp > 0 && o.y > TOP && !ENEMIES[o.type].fly);
       if (h.swings >= c.illusion.every && seen.length) { h.swings = 0; const o = seen[Math.floor(rand(S) * seen.length)]; summon(S, h, 'klon', c.illusion.part, c.illusion.secs, o.x + 24, o.y + 8); }
     }
   }
@@ -559,7 +560,7 @@
     }
     if (h.into) {
       const ally = S.heroes.find(o => o.id === h.into && !o.ko);
-      if (!ally) h.hide = 0; else { h.x = clamp(ally.x + 20, 12, W - 12); h.y = ally.y; h.act = 'Possessing ' + HEROES[ally.type].name; }
+      if (!ally) h.hide = 0; else { h.x = clamp(ally.x + 20, LEFT + 12, RIGHT - 12); h.y = ally.y; h.act = 'Possessing ' + HEROES[ally.type].name; }
       if (h.hide <= 0) h.into = 0;
     }
     if (h.flick) {
@@ -570,7 +571,7 @@
     return true;
   }
   const FLICK = 0.3; // jeda antar tebasan Flicker
-  const around = (S, at, r) => S.enemies.filter(e => e.hp > 0 && e.y > 0 && Math.hypot(e.x - at.x, e.y - at.y) <= r);
+  const around = (S, at, r) => S.enemies.filter(e => e.hp > 0 && e.y > TOP && Math.hypot(e.x - at.x, e.y - at.y) <= r);
   // p.dmg = bagian atk, p.hp = bagian HP maksimal karakter itu sendiri.
   const power = (h, p) => { const a = skillHit(h, p.dmg); a.dmg += h.maxHp * (p.hp || 0); return a; };
   // Dmg area di sekitar titik at. false kalau tidak ada musuh yang kena.
@@ -585,7 +586,7 @@
   const ground = S => S.enemies.filter(e => e.hp > 0 && e.y > 10 && !ENEMIES[e.type].fly);
   function blink(S, h, e) {
     fx(S, { k: 'puff', x: h.x, y: h.y - 14 });
-    h.x = clamp(e.x + (h.x < e.x ? -1 : 1) * 26, 12, W - 12); h.y = clamp(e.y + 4, limit(h.type), GATE);
+    h.x = clamp(e.x + (h.x < e.x ? -1 : 1) * 26, LEFT + 12, RIGHT - 12); h.y = clamp(e.y + 4, limit(h.type), GATE);
     h.target = e.id; faceTo(h, e);
     fx(S, { k: 'puff', x: h.x, y: h.y - 14 });
   }
@@ -730,7 +731,7 @@
       summon(S, h, 'tiruan', p.part, p.secs, x, y, { pull: def(h).pull + p.pull });
       const m = S.minions[S.minions.length - 1];
       for (const e of S.enemies) if (e.held === h.id) e.held = m.id;
-      h.x = clamp(x + (x - from.x) / l * p.back, 12, W - 12); h.y = clamp(y + Math.max(0.3, (y - from.y) / l) * p.back, limit(h.type), GATE - 20);
+      h.x = clamp(x + (x - from.x) / l * p.back, LEFT + 12, RIGHT - 12); h.y = clamp(y + Math.max(0.3, (y - from.y) / l) * p.back, limit(h.type), GATE - 20);
       return true;
     },
     flicker(S, h, p) {
@@ -886,7 +887,7 @@
       return true;
     },
     echo(S, h, p) {
-      const list = S.enemies.filter(e => e.hp > 0 && e.y > 0);
+      const list = S.enemies.filter(e => e.hp > 0 && e.y > TOP);
       for (let i = 0; i < p.count && list.length; i++) {
         const [e] = list.splice(Math.floor(rand(S) * list.length), 1), at = { x: e.x, y: e.y }, near = around(S, at, p.radius);
         strike(S, h, at, p.radius, p, '#ff7a3c');
@@ -900,7 +901,7 @@
     },
     meteorShower(S, h, p) { // jatuh acak di sekitar Abyss Lord, jadi bisa meleset
       for (let i = 0; i < p.count; i++) {
-        const a = rand(S) * Math.PI * 2, r = Math.sqrt(rand(S)) * p.spread, at = { x: clamp(h.x + Math.cos(a) * r, 20, W - 20), y: clamp(h.y + Math.sin(a) * r, 20, GATE - 10) };
+        const a = rand(S) * Math.PI * 2, r = Math.sqrt(rand(S)) * p.spread, at = { x: clamp(h.x + Math.cos(a) * r, LEFT + 20, RIGHT - 20), y: clamp(h.y + Math.sin(a) * r, TOP + 20, GATE - 10) };
         fx(S, { k: 'smite', x: at.x, y: at.y, col: '#ff7a3c' });
         if (!strike(S, h, at, p.radius, p, '#ff7a3c')) fx(S, { k: 'boom', x: at.x, y: at.y, r: p.radius, col: '#ff7a3c' });
       }
@@ -981,7 +982,7 @@
     const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy);
     if (d < 1.5) return false;
     const s = Math.min(d, speed * mult(h, 'speed') * dt);
-    h.x = clamp(h.x + dx / d * s, 12, W - 12);
+    h.x = clamp(h.x + dx / d * s, LEFT + 12, RIGHT - 12);
     h.y = clamp(h.y + dy / d * s, limit(h.type), GATE + 6);
     if (Math.abs(dx) > 2) h.face = dx < 0 ? -1 : 1;
     const went = Math.hypot(h.x - x0, h.y - y0);
@@ -1000,7 +1001,7 @@
   const contact = (d, e) => d.reach + ENEMIES[e.type].r - 8;
   // Jarak dekat hanya bergerak kalau ada musuh yang bisa dipukul tanpa melewati batas maju.
   // Musuh terbang tidak bisa dikejar, tetapi bisa dibalas saat sedang menggigit karakter itu.
-  const inReach = (h, d, live) => live.filter(e => (ENEMIES[e.type].fly ? biting(h, d, e) : e.y > 0 && e.y >= limit(h.type) - contact(d, e) + 2 && engaged(h, e)));
+  const inReach = (h, d, live) => live.filter(e => (ENEMIES[e.type].fly ? biting(h, d, e) : e.y > TOP && e.y >= limit(h.type) - contact(d, e) + 2 && engaged(h, e)));
   const biting = (h, d, e) => e.held === h.id && dist(h, e) <= contact(d, e);
   // Garis maju Fighter. Musuh yang sudah menyerangnya selalu boleh dilawan; panggilan tidak ikut menunggu.
   const engageAt = type => GATE - (HEROES[type].engage || Infinity);
@@ -1022,7 +1023,7 @@
   const AI = {
     ksatria(S, h, d, dmg, live, dt) {
       if (h.rampage) { // Rampage: menyerang dari jauh, juga ke musuh terbang
-        const e = best(live.filter(e => e.y > 0 && dist(e, h) <= h.rampage.range), e => e.y - dist(h, e) * 0.4 + (e.held === h.id ? 40 : 0));
+        const e = best(live.filter(e => e.y > TOP && dist(e, h) <= h.rampage.range), e => e.y - dist(h, e) * 0.4 + (e.held === h.id ? 40 : 0));
         if (e) {
           h.target = e.id; h.act = 'Rampaging'; faceTo(h, e);
           if (h.cool <= 0) { const a = attack(h, dmg); a.dmg += h.maxHp * h.rampage.hp; h.cool = 1 / d.aspd; h.swing = 0.25; S.shots.push(arrow(h, e, a, { k: 'bilah', red: true, v: 420 })); onSwing(S, h, e, d.codes); trigger(S, h, 'serang', e); }
@@ -1088,7 +1089,7 @@
     }
     // Musuh yang sudah lewat didahulukan mengisi jatah kosong, lalu yang baru datang.
     for (const back of [true, false]) for (const e of S.enemies) {
-      if (e.held || e.hp <= 0 || e.y < 0 || e.y > GATE - 25) continue;
+      if (e.held || e.hp <= 0 || e.y < TOP || e.y > GATE - 25) continue;
       // Tank didahulukan, lalu yang terdekat.
       const h = best(all.filter(h => canPull(h) && (back ? passed(h, e) && dist(h, e) <= LURE_BACK : dist(h, e) <= LURE) && (count[h.id] || 0) < pullMax(h)),
         h => pullMax(h) * 1000 - dist(h, e));
@@ -1160,9 +1161,9 @@
         e.x += (foe.x - e.x) / gap * s; e.y += (foe.y - e.y) / gap * s; e.walk += s * 0.25;
       }
       if (!d.fly) for (const f of S.fires || []) if (f.k === 'dinding' && Math.abs(e.x - f.x) <= f.r && y0 <= f.y - 8 && e.y > f.y - 8) e.y = f.y - 8; // tertahan Ice Wall
-      if (e.type === 'raja' && e.y > 0 && (e.summon -= dt) <= 0) {
+      if (e.type === 'raja' && e.y > TOP && (e.summon -= dt) <= 0) {
         e.summon = 6;
-        for (const s of [-1, 1]) spawn(S, 'lendir', clamp(e.x + s * 42, 20, W - 20), e.y + 14);
+        for (const s of [-1, 1]) spawn(S, 'lendir', clamp(e.x + s * 42, LEFT + 20, RIGHT - 20), e.y + 14);
         for (const o of live) if (o.hp > 0 && dist(o, e) < 130) addEffect(o, d.rally);
       }
       if (e.cool <= 0 && !stunned(e)) {
@@ -1183,8 +1184,8 @@
         const a = list[i], b = list[j], min = 22, l = dist(a, b);
         if (l >= min || l === 0) continue;
         const p = (min - l) * 0.5 * Math.min(1, dt * 8), ux = (a.x - b.x) / l;
-        if (a.on !== false) a.x = clamp(a.x + ux * p, 12, W - 12); // karakter yang menunggu tidak ikut terdorong
-        if (b.on !== false) b.x = clamp(b.x - ux * p, 12, W - 12);
+        if (a.on !== false) a.x = clamp(a.x + ux * p, LEFT + 12, RIGHT - 12); // karakter yang menunggu tidak ikut terdorong
+        if (b.on !== false) b.x = clamp(b.x - ux * p, LEFT + 12, RIGHT - 12);
       }
 
     for (const e of live) for (const k of ['burn', 'poison']) if (e[k] && e.hp > 0) {
@@ -1221,7 +1222,7 @@
           if (s.max && s.seen.length >= s.max) { s.done = true; break; }
           if (s.burn && e.hp > 0) e.burn = { ...s.burn, next: 0.5 };
         }
-        if (!s.home && (s.x < -20 || s.x > W + 20 || s.y < -30 || s.y > H)) s.done = true;
+        if (!s.home && (s.x < LEFT - 20 || s.x > RIGHT + 20 || s.y < TOP - 30 || s.y > H)) s.done = true;
         continue;
       }
       const o = (s.foe ? units(S).filter(h => !h.ko) : live.filter(e => e.hp > 0)).find(o => o.id === s.to);
@@ -1259,7 +1260,7 @@
     }
   }
 
-  const Sim = { W, H, GATE, MAX_HEROES, POINT, COST, GATE_HP, gateCost, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, SPECIAL, cooldown, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { LEFT, RIGHT, TOP, H, GATE, MAX_HEROES, POINT, COST, GATE_HP, gateCost, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, NO_GOLD, SPECIAL, cooldown, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, canMove, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);
