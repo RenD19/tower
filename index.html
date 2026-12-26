@@ -20,7 +20,11 @@
 </header>
 <main id="stage">
   <canvas id="field" aria-label="Game field"></canvas>
-  <p id="hint" role="status"></p>
+  <div id="top">
+    <button id="stats" aria-expanded="false" aria-controls="tally" aria-label="Combat tracker"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20V9"/></svg></button>
+    <p id="hint" role="status"></p>
+    <table id="tally" hidden><thead><tr><th scope="col">Team</th><th scope="col">Dmg dealt</th><th scope="col">Dmg taken</th><th scope="col">Healing</th></tr></thead><tbody></tbody></table>
+  </div>
   <button id="start">Start</button>
   <div id="dialog" role="dialog" aria-labelledby="dtitle" hidden>
     <h1 id="dtitle"></h1><p id="dtext"></p>

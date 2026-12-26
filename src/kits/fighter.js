@@ -9,7 +9,7 @@
         const { L } = T.of(h);
         T.guard(u, 4 + (L.C4 ? 1 : 0), 5);
         if (L.C2) T.strike(S, h, u, 80, T.skill(h, n.shieldBurst), { col: '#ffd35c' });
-        if (L.C4) T.effect(u, 'mend', 0.02, 5);
+        if (L.C4) T.effect(u, 'mend', 0.02, 5, h.id);
       };
       const judge = (S, h, count, not = [], tag = 'judge') => {
         const { L } = T.of(h), up = L.A1 ? 1.8 : 1, r = n.judgeRange * (L.A1 ? 1.34 : 1);

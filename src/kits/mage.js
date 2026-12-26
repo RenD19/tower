@@ -182,7 +182,7 @@
           }
           if (L.ULT) {
             const ally = T.lowest(S, h);
-            if (ally && ally.hp < ally.maxHp * 0.15) T.cd(S, h, 'ULT', 30, () => { T.effect(ally, 'freeze', -1, 10); T.effect(ally, 'immune', 1, 10); T.effect(ally, 'mend', n.frozenHeal, 10); return true; });
+            if (ally && ally.hp < ally.maxHp * 0.15) T.cd(S, h, 'ULT', 30, () => { T.effect(ally, 'freeze', -1, 10); T.effect(ally, 'immune', 1, 10); T.effect(ally, 'mend', n.frozenHeal, 10, h.id); return true; });
           }
           if (!foe) return;
           if (L.B1) T.cd(S, h, 'B1', 12, () => {

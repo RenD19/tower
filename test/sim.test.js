@@ -441,6 +441,14 @@ test('Bishop: Smite, petir, tanah suci, konsekrasi, malaikat, dan tukar tempat',
   o = lab('bishop', 'C4'); while (!o.h.hide) bite(o.S, o.h, 999); assert.equal(o.h.ko, 0); assert.equal(kinds(o.S, 'malaikat')[0].maxHp, 110);
   o = lab('bishop', 'ULT', { ally: 'ksatria' }); o.a.hp = 30; run(o.S, 0.1); assert.ok(o.a.hp > 135); assert.ok(o.h.y < 500); run(o.S, 5.2); assert.deepEqual([o.h.x, o.h.y], [o.h.px, o.h.py]);
 });
+test('Tracker: dmg diberikan, diterima, dan penyembuhan dicatat ke karakter yang benar', () => {
+  let o = lab('warrior', 'B1'); run(o.S, 6); near(o.h.tally.dealt, sum(o.e), 1e-6); assert.equal(o.h.tally.taken, 0);
+  o = lab('ghoul king', 'A1'); run(o.S, 15); near(o.h.tally.dealt, sum(o.e), 1e-6); // termasuk dmg ghoul
+  o = lab('specter', 'ULT', { spots: [[255, 400]], hp: 100 }); run(o.S, 6); near(o.h.tally.dealt, 100, 1e-6); // tanpa kelebihan dmg
+  o = lab('commander', '', { spots: [] }); o.h.shield = { n: 30, t: 9 }; for (let i = 0; i < 40 && o.h.maxHp === o.h.hp; i++) bite(o.S, o.h, 50, null); near(o.h.tally.taken, 30 + o.h.maxHp - o.h.hp, 1e-6);
+  o = lab('alchemist', 'C1', { ally: 'ksatria', spots: [] }); o.a.hp = 50; Sim.step(o.S, 1 / 60); near(o.h.tally.healed, 31.5 + 17.6, 0.2); near(o.a.tally.healed, 0.04, 0.02); // regen milik sendiri
+  o = lab('frost mage', 'ULT', { ally: 'ksatria', spots: [] }); o.a.hp = 20; run(o.S, 2); near(o.h.tally.healed, 22, 1);
+});
 test('Keseimbangan: campuran menang, dua karakter saja kalah', () => {
   const mix = [1, 2, 3].map(s => play(['ksatria', 'pemanah', 'penyihir', 'pemburu'], s).phase);
   assert.ok(mix.filter(p => p === 'won').length >= 2);

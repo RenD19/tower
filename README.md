@@ -6,6 +6,7 @@ Buka `index.html` di browser. Tidak ada langkah build.
 
 Permainan dimulai tanpa karakter. Semua kelas berbiaya 75 emas (`COST` di `src/sim.js`) dan emas awal 150, pas untuk dua karakter.
 Untuk playtest, menu Pause punya tombol cheat penambah emas.
+Tombol di kiri atas arena membuka tracker realtime per karakter: dmg diberikan, dmg diterima, dan penyembuhan (`tally` di `src/sim.js`).
 Permainan berhenti sementara selama pemain memasang atau memindahkan karakter, memilih sub class, atau membuka skill tree.
 Gelombang 1 dimulai dengan tombol. Sesudah itu gelombang berikutnya masuk sendiri tiap 20 detik (`WAVE_TIME`), walaupun musuh sebelumnya masih ada. Kalau lapangan bersih lebih cepat, karakter pulih, cooldown siap lagi, dan tombolnya bisa dipakai untuk memanggil gelombang lebih awal.
 Maksimal 4 karakter. Jarak dekat ditempatkan bebas di area depan; jarak jauh hanya di tiga panggung (kiri, tengah, kanan) dan tidak pernah bergerak.

@@ -311,6 +311,12 @@
     const d = def(u);
     return { dmg: dmg * mult(u, 'atk') * (more.spell ? 1 + plus(u, 'spell') : 1), crit: (d.crit || 0) + plus(u, 'crit'), critDmg: (d.critDmg || 1.5) + plus(u, 'critDmg'), miss: -plus(u, 'miss'), magic: !!(d.magic || more.spell), inflict: d.inflict || null, by: u.id, basic: true, ...more };
   };
+  // Catatan untuk tracker: dealt, taken, healed per karakter sepanjang permainan. Milik panggilan dihitung ke pemiliknya.
+  // Hanya HP yang benar-benar berubah; pulih di pos, antar gelombang, dan dari gate tidak dihitung.
+  function count(S, id, key, n) {
+    const m = S.minions.find(m => m.id === id), h = S.heroes.find(h => h.id === (m ? m.own : id));
+    if (h && n > 0) (h.tally = h.tally || { dealt: 0, taken: 0, healed: 0 })[key] += n;
+  }
   const owner = (S, id) => S.heroes.find(h => h.id === id && !h.ko);
   // Urutan: meleset -> kebal -> dodge -> blok -> crit -> zirah -> pengali dmg yang diterima -> shield.
   function hit(S, u, a, shot) {
@@ -329,6 +335,7 @@
     let n = a.dmg * (crit ? a.critDmg : 1);
     if (!a.magic) n = Math.max(Math.min(2, n), n - (d.armor || 0));
     n = Math.max(1, Math.round(n * Math.max(0.1, d.taken ?? 1) * mult(u, 'taken')));
+    count(S, hero ? u.id : a.by, hero ? 'taken' : 'dealt', Math.min(n, u.hp + (u.shield ? u.shield.n : 0)));
     if (u.shield) { // menyerap dmg sampai habis
       const eat = Math.min(u.shield.n, n); u.shield.n -= eat; n -= eat;
       if (u.shield.n <= 0) u.shield = null;
@@ -354,7 +361,7 @@
     const by = owner(S, byId);
     n = Math.max(1, Math.round(n * mult(u, 'taken')));
     if (by) drink(S, by, Math.min(n, u.hp) * (def(by).lifesteal + plus(by, 'vamp') + leech));
-    u.hp -= n;
+    count(S, byId, 'dealt', Math.min(n, u.hp)); u.hp -= n;
     fx(S, { k: 'num', x: u.x, y: u.y - def(u).r - 8, n, look: look || 'fire' });
     if (u.hp <= 0) fall(S, u, by, tag);
   }
@@ -381,12 +388,13 @@
   function calm(h) { h.guard = h.orbit = h.drain = h.shield = h.rampage = h.spikes = h.beam = h.auras = null; h.hide = h.into = h.rise = h.channel = h.away = 0; h.k = {}; }
   // HP yang hilang (bagian dari HP maksimal) dihitung untuk skill "every N% HP lost".
   const lose = (S, h, part) => { if (kit(h).lost) kit(h).lost(S, h, part); };
-  const drink = (S, h, n) => { if (n > 0 && !h.ko && h.hp > 0) h.hp = Math.min(h.maxHp, h.hp + n * (def(h).healTaken || 1)); };
+  const drink = (S, h, n) => { if (n > 0 && !h.ko && h.hp > 0) gain(S, h, n * (def(h).healTaken || 1), h.id); };
+  function gain(S, u, n, byId) { const was = u.hp; u.hp = Math.min(u.maxHp, u.hp + n); count(S, byId, 'healed', u.hp - was); }
   // h menyembuhkan u sebanyak n HP.
   function mend(S, h, u, n, quiet) {
     if (u.ko || u.hp >= u.maxHp) return;
     n *= (1 + (def(h).healing || 0)) * (def(u).healTaken || 1);
-    u.hp = Math.min(u.maxHp, u.hp + n);
+    gain(S, u, n, h.id);
     if (!quiet) fx(S, { k: 'heal', x: u.x, y: u.y - 40, n: Math.max(1, Math.round(n)) });
   }
   // HP Regen per detik. Regen Boost hilang saat kena dmg dan kembali setelah boostDelay detik.
@@ -504,7 +512,7 @@
     haste: h => Math.max(0, mult(h, 'aspd') - 1 + def(h).aspdUp),
     pay(S, h, part) { const n = Math.min(h.hp - 1, h.maxHp * part); if (n > 0) { h.hp -= n; lose(S, h, n / h.maxHp); } },
     wound(S, u, n) { n = Math.min(u.hp - 1, n); if (n > 0) { u.hp -= n; u.hurt = 0.2; lose(S, u, n / u.maxHp); } },
-    slay(S, h, e) { if (e.hp > 0) { fx(S, { k: 'num', x: e.x, y: e.y - 20, n: Math.round(e.hp), crit: true }); fall(S, e, h, 'slay'); } },
+    slay(S, h, e) { if (e.hp > 0) { count(S, h.id, 'dealt', e.hp); fx(S, { k: 'num', x: e.x, y: e.y - 20, n: Math.round(e.hp), crit: true }); fall(S, e, h, 'slay'); } },
     // Skill dengan cooldown: fn mengembalikan true kalau jadi dipakai; kalau tidak, cooldown-nya tidak terpakai.
     cd(S, h, id, secs, fn, quiet) {
       if (h.timers[id] > 0 || h.hide > 0 || h.ko || h.channel > 0 || stunned(h) || !fn()) return;
@@ -512,7 +520,7 @@
     },
     every(h, key, n) { const c = (h.k.n = h.k.n || {}); c[key] = (c[key] || 0) + 1; if (c[key] < n) return false; c[key] = 0; return true; },
     later(h, t, what, data) { (h.k.later = h.k.later || []).push({ ...data, t, do: what }); },
-    effect: (u, k, v, t) => addEffect(u, { k, v, t }),
+    effect: (u, k, v, t, by) => addEffect(u, { k, v, t, ...(by && { by }) }), // by: pemberi, untuk tracker
     keep: (u, id, k, per, max = 1e6) => stack(u, id, k, per, max, FOREVER, true),
     chill(e, secs) { for (const k of ['speed', 'aspd']) addEffect(e, { k, v: -NUMBERS.all.chill, t: secs }); },
     cleanse(u) { u.fx = (u.fx || []).filter(f => isBuff(f) || f.keep); },
@@ -787,7 +795,7 @@
       h.target = live.some(e => e.id === h.target && e.hp > 0) ? h.target : 0;
       h.k = h.k || {}; h.sinceHurt = (h.sinceHurt ?? 99) + dt;
       if (S.phase === 'prep') { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.5 * dt); h.retreat = h.march = h.on = false; h.fx = (h.fx || []).filter(f => f.keep); h.timers = {}; if (h.away) { h.x = h.px; h.y = h.py; } calm(h); goHome(h, d.speed, dt); continue; }
-      if (!(h.hide > 0)) h.hp = Math.min(h.maxHp, h.hp + (regen(h) * d.healTaken + h.maxHp * plus(h, 'mend')) * dt);
+      if (!(h.hide > 0)) { gain(S, h, regen(h) * d.healTaken * dt, h.id); for (const f of h.fx || []) if (f.k === 'mend') gain(S, h, h.maxHp * f.v * dt, f.by || h.id); }
       h.on = !isRange(h.type);
       if (!busy(S, h, dt)) AI[h.type](S, h, d, d.dmg, live.filter(e => e.hp > 0), dt);
       if (kit(h).tick) kit(h).tick(S, h, dt, h.hide > 0 ? null : S.enemies.find(e => e.id === h.target && e.hp > 0));

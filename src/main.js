@@ -214,10 +214,25 @@
       e.style.setProperty('--p', Math.round(part * 100) + '%'); e.classList.toggle('on', part >= 1);
     });
   }
+  // Tracker: dmg diberikan, dmg diterima, dan penyembuhan tiap karakter. Batang dibandingkan dengan yang tertinggi di kolomnya.
+  $('stats').onclick = () => { const open = $('tally').hidden; $('tally').hidden = !open; $('stats').setAttribute('aria-expanded', open); };
+  const short = n => n < 1e4 ? String(Math.round(n)) : n < 1e6 ? (n / 1e3).toFixed(1) + 'k' : (n / 1e6).toFixed(1) + 'M';
+  function tally() {
+    if ($('tally').hidden) return;
+    const body = $('tally').tBodies[0], keys = ['dealt', 'taken', 'healed'], of = (h, k) => (h.tally ? h.tally[k] : 0), top = keys.map(k => Math.max(1, ...S.heroes.map(h => of(h, k))));
+    while (body.rows.length > S.heroes.length) body.lastChild.remove();
+    S.heroes.forEach((h, i) => {
+      let row = body.rows[i];
+      if (!row) { row = body.insertRow(); const th = el('th'); th.scope = 'row'; row.append(th, el('td'), el('td'), el('td')); }
+      const set = (c, text) => { if (c.textContent !== text) c.textContent = text; };
+      set(row.cells[0], h.sub ? Sim.tree(h).name : HEROES[h.type].name);
+      keys.forEach((k, j) => { const c = row.cells[j + 1]; set(c, short(of(h, k))); c.style.setProperty('--p', Math.round(of(h, k) / top[j] * 100) + '%'); });
+    });
+  }
   const reachText = (t, d = HEROES[t]) => d.range ? 'attack range ' + Math.round(d.range) : HEROES[t].advance === Infinity ? 'engages at ' + HEROES[t].engage : 'advance limit ' + HEROES[t].advance;
   function hud() {
     put('base', Math.ceil(S.base)); $('base').classList.toggle('low', S.base < Sim.GATE_HP * .25); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('timer', S.wave && choosing() ? 'On hold' : S.next > 0 ? `Next ${Math.ceil(S.next)}s` : 'Wave'); $('timer').classList.toggle('soon', S.next > 0 && S.next <= 5); put('speed', speed + 'x');
-    const h = hero(), prep = S.phase === 'prep';
+    const h = hero(), prep = S.phase === 'prep'; tally();
     $('detail').hidden = !h || !!ui.place; $('cards').hidden = !$('detail').hidden;
     if (h) {
       put('hname', h.sub ? Sim.tree(h).name : HEROES[h.type].name); put('hact', h.act); put('hrule', HEROES[h.type].skill); battle(h); skillRow(h);
