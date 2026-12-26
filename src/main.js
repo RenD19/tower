@@ -1,0 +1,133 @@
+// Masukan, tampilan angka, dan putaran waktu.
+(() => {
+  const { W, H, HEROES, ENEMIES, WAVES } = Sim;
+  const $ = id => document.getElementById(id);
+  const KEY = 'tower-prototipe-1';
+  let S, speed = 1, paused = false, over = false, note = '', noteT = 0;
+  const ui = { sel: 0, place: null, moving: false };
+
+  const cv = $('field'), ctx = cv.getContext('2d'), bg = document.createElement('canvas');
+  let scale = 1, ox = 0, oy = 0, dpr = 1;
+  function resize() {
+    const w = $('stage').clientWidth, h = $('stage').clientHeight;
+    if (!w || !h) return;
+    dpr = Math.min(2, devicePixelRatio || 1);
+    scale = Math.min(w / W, h / H); ox = (w - W * scale) / 2; oy = (h - H * scale) / 2;
+    cv.width = bg.width = Math.round(w * dpr); cv.height = bg.height = Math.round(h * dpr);
+    Render.background(bg, scale, ox, oy, dpr);
+  }
+  const ro = new ResizeObserver(resize); ro.observe($('stage'));
+
+  $('cards').innerHTML = Object.entries(HEROES).map(([k, d]) =>
+    `<button class="card" id="card-${k}" data-type="${k}" aria-pressed="false"><canvas width="162" height="150"></canvas><b>${d.name}</b><small>${d.kind === 'melee' ? 'Jarak dekat' : 'Jarak jauh'}</small><i>${d.cost}</i></button>`).join('');
+  document.querySelectorAll('.card').forEach(b => {
+    const c = b.querySelector('canvas').getContext('2d');
+    c.setTransform(3, 0, 0, 3, 76, 143);
+    Render.sprite(c, b.dataset.type, { walk: 0, swing: 0, id: 0 }, 0);
+    b.onclick = () => {
+      const t = b.dataset.type;
+      if (S.heroes.length >= Sim.MAX_HEROES) return say('Lapangan penuh. Maksimal ' + Sim.MAX_HEROES + ' karakter.');
+      if (S.gold < HEROES[t].cost) return say(`${HEROES[t].name}: ${HEROES[t].rule} Emas belum cukup.`);
+      ui.place = ui.place === t ? null : t;
+    };
+  });
+
+  const say = (s, sec = 4) => { note = s; noteT = sec; };
+  const put = (id, s) => { const e = $(id); if (e.textContent !== String(s)) e.textContent = s; };
+
+  function save() { try { S.phase === 'prep' ? localStorage.setItem(KEY, JSON.stringify(S)) : /won|lost/.test(S.phase) && localStorage.removeItem(KEY); } catch {} }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 && s.phase === 'prep' ? s : null; } catch { return null; } }
+  function reset() { S = Sim.create(Date.now() | 0); ui.sel = 0; ui.place = null; ui.moving = false; paused = over = false; note = ''; $('dialog').hidden = true; save(); }
+
+  function dialog(title, text, main, alt) {
+    put('dtitle', title); put('dtext', text); put('dmain', main);
+    $('dalt').hidden = !alt; $('dialog').hidden = false; $('dmain').focus();
+  }
+  $('dmain').onclick = () => { if (over) reset(); else { paused = false; $('dialog').hidden = true; } };
+  $('dalt').onclick = reset;
+  const pause = () => { if (over || paused) return; paused = true; dialog('Jeda', 'Permainan berhenti sementara.', 'Lanjutkan', true); };
+  $('pause').onclick = pause;
+  document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.phase === 'wave') pause(); });
+  $('speed').onclick = () => { speed = speed === 1 ? 2 : 1; };
+  $('start').onclick = () => { ui.place = null; ui.moving = false; Sim.startWave(S); const t = newTip(S.wave); if (t) say(t, 7); };
+
+  const newTip = n => {
+    const seen = new Set(WAVES.slice(0, n - 1).flat().map(g => g[0]));
+    const g = (WAVES[n - 1] || []).find(g => !seen.has(g[0]) && ENEMIES[g[0]].tip);
+    return g && ENEMIES[g[0]].tip;
+  };
+
+  const hero = () => S.heroes.find(h => h.id === ui.sel);
+  $('up').onclick = () => { if (Sim.upgrade(S, ui.sel)) save(); };
+  $('sell').onclick = () => { Sim.sell(S, ui.sel); ui.sel = 0; ui.moving = false; save(); };
+  $('move').onclick = () => { ui.moving = !ui.moving; };
+  $('close').onclick = () => { ui.sel = 0; ui.moving = false; };
+
+  cv.addEventListener('pointerdown', ev => {
+    if (paused || over) return;
+    const b = cv.getBoundingClientRect(), x = (ev.clientX - b.left - ox) / scale, y = (ev.clientY - b.top - oy) / scale;
+    if (ui.place) {
+      if (Sim.buy(S, ui.place, x, y)) { say(HEROES[ui.place].name + ' siap. Ketuk karakter untuk melihat aturannya.'); ui.place = null; save(); }
+      else say(S.gold < HEROES[ui.place].cost ? 'Emas belum cukup.' : 'Tidak bisa di situ. Pilih tempat kosong di dalam garis putus-putus.');
+      return;
+    }
+    if (ui.moving) {
+      if (Sim.movePost(S, ui.sel, x, y)) { ui.moving = false; save(); } else say('Tidak bisa di situ. Pilih tempat kosong di dalam garis putus-putus.');
+      return;
+    }
+    let near = null, nd = 30;
+    for (const h of S.heroes) { const d = h.ko ? Math.hypot(h.px - x, h.py - y) : Math.hypot(h.x - x, h.y - 14 - y); if (d < nd) { nd = d; near = h; } }
+    ui.sel = near ? near.id : 0;
+  });
+
+  function hud() {
+    put('base', S.base); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('speed', speed + 'x');
+    const h = hero(), prep = S.phase === 'prep';
+    $('detail').hidden = !h || !!ui.place; $('cards').hidden = !$('detail').hidden;
+    if (h) {
+      const c = Sim.upgradeCost(h);
+      put('hname', `${HEROES[h.type].name} Lv ${h.level}`); put('hact', h.act); put('hrule', HEROES[h.type].rule);
+      put('up', c ? `Naik level ${c}` : 'Level maks'); $('up').disabled = !c || S.gold < c;
+      put('sell', `Jual ${Sim.sellValue(h)}`); put('move', ui.moving ? 'Batal' : 'Pindah pos');
+    }
+    document.querySelectorAll('.card').forEach(b => {
+      b.classList.toggle('poor', S.gold < HEROES[b.dataset.type].cost || S.heroes.length >= Sim.MAX_HEROES);
+      b.setAttribute('aria-pressed', ui.place === b.dataset.type);
+    });
+    $('start').hidden = !prep || !!ui.place || ui.moving || paused;
+    put('start', 'Mulai gelombang ' + (S.wave + 1));
+    let hint = noteT > 0 ? note : '';
+    if (!hint && ui.place) hint = `${HEROES[ui.place].name}: ${HEROES[ui.place].rule} Ketuk lapangan untuk menaruhnya.`;
+    else if (!hint && ui.moving) hint = 'Ketuk pos baru di lapangan.';
+    else if (!hint && prep) {
+      const n = {}; for (const [t, k] of WAVES[S.wave]) n[t] = (n[t] || 0) + k;
+      hint = 'Berikutnya: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + (S.wave ? '' : '. Karakter bergerak sendiri dari posnya.');
+    }
+    put('hint', hint);
+  }
+
+  let last = 0, acc = 0;
+  function tick(now) {
+    const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
+    if (!paused && !over) {
+      noteT -= dt; acc += dt * speed;
+      while (acc >= 1 / 60) { const was = S.phase; Sim.step(S, 1 / 60); acc -= 1 / 60; if (was !== S.phase) save(); }
+      if (S.phase === 'won' || S.phase === 'lost') {
+        over = true; ui.sel = 0; ui.place = null; ui.moving = false; noteT = 0;
+        S.phase === 'won' ? dialog('Gerbang selamat!', `Semua ${WAVES.length} gelombang tertahan. Sisa gerbang ${S.base} dari 20, ${S.kills} musuh kalah.`, 'Main lagi')
+          : dialog('Gerbang jatuh', `Kamu bertahan sampai gelombang ${S.wave}. ${S.kills} musuh kalah.`, 'Coba lagi');
+      }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0);
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, oy * dpr);
+    Render.frame(ctx, S, ui); hud();
+    requestAnimationFrame(tick);
+  }
+
+  // Permainan yang sedang berjalan tetap lanjut saat halaman artifact diperbarui.
+  const hot = window.claude?.hot;
+  function boot(d) { S = d?.S || load(); if (!S) reset(); if (d?.S) { speed = d.speed; if (S.phase === 'wave') pause(); } resize(); requestAnimationFrame(tick); }
+  hot?.snapshot?.(() => ({ S, speed }));
+  hot?.ready ? hot.ready(boot) : boot(hot?.data);
+  window.__game = { get S() { return S; }, ui };
+})();

@@ -1,0 +1,179 @@
+// Gambar lapangan dan karakter. Hanya membaca state, tidak pernah mengubahnya.
+const Render = (() => {
+  const { W, H, GATE, HEROES, ENEMIES } = Sim;
+  const LINE = '#2b1d2e', TAU = Math.PI * 2;
+  let c;
+
+  const dot = (x, y, rx, ry, fill, line) => { c.beginPath(); c.ellipse(x, y, rx, ry ?? rx, 0, 0, TAU); c.fillStyle = fill; c.fill(); if (line) { c.lineWidth = line; c.strokeStyle = LINE; c.stroke(); } };
+  const poly = (pts, fill, line) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = fill; c.fill(); if (line) { c.lineWidth = line; c.strokeStyle = LINE; c.lineJoin = 'round'; c.stroke(); } };
+  const box = (x, y, w, h, r, fill, line) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill(); if (line) { c.lineWidth = line; c.strokeStyle = LINE; c.stroke(); } };
+  const stroke = (pts, col, w) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.stroke(); };
+  const eyes = (x, y, gap, r = 1.7) => { dot(x - gap, y, r, r * 1.25, LINE); dot(x + gap, y, r, r * 1.25, LINE); };
+
+  // Karakter digambar menghadap kanan dengan kaki di (0, 0).
+  function body(col, walk, skin = '#f6c79b') {
+    const s = Math.sin(walk) * 2.5;
+    dot(-4, -1 + Math.min(0, s), 3.4, 2.6, LINE); dot(4, -1 - Math.max(0, s), 3.4, 2.6, LINE);
+    box(-8, -15, 16, 14, 6, col, 1.8);
+    dot(0, -20, 8.5, 8, skin, 1.8);
+    eyes(2.5, -19.5, 3);
+  }
+  const SPRITES = {
+    ksatria(h, sw) {
+      body('#2f6fd0', h.walk);
+      c.beginPath(); c.arc(0, -21, 9, Math.PI, 0); c.closePath(); c.fillStyle = '#c9d5de'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = LINE; c.stroke();
+      stroke([[0, -30], [-6, -35]], '#e8492a', 4);
+      c.save(); c.translate(-7, -9); c.rotate(-0.9 + sw * 2.2); stroke([[0, 0], [0, -17]], LINE, 5.5); stroke([[0, -4], [0, -17]], '#eef4f7', 2.8); c.restore();
+      poly([[3, -15], [14, -15], [14, -6], [8.5, -1], [3, -6]], '#ffd35c', 1.8);
+    },
+    pemburu(h, sw) {
+      body('#d9431f', h.walk);
+      poly([[-9, -20], [-7, -29], [-2, -26], [1, -31], [4, -26], [9, -28], [9, -21], [0, -24]], '#7a3416', 1.8);
+      stroke([[-1, -14.5], [6, -14.5]], '#7a3416', 3);
+      c.save(); c.translate(8, -9); c.rotate(-0.5 + sw * 2.4); stroke([[0, 5], [0, -18]], '#7a4a22', 3.4); poly([[-1, -20], [9, -23], [11, -14], [8, -8], [-1, -11]], '#dfe8ec', 1.8); c.restore();
+    },
+    pemanah(h, sw) {
+      body('#f0a51e', h.walk);
+      poly([[-10, -19], [-7, -29], [2, -32], [10, -22], [3, -25], [-3, -23]], '#c26d0c', 1.8);
+      c.save(); c.translate(9, -10);
+      c.beginPath(); c.arc(-3, 0, 11, -1.15, 1.15); c.strokeStyle = LINE; c.lineWidth = 4.4; c.stroke(); c.strokeStyle = '#8a4b1d'; c.lineWidth = 2.2; c.stroke();
+      const p = sw > 0 ? 0 : -4; stroke([[1.5, -10], [p, 0], [1.5, 10]], '#fff', 1); if (!(sw > 0)) stroke([[-4, 0], [9, 0]], LINE, 1.6);
+      c.restore();
+    },
+    penyihir(h, sw) {
+      body('#f4f1ea', h.walk);
+      poly([[-13, -23], [13, -23], [6, -27], [-3, -43], [-7, -27]], '#0f8f8a', 1.8);
+      stroke([[-7, -26], [6, -26]], '#ffd35c', 2.4);
+      stroke([[10, 0], [10, -24]], LINE, 4.6); stroke([[10, 0], [10, -24]], '#8a5a30', 2.2);
+      dot(10, -27, 4.5 + sw * 3, null, '#5ff0e0', 1.8);
+    },
+    lendir(e) { blob(e, 10, '#b23a86', '#d569ab'); },
+    raja(e) { blob(e, 25, '#8c2470', '#c0519f'); poly([[-14, -40], [-17, -56], [-8, -48], [0, -60], [8, -48], [17, -56], [14, -40]], '#ffd35c', 2.2); },
+    pelari(e) {
+      const s = Math.sin(e.walk) * 5;
+      stroke([[-2, -6], [-4 + s, 0]], LINE, 3); stroke([[2, -6], [4 - s, 0]], LINE, 3);
+      dot(0, -13, 8, 9, '#6a4bc4', 1.8); poly([[-7, -18], [-8, -28], [-1, -21]], '#6a4bc4', 1.8); poly([[7, -18], [8, -28], [1, -21]], '#6a4bc4', 1.8);
+      dot(-3, -13, 2.4, null, '#fff'); dot(3, -13, 2.4, null, '#fff'); eyes(0, -12.5, 3, 1.1);
+    },
+    kelelawar(e, sw, t) {
+      const f = Math.sin(t * 14 + e.id) * 6, y = -22 + Math.sin(t * 4 + e.id) * 2;
+      for (const s of [-1, 1]) poly([[s * 4, y], [s * 18, y - 7 - f], [s * 15, y + 3], [s * 10, y + 1], [s * 6, y + 6]], '#4b2d63', 1.6);
+      dot(0, y, 7, 7, '#6d4589', 1.8); poly([[-6, y - 4], [-5, y - 12], [-1, y - 7]], '#6d4589', 1.4); poly([[6, y - 4], [5, y - 12], [1, y - 7]], '#6d4589', 1.4);
+      dot(-2.6, y, 1.8, null, '#ffd35c'); dot(2.6, y, 1.8, null, '#ffd35c');
+    },
+    raksasa(e) {
+      const s = Math.sin(e.walk * 1.5) * 2;
+      dot(-7, -2 + s, 5, 4, LINE); dot(7, -2 - s, 5, 4, LINE);
+      box(-15, -30, 30, 28, 11, '#7b5a86', 2); box(-15, -20, 30, 11, 3, '#8f9aa3', 1.8);
+      dot(-17, -14 - s, 5.5, null, '#7b5a86', 1.8); dot(17, -14 + s, 5.5, null, '#7b5a86', 1.8);
+      eyes(0, -24, 4.5); poly([[-7, -30], [-10, -38], [-3, -31]], '#fff3d6', 1.4); poly([[7, -30], [10, -38], [3, -31]], '#fff3d6', 1.4);
+    },
+    pelempar(e) {
+      const s = Math.sin(e.walk) * 2;
+      dot(-4, -1 + s, 3, 2.4, LINE); dot(4, -1 - s, 3, 2.4, LINE);
+      box(-9, -20, 18, 18, 7, '#a8325a', 1.8); dot(0, -13, 4.6, null, '#fff', 1.2); dot(0, -12, 2, null, LINE);
+      stroke([[8, -13], [13, -22]], LINE, 3.4); dot(14, -25, 5, null, '#8f8a86', 1.6);
+    },
+  };
+  function blob(e, r, col, light) {
+    const q = 1 + Math.sin(e.walk * 1.6) * 0.09;
+    c.beginPath(); c.moveTo(-r / q, 0); c.bezierCurveTo(-r * 1.2 / q, -r * 2.2 * q, r * 1.2 / q, -r * 2.2 * q, r / q, 0); c.closePath();
+    c.fillStyle = col; c.fill(); c.lineWidth = 1.8; c.strokeStyle = LINE; c.stroke();
+    dot(-r * .35, -r * 1.15, r * .22, r * .15, light); eyes(0, -r * .7, r * .35, r * .16);
+  }
+
+  function sprite(ctx, type, o, t) {
+    c = ctx;
+    const max = { ksatria: .25, pemburu: .25, pemanah: .2, penyihir: .35 }[type];
+    SPRITES[type](o, max ? o.swing / max : 0, t);
+  }
+
+  function background(cv, scale, ox, oy, dpr) {
+    c = cv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#7fb34d'; c.fillRect(0, 0, cv.width, cv.height);
+    c.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, oy * dpr);
+    const L = -ox / scale - 10, R = W - L, T = -oy / scale - 10, B = cv.height / dpr / scale + T + 20;
+    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let y = 0; y < H; y += 60) { c.fillStyle = '#8bbd57'; c.fillRect(L, y, R - L, 30); }
+    // jalan tanah lebar dari hutan ke gerbang
+    poly([[70, T], [290, T], [312, 120], [296, 260], [318, 380], [300, B], [60, B], [42, 380], [64, 260], [48, 120]], '#e3c083');
+    for (let i = 0; i < 46; i++) dot(75 + rnd() * 210, 70 + rnd() * 360, 2 + rnd() * 4, 1.2 + rnd() * 1.6, '#cfa665');
+    for (let i = 0; i < 150; i++) {
+      const x = L + rnd() * (R - L), y = 40 + rnd() * (H - 60);
+      if (x > 36 && x < 324) continue;
+      if (rnd() > .25) stroke([[x - 3, y - 5], [x, y], [x + 3, y - 6]], '#5d9438', 1.6);
+      else { dot(x, y, 2.6, null, rnd() > .5 ? '#fff3d6' : '#ff8f6b'); dot(x, y, 1, null, '#ffd35c'); }
+    }
+    // hutan di atas, tempat musuh muncul
+    c.fillStyle = '#1d4a3a'; c.fillRect(L, T, R - L, -T + 6);
+    for (let row = 0; row < 2; row++) for (let x = L; x < R + 20; x += 27) {
+      const y = row * 15 + rnd() * 7, r = 17 + rnd() * 6;
+      dot(x, y + 5, r, r * .85, '#16382f'); dot(x, y, r, r * .85, row ? '#2f7350' : '#245c43'); dot(x - 5, y - 5, r * .4, r * .25, row ? '#449066' : '#2f7350');
+    }
+    // tembok dan gerbang markas
+    const y = GATE + 6;
+    c.fillStyle = 'rgba(40,25,20,.25)'; c.fillRect(L, y - 3, R - L, 8);
+    c.fillStyle = '#b9aea0'; c.fillRect(L, y, R - L, B - y);
+    c.fillStyle = '#8d8174'; for (let x = L, i = 0; x < R; x += 24, i++) { c.fillRect(x, y + 13, 2, 11); c.fillRect(x + 12, y + 25, 2, 11); }
+    c.fillRect(L, y + 12, R - L, 2); c.fillRect(L, y + 24, R - L, 2);
+    for (let x = Math.floor(L / 24) * 24; x < R; x += 24) box(x + 3, y - 7, 15, 12, 2, '#d3c9ba', 1.6);
+    box(138, y - 14, 84, B - y + 30, 6, '#8a5328', 2.4);
+    for (let x = 152; x < 222; x += 14) stroke([[x, y - 12], [x, B]], '#5e3517', 2);
+    for (const x of [126, 214]) { box(x, y - 24, 20, B - y + 40, 4, '#d3c9ba', 2.2); poly([[x - 5, y - 24], [x + 10, y - 42], [x + 25, y - 24]], '#d9431f', 2.2); }
+  }
+
+  const bar = (x, y, w, p, col) => { c.fillStyle = LINE; c.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); c.fillStyle = col; c.fillRect(x - w / 2, y, w * Math.max(0, p), 3); };
+  const shadow = (x, y, r) => dot(x, y, r, r * .38, 'rgba(43,29,46,.28)');
+  const label = (s, x, y, size, col) => { c.font = `400 ${size}px "Lilita One",Nunito,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = LINE; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
+
+  // ui: { sel: id karakter terpilih, place: jenis yang akan dipasang, moving: bool }
+  function frame(ctx, S, ui) {
+    c = ctx;
+    const sel = S.heroes.find(h => h.id === ui.sel);
+    if (ui.place || ui.moving) {
+      c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(6, 78, W - 12, GATE - 96);
+      c.setLineDash([7, 6]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(6, 78, W - 12, GATE - 96); c.setLineDash([]);
+    }
+    for (const h of S.heroes) { // penanda pos
+      const on = h === sel;
+      c.beginPath(); c.ellipse(h.px, h.py, 13, 5.5, 0, 0, TAU); c.strokeStyle = on ? '#fff' : 'rgba(43,29,46,.4)'; c.lineWidth = on ? 2.4 : 1.5; c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]);
+    }
+    if (sel) {
+      const d = HEROES[sel.type], r = d.guard || d.range, p = d.guard ? { x: sel.px, y: sel.py } : sel;
+      if (r) { c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fillStyle = 'rgba(255,255,255,.16)'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.stroke(); }
+      const t = S.enemies.find(e => e.id === sel.target);
+      if (t && !sel.ko) { c.setLineDash([3, 5]); stroke([[sel.x, sel.y - 10], [t.x, t.y - 10]], '#fff', 2); c.setLineDash([]); }
+    }
+    const all = [...S.heroes.filter(h => !h.ko).map(o => ({ o, hero: true })), ...S.enemies.map(o => ({ o }))].sort((a, b) => a.o.y - b.o.y);
+    for (const { o, hero } of all) {
+      const r = hero ? 10 : ENEMIES[o.type].r;
+      shadow(o.x, o.y, r);
+      c.save(); c.translate(o.x, o.y);
+      if (hero) { c.scale(o.face * 1.08, 1.08); if (o.act.startsWith('M') || o.act.startsWith('K')) c.translate(0, -Math.abs(Math.sin(o.walk)) * 1.5); }
+      if (o.hurt > 0) c.translate(Math.sin(o.hurt * 90) * 1.6, 0);
+      sprite(c, o.type, o, S.t);
+      c.restore();
+      if (hero) {
+        const top = o.y - (o.type === 'penyihir' ? 53 : 43);
+        bar(o.x, top, 24, o.hp / o.maxHp, o.hp < o.maxHp * .35 ? '#ff6a3d' : '#7ff06a');
+        for (let i = 1; i < o.level; i++) dot(o.x - 4 + (i - 1) * 8, top - 6, 2.8, null, '#ffd35c', 1.2);
+      } else if (o.hp < o.maxHp) bar(o.x, o.y - (o.type === 'raja' ? 68 : r * 2 + 16), Math.max(18, r * 2), o.hp / o.maxHp, '#ff5fa8');
+    }
+    for (const h of S.heroes) if (h.ko) { shadow(h.px, h.py, 9); label(Math.ceil(h.ko), h.px, h.py + 5, 17, '#fff'); }
+    for (const s of S.shots) {
+      if (s.k === 'panah') { const x = Math.cos(s.a || 0) * 6, y = Math.sin(s.a || 0) * 6; stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], LINE, 3.4); stroke([[s.x - x, s.y - y], [s.x + x, s.y + y]], '#fff3d6', 1.6); }
+      else if (s.k === 'sihir') { dot(s.x, s.y, 7, null, 'rgba(95,240,224,.5)'); dot(s.x, s.y, 4.2, null, '#5ff0e0', 1.6); }
+      else dot(s.x, s.y, 4.5, null, '#8f8a86', 1.6);
+    }
+    for (const f of S.fx) {
+      const p = f.t / .6; c.globalAlpha = 1 - p;
+      if (f.k === 'num') label(f.n, f.x, f.y - p * 14, 12, '#fff');
+      else if (f.k === 'leak') label('-' + f.n, f.x, f.y - 14 - p * 18, 24, '#ff8a6b');
+      else if (f.k === 'boom') { dot(f.x, f.y, f.r * (.5 + p * .5), null, 'rgba(95,240,224,.55)'); c.strokeStyle = '#0f8f8a'; c.lineWidth = 2.5; c.stroke(); }
+      else for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; dot(f.x + Math.cos(a) * f.r * (.5 + p * 1.5), f.y - 8 + Math.sin(a) * f.r * (.5 + p * 1.2), 4 * (1 - p) + 1, null, '#fff3d6'); }
+      c.globalAlpha = 1;
+    }
+  }
+  return { background, frame, sprite };
+})();
