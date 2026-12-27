@@ -18,14 +18,14 @@ Trigger: After attacking, 20s CD
 
 [A2] Demon Pact (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: While active, self gains ATK Target +2 and ATK Range +100
 
 [A3] Demon Pact (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: 50% of drained HP becomes Max HP; self receives 2x healing
@@ -46,14 +46,14 @@ Effect: ATK Power +30. Each attack: 70% chance for ATK Target +1, 50% chance to 
 
 [B2] Flurry (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Each attack: 70% chance for CRIT Rate +25, otherwise -10. Clears with base bonuses
 
 [B3] Flurry (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Each attack: 70% chance for ATK +50%, otherwise -20%. Clears with base bonuses
@@ -75,14 +75,14 @@ Trigger: Every 8 attacks
 
 [C2] Flame Strike (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Monsters killed by Flame Arrow leave a burning ground for 5s
 
 [C3] Flame Strike (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Flame Arrow DMG and size +80%
@@ -104,14 +104,14 @@ Trigger: Each attack, while HP is above 50%
 
 [D2] Blaze Arrow Rain (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Magic Arrow count +1, DMG +40%
 
 [D3] Blaze Arrow Rain (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Magic Arrow DMG +60%; hits Ignite for 5s
@@ -144,14 +144,14 @@ Effect: ATK Target +1
 
 [A2] Multi (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: ATK Target +1, ATK +10%
 
 [A3] Multi (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: ATK Target +1, ATK SPD +10%
@@ -174,14 +174,14 @@ Trigger: On attack
 
 [B2] Focus (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Each attack grants ATK +1% and Spell Power +1 for 4s, up to 50 stacks
 
 [B3] Focus (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Monsters hit 5 times by Ranger take heavy Spell DMG ({burst%} ATK) and are Immobilized for 2s
@@ -203,14 +203,14 @@ Effect: Refraction Arrow +1
 
 [C2] Refraction (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Refraction Arrow DMG +80%
 
 [C3] Refraction (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Refraction Arrow +1, Refraction DMG +30%
@@ -232,14 +232,14 @@ Trigger: 12s CD
 
 [D2] Arrow Rain (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Arrow Rain DMG +50%; monsters in range have Move SPD -50%
 
 [D3] Arrow Rain (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Arrow Rain DMG +50%, splash AoE +60%
@@ -273,14 +273,14 @@ Effect: ATK +10%; Sword Judgment DMG and size +80%
 
 [A2] Holy Sword (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: ATK +10%; Sword Judgment cast count +1
 
 [A3] Holy Sword (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: ATK +10%; Sword Judgment can be actively cast once every 10s
@@ -302,14 +302,14 @@ Trigger: When Sword Judgment triggers
 
 [B2] Magic Sword (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Magic Sword count +1, DMG +20%
 
 [B3] Magic Sword (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Magic Sword DMG +50%; restore 10% of DMG dealt as HP
@@ -331,14 +331,14 @@ Trigger: After being hit 10 times
 
 [C2] Holy Shield (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: DMG REDUC +10%. Applying a Shield to a target damages ({shieldBurst%} ATK) monsters around them
 
 [C3] Holy Shield (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: DMG REDUC +10%. On trigger, the allied hero with the lowest HP also gains a Shield
@@ -360,14 +360,14 @@ Trigger: On attack, 40% chance
 
 [D2] Blade Wave (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Blade Wave DMG and travel distance +80%
 
 [D3] Blade Wave (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Trigger chance becomes 60%, size +50%
@@ -401,14 +401,14 @@ Trigger: After Crimson Nova triggers
 
 [A2] Blood Pool (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Blood Pool reduces monster ATK and Move SPD by 25%
 
 [A3] Blood Pool (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Crimson Nova and Blood Pool DMG and radius +50%
@@ -430,14 +430,14 @@ Trigger: On attack
 
 [B2] Blood Claw (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: ATK +10%; Blood Energy DMG +40%; restore 10% of DMG dealt as HP
 
 [B3] Blood Claw (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Blood Energy DMG +50%, size and travel distance +100%
@@ -459,14 +459,14 @@ Trigger: When Crimson Nova triggers
 
 [C2] Minion (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: HP +10%; Bat base stats +40%. Its attacks steal HP to heal 1 ally
 
 [C3] Minion (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Bat grows larger, gains HP +40%, draws aggro from more monsters and inherits an extra 10% of base stats
@@ -487,14 +487,14 @@ Effect: Each attack consumes 2% of current HP and grants ATK +6% and ATK SPD +4%
 
 [D2] Blood Frenzy (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: ATK SPD +10%. Buff is shared with 1 ally
 
 [D3] Blood Frenzy (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Each Crimson Nova trigger grants all allied heroes 1 stack
@@ -528,14 +528,14 @@ Trigger: 10s CD
 
 [A2] Mirror Image (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Casting deals 1 instance of DMG ({mirrorHit%} ATK) to nearby monsters
 
 [A3] Mirror Image (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Clone count +1
@@ -557,14 +557,14 @@ Trigger: 10s CD
 
 [B2] Blink Strike (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. Also deals AoE DMG at the starting point
 
 [B3] Blink Strike (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Spawn 1 Clone at the starting point for 8s
@@ -586,14 +586,14 @@ Trigger: After being attacked, 12s CD
 
 [C2] Phantom (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Each Dodge summons 1 nearby Clone for 5s
 
 [C3] Phantom (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Dodge +10. When Phantom ends, teleport to 1 allied hero and restore 15% Max HP
@@ -615,14 +615,14 @@ Trigger: 12s CD
 
 [D2] Bloom (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Magic Dart count increases from {darts} to {dartsUp}
 
 [D3] Bloom (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Pierce +3, DMG +50%, size +30%
@@ -655,14 +655,14 @@ Trigger: 15s CD
 
 [A2] Soul Drain (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Casting grants a Shield of 40% Max HP for 8s
 
 [A3] Soul Drain (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: DMG +50%. Each kill grants ATK +15% for 5s, stackable
@@ -684,14 +684,14 @@ Trigger: 12s CD
 
 [B2] Shadow Strike (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. For 8s after casting, each attack launches 1 Shadow Blade
 
 [B3] Shadow Strike (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Cast count +1
@@ -713,14 +713,14 @@ Trigger: When total HP lost reaches 80%
 
 [C2] Possess (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Target gains a Shield of 80% Max HP for 10s
 
 [C3] Possess (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. Target gains ATK +100% for 10s
@@ -742,14 +742,14 @@ Trigger: On kill, 2s CD
 
 [D2] Wraith (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: HP +10%. When Wraith dissipates, restore 4% Max HP and gain 1 Soul Gather stack
 
 [D3] Wraith (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Wraith DMG +80% and faster movement (+{wraithFast%})
@@ -784,14 +784,14 @@ Trigger: 12s CD
 
 [A2] Smoke Screen (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Range +50%, extra 1s Stun
 
 [A3] Smoke Screen (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. DMG +50%, extra 5s Poison
@@ -813,14 +813,14 @@ Trigger: After being attacked, 16s CD
 
 [B2] Shade Drift (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: DMG REDUC +10%. Phantom inherits an extra 60% DMG REDUC, and each of its attacks draws aggro from 2 more monsters
 
 [B3] Shade Drift (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. After triggering, gain Move SPD +100% and ATK +100% for 4s
@@ -842,14 +842,14 @@ Trigger: 12s CD
 
 [C2] Flashshadow (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: CRIT Rate +5, ATK Target +4
 
 [C3] Flashshadow (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: CRIT Rate +5, ATK +100% during Flashshadow
@@ -871,14 +871,14 @@ Trigger: 12s CD
 
 [D2] Assassination (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. After use, gain +60 CRIT Rate, Dodge and Move SPD for 4s
 
 [D3] Assassination (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. DMG +50%; monsters around the target suffer Fear for 2s
@@ -913,14 +913,14 @@ Effect: Inspire grants the target Move SPD +50% for 5s and Max HP +10% until dea
 
 [A2] Command (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Inspire also applies to self and adds extra healing (+{inspireMore%} Max HP)
 
 [A3] Command (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: HP +10%, Inspire healing +80%
@@ -941,14 +941,14 @@ Effect: Inspire also applies to the hero with the lowest HP, granting DMG REDUC 
 
 [B2] Guard (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: DMG REDUC +10%. Guard target gains a Shield of 15% Max HP for 10s
 
 [B3] Guard (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: DMG REDUC +10%. Guard target gains DMG REDUC +20 for 10s
@@ -969,14 +969,14 @@ Effect: Inspire also applies to the hero with the highest HP, granting ATK +50% 
 
 [C2] Assault (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. Assault target gains ATK SPD +50% for 10s
 
 [C3] Assault (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. Assault target gains CRIT Rate +20 for 10s
@@ -998,14 +998,14 @@ Trigger: 15s CD
 
 [D2] Rally (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: DMG REDUC +10%. Soldiers gain Shields and inherit an extra 20% DMG REDUC
 
 [D3] Rally (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: DMG REDUC +10%. Soldier base stats +60%, summon limit +2
@@ -1038,14 +1038,14 @@ Trigger: On kill, 2s CD
 
 [A2] Frenzy Tide (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Ghoul base stats +40%; monsters attacked by Ghouls lose HP ({bleed%} of Ghoul King ATK) over 5s, stacking infinitely
 
 [A3] Frenzy Tide (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. Ghouls summoned by kills last 6s longer
@@ -1066,14 +1066,14 @@ Effect: Each Ghoul death grants Max HP +1% and restores 1% HP, up to 100 stacks
 
 [B2] Undying (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Cannot die. On fatal DMG, summon 4 Ghouls for 15s and return with full HP after 20s
 
 [B3] Undying (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Ghoul attacks restore HP equal to 40% of Ghoul King's ATK
@@ -1095,14 +1095,14 @@ Effect: Each 10% HP lost grants ATK +10% for 10s, up to 5 stacks. After 4 trigge
 
 [C2] Frenzy (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Lose 1% Max HP per second; ranged Pierce +2; restore 2% of DMG dealt as HP
 
 [C3] Frenzy (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: ATK +10%, ATK SPD +20%
@@ -1124,14 +1124,14 @@ Trigger: 10s CD
 
 [D2] Reap (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Great Scythe size +50%; can be thrown farther (+{scytheFar%})
 
 [D3] Reap (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: After returning, it deals continuous DMG ({scytheSpin%} ATK per second for {scytheSecs}s) at its position
@@ -1163,14 +1163,14 @@ Effect: Stomp also triggers a larger AoE with lower DMG ({aftershock%} of Stomp)
 
 [A2] Aftershock (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Stomp DMG +50%; hit targets lose 50% ATK SPD for 5s
 
 [A3] Aftershock (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Stomp radius +80%
@@ -1191,14 +1191,14 @@ Effect: Each Stomp triggers once more at 1 random monster's position
 
 [B2] Echo (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Each monster hit grants ATK +2% and DMG REDUC +2% for 5s, up to 50 stacks
 
 [B3] Echo (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Additional trigger count +1
@@ -1220,14 +1220,14 @@ Trigger: 25s CD
 
 [C2] Servant (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. Imps inherit an extra 20% ATK and hit 2 additional monsters
 
 [C3] Servant (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: ATK +10%. Imp count +1, duration +5s
@@ -1248,14 +1248,14 @@ Effect: Each Stomp drops 3 Meteors at random positions, dealing extra DMG based 
 
 [D2] Fire Rain (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: HP +10%. Meteors per Stomp +2
 
 [D3] Fire Rain (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Meteor explosion radius +60%, 25% chance to Stun for 1s
@@ -1291,14 +1291,14 @@ Trigger: On Fireball, 60% chance
 
 [A2] Flame Lance (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Flame Lance DMG +80%, Pierce +2
 
 [A3] Flame Lance (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Pierce +3; hits Ignite for 2s
@@ -1319,14 +1319,14 @@ Effect: Explosion DMG and radius +60%
 
 [B2] Blast (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Explosion DMG +40%; applies Ignite for 2s
 
 [B3] Blast (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Monsters killed by the explosion trigger another explosion
@@ -1347,14 +1347,14 @@ Effect: Charge time +50%, simultaneous charge count +1
 
 [C2] Multi (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Simultaneous charge count +1
 
 [C3] Multi (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: 30% chance to gain 1 extra charge
@@ -1376,14 +1376,14 @@ Trigger: Every 15s
 
 [D2] Flame Burst (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Flame Burst DMG +50%, Stun for 2s
 
 [D3] Flame Burst (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: On hit, create Embers over a large area for 8s
@@ -1415,14 +1415,14 @@ Effect: Minimum missile count +1; additional missile count doubled
 
 [A2] Arcane (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: On hit, 60% chance to spawn 1 new Arcane Missile
 
 [A3] Arcane (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Minimum missile count +2
@@ -1444,14 +1444,14 @@ Effect: Add 1 Frost Missile that splits into 3 on hit
 
 [B2] Frost (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Frost Missile DMG +80%; main target suffers Chill for 2s
 
 [B3] Frost (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Missile count +1, DMG +40%
@@ -1472,14 +1472,14 @@ Effect: Add 1 Flame Missile that explodes in an AoE on hit
 
 [C2] Flame (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Flame Missile DMG +80%; main target is Ignited for 4s
 
 [C3] Flame (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Missile count +1, DMG +40%
@@ -1500,14 +1500,14 @@ Effect: Add 1 Lightning Missile that adds a Lightning Strike on hit
 
 [D2] Lightning (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Lightning Missile DMG +80%; 50% chance to Paralyze the main target for 1s
 
 [D3] Lightning (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Missile count +1, DMG +40%
@@ -1540,14 +1540,14 @@ Trigger: Periodically ({pulseEvery}s) while channeling
 
 [A2] Pulse (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Death Pulse DMG +50%, radius +100%
 
 [A3] Pulse (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Death Pulse DMG +50%; hit monsters have Move SPD and ATK SPD -50% for 4s
@@ -1568,14 +1568,14 @@ Effect: ATK rises continuously (+{disruptAtk%} per second, up to {disruptMax} st
 
 [B2] Disrupt (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Death Beam DMG +80%, single-target channel duration +100%
 
 [B3] Disrupt (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: On channel start, Immobilize the target for 2s and deal 1 extra instance of DMG ({openHit%} ATK)
@@ -1597,14 +1597,14 @@ Trigger: On casting Death Beam, 8s CD
 
 [C2] Awaken (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Duration +5s, inherits an extra 20% of base stats
 
 [C3] Awaken (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Stats +60%, larger size (+{skeletonSize%}), draws aggro from more monsters (+{skeletonPull})
@@ -1625,14 +1625,14 @@ Effect: Each Death Beam hit also damages 1 random nearby monster
 
 [D2] Fission (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Fission Beam DMG +50%, 10% chance to Immobilize for 1s
 
 [D3] Fission (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Also hits nearby allies to heal them ({fissionHeal%} ATK)
@@ -1664,14 +1664,14 @@ Effect: Frost Arrow splits into 3 on hit
 
 [A2] Shatter (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Split arrow DMG +80%, 50% chance to Chill for 2s
 
 [A3] Shatter (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Split count +3
@@ -1693,14 +1693,14 @@ Trigger: 12s CD
 
 [B2] Ice Wind (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Duration +8s
 
 [B3] Ice Wind (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: DMG and AoE +60%
@@ -1722,14 +1722,14 @@ Trigger: 15s CD
 
 [C2] Ice Wall (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: On expiry, deal 1 extra instance of AoE DMG and Freeze monsters in range for 1s
 
 [C3] Ice Wall (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: DMG and size +60%
@@ -1751,14 +1751,14 @@ Trigger: Every 3 attacks
 
 [D2] Ice Lance (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Ice Lance Volley +1
 
 [D3] Ice Lance (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: DMG and size +80%, Pierce +4
@@ -1792,14 +1792,14 @@ Trigger: Every 6s
 
 [A2] Entangle (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Roots DMG +50%, duration +1s, 10% chance to Immobilize for 1s
 
 [A3] Entangle (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Roots DMG +50%, AoE +80%
@@ -1820,14 +1820,14 @@ Effect: Apply Thorn Armor to 1 allied hero for 10s, restoring a little HP ({thor
 
 [B2] Thorn (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Grants a Shield of 15% Max HP and HP Regen +50%
 
 [B3] Thorn (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: While active, release Vine Whip that damages ({whip%} ATK every second) nearby monsters
@@ -1849,14 +1849,14 @@ Trigger: Every 5s
 
 [C2] Cultivate (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Mantrap attacks reduce target Move SPD by 40% for 5s; Mantraps inherit an extra 10% ATK
 
 [C3] Cultivate (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: When a Mantrap dies, heal 1 ally ({trapDeathHeal%} Max HP)
@@ -1878,14 +1878,14 @@ Trigger: 12s CD
 
 [D2] Cataclysm (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Tornado size and DMG +50%
 
 [D3] Cataclysm (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Tornado summons Mantraps along its path that last 6s
@@ -1917,14 +1917,14 @@ Effect: Throw a potion that deals DMG and creates a burning ground for 3s
 
 [A2] Ignite Potion (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Burning ground AoE +80%
 
 [A3] Ignite Potion (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Duration +2s, extra DMG (+{igniteEarly%}) in the first 3s
@@ -1945,14 +1945,14 @@ Effect: Deal AoE DMG and apply Chill for 4s, 5% chance to Freeze for 1s
 
 [B2] Freeze Potion (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: DMG and radius +60%
 
 [B3] Freeze Potion (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Trigger 1 extra large-area effect at the main target
@@ -1974,14 +1974,14 @@ Trigger: Every 8s
 
 [C2] Heal Potion (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Grants ATK +20% for 20s, up to 5 stacks
 
 [C3] Heal Potion (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Throw count +1
@@ -2002,14 +2002,14 @@ Effect: Throw a potion that deals DMG, 10% chance to spawn 1 Slime for 15s that 
 
 [D2] Slime Potion (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: DMG +80%; hits reduce monster Move SPD by 80% for 2s
 
 [D3] Slime Potion (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Throw count +1
@@ -2042,14 +2042,14 @@ Trigger: Every 3rd Holy Smite hit
 
 [A2] Judgment (A Upgrade)
 Type: passive
-Requires: A1, cannot combine with A3
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Holy Smite DMG +60%, cast count +1
 
 [A3] Judgment (B Upgrade)
 Type: passive
-Requires: A1, cannot combine with A2
+Requires: A1
 Cost: 1
 Max level: 1
 Effect: Holy Lightning DMG +60%; also hits 1 nearby monster
@@ -2071,14 +2071,14 @@ Trigger: 15s CD
 
 [B2] Sanctuary (A Upgrade)
 Type: passive
-Requires: B1, cannot combine with B3
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: DMG +40%; periodically heals nearby allies ({sanctuaryHeal%} Max HP per second)
 
 [B3] Sanctuary (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: DMG +40%; monsters inside have ATK and ATK SPD -25%
@@ -2100,14 +2100,14 @@ Trigger: When an ally is below 90% HP, 8s CD
 
 [C2] Consecration (A Upgrade)
 Type: passive
-Requires: C1, cannot combine with C3
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Bishop and the target gain ATK +50% for 10s
 
 [C3] Consecration (B Upgrade)
 Type: passive
-Requires: C1, cannot combine with C2
+Requires: C1
 Cost: 1
 Max level: 1
 Effect: Bishop and the target gain a Shield of 20% Max HP for 10s
@@ -2128,14 +2128,14 @@ Effect: Holy Smite DMG +50%, Heal Energy healing +50%; spawn 1 Heal Energy every
 
 [D2] Purify (A Upgrade)
 Type: passive
-Requires: D1, cannot combine with D3
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: Holy Smite DMG +50%; kills deal AoE DMG equal to HP Regen
 
 [D3] Purify (B Upgrade)
 Type: passive
-Requires: D1, cannot combine with D2
+Requires: D1
 Cost: 1
 Max level: 1
 Effect: At full HP, Holy Smite damages self ({smiteSelf%} Max HP) and spawns 2 Heal Energy; otherwise restores a little HP ({smiteHeal%} Max HP)

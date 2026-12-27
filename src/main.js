@@ -89,7 +89,7 @@
     put('tgold', S.gold + ' gold');
     if (!h.sub) return drawSubs(h, box);
     const total = Sim.skillCount(h), clean = b => b.replace(/\.$/, '') + '.';
-    put('ttitle', t.name); put('tnote', `Element: ${elementsOf(h).map(k => ELEMENTS[k].name).join(', ')}. ${clean(t.bonus)}`);
+    put('ttitle', t.name); put('tnote', `Skills ${total}/${Sim.MAX_SKILLS}. Element: ${elementsOf(h).map(k => ELEMENTS[k].name).join(', ')}. ${clean(t.bonus)}`);
     const node = (s, label) => {
       const has = !!h.skills[s.id], why = Sim.blocked(S, h, s.id), cost = Sim.price(h, s.id);
       const n = el('button', 'node' + (has ? ' own' : why && why !== Sim.NO_GOLD ? ' lock' : '')); n.id = 'node-' + s.id;
@@ -98,10 +98,10 @@
       n.onclick = () => { picked = s.id; drawTree(); $('node-' + s.id).focus(); };
       return n;
     };
-    // Tiap cabang: skill dasar, lalu upgrade A atau B, lalu upgrade ketiga.
+    // Tiap cabang: skill dasar, lalu upgrade A dan B, lalu upgrade ketiga.
     box.replaceChildren(...t.branches.map(b => {
       const col = el('div', 'col'), pair = el('div', 'pair'), [base, a, c, third] = b.skills;
-      pair.append(node(a, 'Upgrade A'), el('i', '', 'or'), node(c, 'Upgrade B'));
+      pair.append(node(a, 'Upgrade A'), el('i', '', '+'), node(c, 'Upgrade B'));
       col.append(node(base, base.name), pair, node(third, 'Third upgrade'));
       return col;
     }), ...(t.ult ? [node(t.ult, 'Ultimate talent')] : []));

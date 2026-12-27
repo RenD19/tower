@@ -65,7 +65,8 @@ Semua isinya rancangan asli pemilik proyek, dan ada di `src/skills-data.js` seba
 Tiap pohon punya 4 cabang (A sampai D) dan satu Ultimate:
 
 - 1 = skill dasar, 2 = upgrade A, 3 = upgrade B, 4 = upgrade ketiga.
-- Upgrade A dan B saling mengunci. Upgrade ketiga butuh salah satunya.
+- Upgrade A dan B boleh dipelajari bersamaan; bonus dmg yang sejenis dijumlahkan. Upgrade ketiga butuh salah satunya.
+- Satu karakter maksimal belajar 13 skill termasuk Ultimate (`MAX_SKILLS`), dari 17 yang tersedia.
 - Ultimate butuh 9 poin talent pada karakter itu sendiri.
 - 1 poin Cost = 60 emas (`POINT` di `src/sim.js`). Alchemist mendapat potion pertamanya gratis.
 
@@ -82,7 +83,7 @@ Branches: A = Multi, B = Focus, C = Refraction, D = Arrow Rain
 
 [B3] Focus (B Upgrade)
 Type: passive
-Requires: B1, cannot combine with B2
+Requires: B1
 Cost: 1
 Max level: 1
 Effect: Monsters hit 5 times by Ranger take heavy Spell DMG ({burst%} ATK) and are Immobilized for 2s

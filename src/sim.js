@@ -134,6 +134,7 @@
   // ---- Skill tree ----
   // Setelah di-deploy, karakter memilih satu sub class (h.sub), lalu belajar dari pohon sub class itu.
   // h.skills = { A1: 2, ... }. Isi sub class dan pohonnya dibaca dari skills-data.js.
+  const MAX_SKILLS = 13; // batas skill per karakter, termasuk Ultimate
   const POINT = 60; // harga 1 poin Biaya dalam emas
   const SUBS = SkillTree.parse(SKILL_TEXT).subs;
   const NO_TREE = { name: '', bonus: '', branches: [], byId: {}, ult: null };
@@ -173,6 +174,7 @@
     const s = tree(h).byId[id], has = h.skills;
     if (!s) return 'Unknown skill';
     if ((has[id] || 0) >= s.max) return 'Max level';
+    if (skillCount(h) >= MAX_SKILLS) return `Skill limit reached (${MAX_SKILLS}/${MAX_SKILLS})`;
     const no = s.not.find(x => has[x]) || Object.keys(has).find(x => has[x] && tree(h).byId[x]?.not.includes(id));
     if (no) return 'Cannot combine with ' + tree(h).byId[no].name;
     const need = s.needs.find(any => !any.some(x => has[x])); // cukup salah satu dari any
@@ -1012,7 +1014,7 @@
     }
   }
 
-  const Sim = { LEFT, RIGHT, TOP, H, GATE, MAX_HEROES, POINT, COST, GATE_HP, gateCost, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, price, NO_GOLD, KITS, regen, summon, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, WAVE_TIME, SHOP_EVERY, Buffs, buffPool, buyBuff, closeShop, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { LEFT, RIGHT, TOP, H, GATE, MAX_HEROES, MAX_SKILLS, POINT, COST, GATE_HP, gateCost, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, price, NO_GOLD, KITS, regen, summon, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, WAVE_TIME, SHOP_EVERY, Buffs, buffPool, buyBuff, closeShop, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);

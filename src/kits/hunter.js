@@ -47,7 +47,7 @@
           }
           if (L.D1 && h.hp > h.maxHp * 0.5) {
             T.pay(S, h, 0.01);
-            const a = T.skill(h, n.magicArrow * (L.D2 ? 1.4 : L.D3 ? 1.6 : 1), { spell: true, tag: 'magic' });
+            const a = T.skill(h, n.magicArrow * (1 + (L.D2 ? 0.4 : 0) + (L.D3 ? 0.6 : 0)), { spell: true, tag: 'magic' });
             T.spread(S, h, L.D2 ? 5 : 4).forEach((e, i) => T.arrow(S, h, e, a, { small: true, magic: true, v: 380 + i * 30 }));
           }
         },
@@ -73,7 +73,7 @@
       const shot = (h, part, spell, tag = 'extra') => T.skill(h, part, { spell, tag });
       K.ranger = {
         stats(d, L) {
-          d.atkUp -= 0.5; d.targets = 3 + (L.A1 ? 1 : 0) + (L.A2 || L.A3 ? 1 : 0);
+          d.atkUp -= 0.5; d.targets = 3 + (L.A1 ? 1 : 0) + (L.A2 ? 1 : 0) + (L.A3 ? 1 : 0);
           if (L.A2) d.atkUp += 0.1;
           if (L.A3) d.aspdUp += 0.1;
           if (L.ULT) d.skillCrit = 0.5;
@@ -105,7 +105,7 @@
             if (!mid) return false;
             const r = n.rainRadius * (L.D3 ? Math.sqrt(1.6) : 1), at = { x: mid.x + (T.rand(S) - 0.5) * r, y: mid.y + (T.rand(S) - 0.5) * r };
             T.fx(S, { k: 'rain', ...at, r });
-            T.strike(S, h, at, r, shot(h, n.rain * (L.D2 || L.D3 ? 1.5 : 1)), { quiet: true, inflict: L.D2 && [['speed', -0.5, 3]] });
+            T.strike(S, h, at, r, shot(h, n.rain * (1 + (L.D2 ? 0.5 : 0) + (L.D3 ? 0.5 : 0))), { quiet: true, inflict: L.D2 && [['speed', -0.5, 3]] });
             if (L.D4) T.zone(S, { k: 'hujan', ...at, r: r * 0.5, t: n.rainInnerSecs, dps: T.dps(h, n.rainInner), by: h.id, air: true, look: 'blade', inflict: L.D2 ? [{ k: 'speed', v: -0.5, t: 0.7 }] : [] });
             return true;
           });

@@ -56,7 +56,7 @@
           const { L } = T.of(h);
           volley(S, h, seen);
           if (L.A4 && T.chance(S, 0.2)) { volley(S, h, seen); T.popup(S, h, 'A4'); }
-          const part = b => (L[b + 2] ? 1.8 : L[b + 3] ? 1.4 : 1), cast = (b, dmg, tag, more) => {
+          const part = b => 1 + (L[b + 2] ? 0.8 : 0) + (L[b + 3] ? 0.4 : 0), cast = (b, dmg, tag, more) => {
             for (let i = 0; L[b + 1] && i < (L[b + 3] ? 2 : 1); i++) T.bolt(S, h, i ? T.pick(S, seen) : targets[0], T.skill(h, dmg * part(b), { spell: true, tag }), { k: 'misil', tag, v: 280 + i * 30, ...more });
           };
           cast('B', n.frost, 'frost', { ice: true }); cast('C', n.flame, 'flame', { col: FIRE }); cast('D', n.lightning, 'lightning', { col: '#ffe66b' });
@@ -125,7 +125,7 @@
           }
           if (L.A1 && k.pulse <= 0) {
             k.pulse = n.pulseEvery;
-            T.volley(S, h, e, L.A4 ? 2 : 1, T.skill(h, n.pulse * (L.A2 || L.A3 ? 1.5 : 1), { spell: true, tag: 'pulse' }), { k: 'denyut', w: 28 * (L.A2 ? 2 : 1), v: 260 });
+            T.volley(S, h, e, L.A4 ? 2 : 1, T.skill(h, n.pulse * (1 + (L.A2 ? 0.5 : 0) + (L.A3 ? 0.5 : 0)), { spell: true, tag: 'pulse' }), { k: 'denyut', w: 28 * (L.A2 ? 2 : 1), v: 260 });
           }
           if (h.beam.t <= 0) { h.beam = null; h.cool = 0.6; }
         },
@@ -208,7 +208,7 @@
       };
       const roots = (S, h, at) => {
         const { L } = T.of(h);
-        T.zone(S, { k: 'akar', x: at.x, y: at.y, r: n.rootsRadius * (L.A3 ? Math.sqrt(1.8) : 1), t: 4 + (L.A2 ? 1 : 0), dps: T.dps(h, n.roots * (L.A2 || L.A3 ? 1.5 : 1)), by: h.id, look: 'poison', pin: L.A2 ? 0.1 : 0 });
+        T.zone(S, { k: 'akar', x: at.x, y: at.y, r: n.rootsRadius * (L.A3 ? Math.sqrt(1.8) : 1), t: 4 + (L.A2 ? 1 : 0), dps: T.dps(h, n.roots * (1 + (L.A2 ? 0.5 : 0) + (L.A3 ? 0.5 : 0))), by: h.id, look: 'poison', pin: L.A2 ? 0.1 : 0 });
       };
       K.druid = {
         fire(S, h, d, targets) { for (const e of targets) T.bolt(S, h, e, T.attack(h, d.dmg * 0.5, { tag: 'nature' }), { tag: 'nature', col: '#7fd06a' }); },
@@ -350,7 +350,7 @@
           const { L } = T.of(h), low = T.lowest(S, h);
           if (L.B1 && foe) T.cd(S, h, 'B1', 15, () => {
             const e = T.nearest(S, h, T.def(h).range);
-            return !!e && T.zone(S, { k: 'suci', x: e.x, y: e.y + 10, r: n.sanctuaryRadius * (L.B4 ? Math.sqrt(1.8) : 1), t: 8, dps: T.dps(h, n.sanctuary) * (1 + (L.B2 || L.B3 ? 0.4 : 0) + (L.B4 ? 0.8 : 0)), by: h.id, air: true, look: 'blade', heal: L.B2 ? h.maxHp * n.sanctuaryHeal : 0, inflict: L.B3 ? [{ k: 'atk', v: -0.25, t: 0.7 }, { k: 'aspd', v: -0.25, t: 0.7 }] : [] });
+            return !!e && T.zone(S, { k: 'suci', x: e.x, y: e.y + 10, r: n.sanctuaryRadius * (L.B4 ? Math.sqrt(1.8) : 1), t: 8, dps: T.dps(h, n.sanctuary) * (1 + (L.B2 ? 0.4 : 0) + (L.B3 ? 0.4 : 0) + (L.B4 ? 0.8 : 0)), by: h.id, air: true, look: 'blade', heal: L.B2 ? h.maxHp * n.sanctuaryHeal : 0, inflict: L.B3 ? [{ k: 'atk', v: -0.25, t: 0.7 }, { k: 'aspd', v: -0.25, t: 0.7 }] : [] });
           });
           if (L.C1 && low && low.hp < low.maxHp * 0.9) T.cd(S, h, 'C1', 8, () => {
             T.pay(S, h, 0.1); T.cleanse(low); T.mend(S, h, low, low.maxHp * n.consecrate);

@@ -233,14 +233,14 @@ test('Musuh yang lolos mengurangi HP gate, dan simpanan lama dikonversi', () => 
   const o = duo(1); o.v = 8; o.wave = 3; o.base = 15; Sim.refresh(o); assert.equal(o.base, Sim.GATE_HP * 0.75);
 });
 // ---- Skill tree ----
-test('Teks terbaca seluruhnya: 17 sub class, tiap cabang 4 skill dengan pilihan A atau B, dan satu Ultimate', () => {
+test('Teks terbaca seluruhnya: 17 sub class, tiap cabang 4 skill dengan upgrade A dan B, dan satu Ultimate', () => {
   const { subs, problems } = SkillTree.parse(require('../src/skills-data.js')), all = Object.values(subs);
   assert.deepEqual(problems, []); assert.equal(all.length, 17); assert.deepEqual(Object.keys(Sim.HEROES).map(t => Sim.subsOf(t).length), [3, 5, 2, 7]);
   for (const t of all) {
     assert.ok(Sim.KITS[t.key], t.key); assert.equal(t.branches.length, 4); assert.equal(t.ult.points, 9);
     for (const { id, skills } of t.branches) {
       assert.deepEqual(skills.map(s => s.id), [1, 2, 3, 4].map(n => id + n)); const [, a, b, c] = skills;
-      assert.deepEqual([a.needs, a.not, b.needs, b.not, c.needs], [[[id + 1]], [id + 3], [[id + 1]], [id + 2], [[id + 2, id + 3]]], t.key + id);
+      assert.deepEqual([a.needs, a.not, b.needs, b.not, c.needs], [[[id + 1]], [], [[id + 1]], [], [[id + 2, id + 3]]], t.key + id);
     }
   }
 });
@@ -262,12 +262,19 @@ test('Sub class: hanya milik kelasnya, sekali pilih, dan tidak boleh sama dalam 
   assert.ok(Sim.chooseSub(S, a.id, 'ranger'));
   Sim.sell(S, k.id); const k3 = Sim.buy(S, 'ksatria', 400, 400); assert.ok(Sim.chooseSub(S, k3.id, 'commander')); // dijual, jadi bebas lagi
 });
-test('Belajar skill: A dan B saling mengunci, upgrade ketiga butuh salah satunya, Ultimate butuh 9 poin', () => {
+test('Belajar skill: A dan B bisa bersama, upgrade ketiga butuh salah satunya, Ultimate butuh 9 poin, maksimal 13 skill', () => {
   const { S, h } = arena('ksatria'); S.gold = 9999; Sim.chooseSub(S, h.id, 'commander'); const no = (id, r) => assert.match(Sim.blocked(S, h, id), r), yes = id => assert.ok(Sim.learn(S, h.id, id), id);
   no('A2', /Requires Command/); no('A4', /Requires .*A Upgrade.* or .*B Upgrade/); yes('A1'); assert.equal(S.gold, 9999 - Sim.POINT); no('A1', /Max level/); no('A4', /Requires/);
-  yes('A3'); no('A2', /Cannot combine/); yes('A4'); assert.equal(h.maxHp, 242); assert.equal(h.hp, 242);
+  yes('A3'); yes('A4'); assert.equal(h.maxHp, 242); assert.equal(h.hp, 242);
   for (const id of ['B1', 'B2', 'B4', 'C1', 'C3']) yes(id);
-  no('ULT', /9 talent points \(8\/9\)/); yes('C4'); yes('ULT'); S.gold = 0; assert.equal(Sim.blocked(S, h, 'D1'), Sim.NO_GOLD);
+  no('ULT', /9 talent points \(8\/9\)/); yes('C4'); yes('ULT'); S.gold = 0; assert.equal(Sim.blocked(S, h, 'D1'), Sim.NO_GOLD); S.gold = 9999;
+  yes('A2'); yes('B3'); yes('D1'); assert.equal(Sim.skillCount(h), 13); no('C2', /Skill limit reached \(13\/13\)/); no('D2', /Skill limit/); assert.equal(Sim.learn(S, h.id, 'D2'), false);
+});
+test('Upgrade A dan B yang dipelajari bersama sama-sama berlaku', () => {
+  const d = (sub, ids) => Sim.def({ type: typeOf(sub), sub, skills: Object.fromEntries(ids.split(' ').map(i => [i, 1])) });
+  assert.equal(d('ranger', 'A1 A2 A3').targets, 6); near(d('commander', 'B1 B2 B3').taken, d('commander', 'B1 B2').taken - 0.1, 1e-9);
+  const roots = ids => { const o = lab('druid', ids); for (let i = 0; i < 600 && !(o.S.fires || []).some(f => f.k === 'akar'); i++) Sim.step(o.S, 1 / 60); return o.S.fires.find(f => f.k === 'akar').dps; };
+  near(roots('A1 A2') / roots('A1'), 1.5, 0.01); near(roots('A1 A2 A3') / roots('A1'), 2, 0.01);
 });
 test('Alchemist: potion pertama gratis, dan Ultimate memberi satu skill gratis lagi', () => {
   const { S, h } = arena('penyihir', 255, 575); Sim.chooseSub(S, h.id, 'alchemist'); S.gold = 0;
@@ -324,9 +331,9 @@ test('Setiap skill mengubah jalannya pertarungan', () => {
   }
 });
 test('Semua sub class dengan pohon penuh bisa bermain tanpa nilai rusak, dan simpanannya melanjutkan hal yang sama', () => {
-  for (const t of Object.keys(Sim.HEROES).flatMap(Sim.subsOf)) for (const p of [2, 3]) {
+  for (const t of Object.keys(Sim.HEROES).flatMap(Sim.subsOf)) for (const p of [[1, 2, 4], [1, 3, 4], [1, 2, 3]]) {
     const type = typeOf(t.key), S = Sim.create(3); S.gold = 1e6; const h = Sim.buy(S, type, ...POSTS[type]); Sim.chooseSub(S, h.id, t.key);
-    for (const b of 'ABCD') for (const n of [1, p, 4]) assert.ok(Sim.learn(S, h.id, b + n)); assert.ok(Sim.learn(S, h.id, 'ULT'));
+    for (const b of 'ABCD') for (const n of p) assert.ok(Sim.learn(S, h.id, b + n)); assert.ok(Sim.learn(S, h.id, 'ULT'));
     Sim.buy(S, 'ksatria', 130, 420); Sim.buy(S, 'pemanah', 90, 575); Sim.startWave(S); run(S, 50);
     const text = JSON.stringify(S), copy = JSON.parse(text); assert.ok(!/"(hp|maxHp|x|y|dmg|t|v|dps|r|cool)":null/.test(text), t.key);
     run(S, 5); run(copy, 5); assert.equal(JSON.stringify(copy), JSON.stringify(S), t.key);
