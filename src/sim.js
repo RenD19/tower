@@ -76,7 +76,13 @@
     kelelawar: { name: 'Bat', hp: 30, dmg: 5, aspd: 1.2, dodge: 0.15, crit: 0.1, speed: 19, gold: 3, r: 11, leak: 100, fly: true, inflict: { k: 'aspd', v: -0.2, t: 3 }, tip: 'Bats bite anyone and lower aspd. They fly, so melee can only hit back at bats that attack them.' },
     raksasa: { name: 'Brute', hp: 170, dmg: 24, aspd: 0.8, crit: 0.1, speed: 9.5, gold: 6, r: 18, leak: 300, armor: 8, inflict: { k: 'taken', v: 0.25, t: 3 }, tip: 'Brutes are armored. Their slams make the target take more dmg.' },
     pelempar: { name: 'Thrower', hp: 48, dmg: 11, aspd: 0.6, crit: 0.1, speed: 12, gold: 3, r: 12, leak: 100, range: 130, inflict: { k: 'atk', v: -0.2, t: 3 }, tip: 'Throwers attack from afar and lower atk. The Fighter can reach them.' },
-    raja: { name: 'Slime King', hp: 700, dmg: 45, aspd: 0.9, crit: 0.15, speed: 7, gold: 60, r: 31, leak: GATE_HP, armor: 5, rally: { k: 'atk', v: 0.3, t: 5 }, tip: 'The Slime King summons minions and raises their atk. Do not let it through!' },
+    // Boss menahan gelombang berikutnya sampai kalah. act: kemampuannya (lihat BOSS), every: jedanya dalam detik, tall: tinggi gambarnya.
+    panglima: { name: 'Brute Warlord', boss: true, hp: 620, dmg: 30, aspd: 0.7, crit: 0.1, speed: 8, gold: 40, r: 27, tall: 84, leak: GATE_HP, armor: 6, act: 'slam', every: 7, inflict: { k: 'taken', v: 0.25, t: 3 }, tip: 'Boss: the Brute Warlord slams the ground and stuns everyone nearby. No new wave comes until it falls.' },
+    raja: { name: 'Slime King', boss: true, hp: 700, dmg: 45, aspd: 0.9, crit: 0.15, speed: 7, gold: 60, r: 31, tall: 82, leak: GATE_HP, armor: 5, act: 'court', every: 6, rally: { k: 'atk', v: 0.3, t: 5 }, tip: 'Boss: the Slime King summons minions and raises their atk. No new wave comes until it falls.' },
+    ratu: { name: 'Bat Queen', boss: true, hp: 620, dmg: 26, aspd: 1.1, dodge: 0.1, crit: 0.15, speed: 9, gold: 70, r: 25, tall: 92, leak: GATE_HP, fly: true, act: 'brood', every: 7, inflict: { k: 'aspd', v: -0.3, t: 3 }, tip: 'Boss: the Bat Queen flies, calls more bats, and screeches to lower aspd. No new wave comes until it falls.' },
+    pengepung: { name: 'Siege Master', boss: true, hp: 620, dmg: 28, aspd: 0.55, crit: 0.1, speed: 7, gold: 80, r: 26, tall: 80, leak: GATE_HP, armor: 4, range: 190, act: 'barrage', every: 6, inflict: { k: 'atk', v: -0.25, t: 3 }, tip: 'Boss: the Siege Master throws rocks at your whole team from afar. No new wave comes until it falls.' },
+    alfa: { name: 'Runner Alpha', boss: true, hp: 640, dmg: 30, aspd: 1.6, dodge: 0.3, crit: 0.2, speed: 13, gold: 90, r: 24, tall: 84, leak: GATE_HP, act: 'howl', every: 7, rally: { k: 'speed', v: 0.5, t: 4 }, tip: 'Boss: the Runner Alpha dodges often, calls runners, and speeds up its pack. No new wave comes until it falls.' },
+    kaisar: { name: 'Slime Emperor', boss: true, hp: 620, dmg: 50, aspd: 0.9, crit: 0.15, speed: 6.5, gold: 120, r: 38, tall: 104, leak: GATE_HP, armor: 6, act: 'court', every: 6, rally: { k: 'atk', v: 0.3, t: 5 }, split: ['raja', 2, 0.4], tip: 'Final boss: the Slime Emperor splits into two Slime Kings when it falls. Defeat them all to win.' },
   };
 
   // [jenis, jumlah, jeda antar musuh, mulai detik ke-]
@@ -85,37 +91,44 @@
     [['lendir', 26, 1.0, 0]],
     [['lendir', 20, 1.1, 0], ['pelari', 12, 1.0, 6]],
     [['lendir', 20, 1.1, 0], ['kelelawar', 16, 1.1, 5]],
-    [['raksasa', 6, 4, 0], ['lendir', 28, 0.9, 2]],
+    [['panglima', 1, 1, 4], ['raksasa', 2, 4, 6], ['lendir', 22, 0.9, 0]],
     [['pelempar', 11, 1.5, 0], ['pelari', 20, 0.6, 6]],
     [['kelelawar', 24, 0.7, 0], ['raksasa', 5, 3, 3]],
     [['lendir', 32, 0.5, 0], ['pelempar', 7, 1.8, 4], ['pelari', 12, 0.7, 9]],
     [['raksasa', 6, 2.6, 0], ['kelelawar', 18, 0.8, 3], ['pelempar', 6, 1.8, 6]],
-    [['lendir', 24, 0.7, 0], ['raja', 1, 1, 4], ['raksasa', 4, 3, 5], ['kelelawar', 12, 0.8, 7]],
+    [['raja', 1, 1, 4], ['lendir', 24, 0.7, 0], ['raksasa', 4, 3, 5], ['kelelawar', 12, 0.8, 7]],
     [['lendir', 30, 0.6, 0], ['pelari', 16, 1.0, 4]],
     [['pelempar', 18, 1.0, 0], ['kelelawar', 24, 0.7, 3]],
     [['raksasa', 14, 1.3, 0], ['lendir', 24, 0.7, 3]],
     [['pelari', 44, 0.4, 0], ['kelelawar', 18, 0.8, 5]],
-    [['raksasa', 12, 1.5, 0], ['pelempar', 18, 1.0, 2], ['lendir', 20, 0.8, 4]],
+    [['ratu', 1, 1, 4], ['kelelawar', 20, 0.8, 0], ['pelempar', 12, 1.2, 3], ['lendir', 20, 0.8, 4]],
     [['kelelawar', 44, 0.4, 0], ['pelari', 18, 0.8, 5]],
     [['lendir', 54, 0.33, 0], ['pelempar', 16, 1.0, 4]],
     [['raksasa', 18, 1.0, 0], ['pelari', 26, 0.6, 5]],
     [['pelempar', 24, 0.75, 0], ['kelelawar', 26, 0.6, 3], ['raksasa', 8, 2, 4]],
-    [['lendir', 30, 0.6, 0], ['raja', 1, 1, 4], ['pelempar', 16, 0.9, 5], ['pelari', 20, 0.6, 7]],
+    [['pengepung', 1, 1, 4], ['lendir', 30, 0.6, 0], ['pelempar', 14, 1, 5], ['raksasa', 5, 2.5, 6]],
     [['lendir', 40, 0.45, 0], ['kelelawar', 24, 0.7, 3]],
     [['pelari', 56, 0.32, 0], ['raksasa', 8, 2, 3]],
     [['raksasa', 20, 0.9, 0], ['kelelawar', 26, 0.6, 3]],
     [['pelempar', 32, 0.55, 0], ['lendir', 32, 0.5, 2]],
-    [['kelelawar', 54, 0.33, 0], ['raksasa', 12, 1.4, 2]],
+    [['alfa', 1, 1, 4], ['pelari', 30, 0.55, 0], ['kelelawar', 24, 0.6, 3], ['raksasa', 8, 1.8, 3]],
     [['lendir', 60, 0.3, 0], ['pelari', 24, 0.6, 4]],
     [['raksasa', 24, 0.75, 0], ['pelempar', 20, 0.8, 3]],
     [['pelari', 40, 0.45, 0], ['kelelawar', 34, 0.5, 2]],
     [['raksasa', 20, 0.9, 0], ['pelempar', 22, 0.7, 2], ['lendir', 34, 0.5, 1]],
-    [['lendir', 40, 0.6, 0], ['raja', 1, 1, 5], ['raksasa', 12, 2, 10], ['kelelawar', 30, 0.8, 12], ['pelempar', 12, 1.6, 16]],
+    [['kaisar', 1, 1, 5], ['lendir', 40, 0.6, 0], ['raksasa', 12, 2, 10], ['kelelawar', 30, 0.8, 12], ['pelempar', 12, 1.6, 16]],
   ];
   // Tiap gelombang mendapat WAVE_TIME detik sejak dimulai, lalu gelombang berikutnya masuk walaupun musuh sebelumnya masih ada.
   // Semua musuhnya sudah keluar SPARE detik sebelum itu. Gelombang terakhir tidak dibatasi.
-  const WAVE_TIME = 20, SPARE = 2;
-  const hpScale = n => Math.pow(1.1, n - 1) * Math.pow(1.05, Math.max(0, n - 14)); // lebih cepat setelah gelombang 14, mengimbangi buff toko
+  // Gelombang boss adalah checkpoint: gelombang berikutnya baru masuk setelah boss kalah, paling cepat BREAK detik sesudahnya.
+  const WAVE_TIME = 30, SPARE = 2, BREAK = 5;
+  const isBossWave = n => WAVES[n - 1].some(g => ENEMIES[g[0]].boss);
+  const bossAlive = S => S.enemies.some(e => e.hp > 0 && ENEMIES[e.type].boss) || S.queue.some(q => ENEMIES[q.type].boss);
+  // Musuh berlari RUSH kali lebih cepat sampai masuk daerah serang: melewati garis ZONE_Y, atau terjangkau seorang karakter.
+  const RUSH = 3, ZONE_Y = GATE - 550;
+  // Dmg musuh mulai rendah lalu naik tiap gelombang.
+  const dmgScale = n => 0.55 * Math.pow(1.07, n - 1);
+  const hpScale = n => Math.pow(1.105, n - 1) * Math.pow(1.05, Math.max(0, n - 14)); // lebih cepat setelah gelombang 14, mengimbangi buff toko
 
   // Garis batas maju tiap kelas (koordinat y; makin kecil makin jauh dari gerbang).
   const isRange = type => HEROES[type].kind === 'range';
@@ -267,10 +280,16 @@
     const end = Math.max(...list.map(q => q.at)), fit = last ? 1 : Math.min(1, (WAVE_TIME - SPARE) / end);
     for (const q of list) q.at = S.waveT + q.at * fit;
     S.queue = S.queue.concat(list).sort((a, b) => a.at - b.at);
-    S.next = last ? 0 : WAVE_TIME;
+    const boss = !last && isBossWave(S.wave);
+    S.hold = boss ? WAVE_TIME : 0; S.next = last || boss ? 0 : WAVE_TIME;
   }
   const reward = S => { S.gold += 70; openShop(S); }; // sekali per gelombang: saat lapangan bersih, atau saat gelombang berikutnya masuk
   function countdown(S, dt) {
+    if (S.hold) { // checkpoint: sisa waktu gelombang tetap berjalan, tetapi menunggu boss kalah
+      S.hold = Math.max(BREAK, S.hold - dt);
+      if (bossAlive(S)) return;
+      S.next = S.hold; S.hold = 0;
+    }
     if (!(S.next > 0) || (S.next -= dt) > 0) return;
     if (S.phase === 'prep') return void startWave(S);
     reward(S); enter(S);
@@ -305,7 +324,7 @@
 
   function spawn(S, type, x, y, wave = S.wave) {
     const d = ENEMIES[type], hp = Math.round(d.hp * hpScale(wave));
-    S.enemies.push({ id: S.id++, type, x: x ?? LEFT + 50 + rand(S) * (RIGHT - LEFT - 100), y: y ?? TOP - 20, hp, maxHp: hp, cool: 0.4, held: 0, hurt: 0, walk: rand(S) * 6, summon: 6 });
+    S.enemies.push({ id: S.id++, type, x: x ?? (d.boss ? 195 + rand(S) * 120 : LEFT + 50 + rand(S) * (RIGHT - LEFT - 100)), y: y ?? TOP - 20, hp, maxHp: hp, cool: 0.4, held: 0, hurt: 0, walk: rand(S) * 6, summon: d.every || 0, pow: dmgScale(wave) });
   }
 
   // Menyamakan simpanan lama dengan angka kelas yang sekarang.
@@ -376,7 +395,7 @@
     let n = has(S, el + 'Boost') ? 1 + N.boost : 1;
     if (has(S, 'drums')) n *= 1 + N.drums;
     if (has(S, 'harmony')) n *= 1 + N.harmony * new Set(S.heroes.flatMap(Buffs.elementsOf)).size;
-    if (has(S, 'titan') && (u.type === 'raja' || u.type === 'raksasa')) n *= 1 + N.titan;
+    if (has(S, 'titan') && (def(u).boss || u.type === 'raksasa')) n *= 1 + N.titan;
     return n;
   }
   // Dmg tambahan dari buff: tidak memicu buff lagi.
@@ -464,6 +483,7 @@
   function fall(S, e, by, tag) {
     e.hp = 0; e.dead = true; S.gold += def(e).gold; S.kills++;
     fx(S, { k: 'pop', x: e.x, y: e.y, r: def(e).r });
+    if (def(e).split) { const [type, n, part] = def(e).split; for (let i = 0; i < n; i++) { spawn(S, type, clamp(e.x + (i - (n - 1) / 2) * 90, LEFT + 30, RIGHT - 30), e.y); const o = S.enemies[S.enemies.length - 1]; o.hp = o.maxHp = Math.round(e.maxHp * part); } }
     if (by) {
       if (def(by).killHeal) mend(S, by, by, by.maxHp * def(by).killHeal);
       if (kit(by).kill) kit(by).kill(S, by, e, tag);
@@ -827,6 +847,26 @@
   const canPull = h => exposed(h) && !h.retreat;
   const stunned = e => (e.fx || []).some(f => f.k === 'stun' || f.k === 'freeze' || f.k === 'fear');
   const scared = e => (e.fx || []).some(f => f.k === 'fear');
+  // Kemampuan boss, dipakai tiap `every` detik setelah masuk lapangan.
+  const call = (S, e, type, n) => { for (let i = 0; i < n; i++) spawn(S, type, clamp(e.x + (i - (n - 1) / 2) * 60, LEFT + 20, RIGHT - 20), e.y + 14); };
+  const nearHeroes = (S, e, r) => units(S).filter(h => exposed(h) && dist(h, e) <= r);
+  const BOSS = {
+    court(S, e, d) { call(S, e, 'lendir', 2); rally(S, e, d, 130); },
+    slam(S, e, d) {
+      const list = nearHeroes(S, e, 110); if (!list.length) return false;
+      fx(S, { k: 'boom', x: e.x, y: e.y, r: 110, col: '#e8b04a' });
+      for (const h of list) { hit(S, h, attack(e, d.dmg * (e.pow || 1))); if (h.hp > 0) addEffect(h, { k: 'stun', v: -1, t: 1.2 }); }
+    },
+    brood(S, e) { call(S, e, 'kelelawar', 3); fx(S, { k: 'boom', x: e.x, y: e.y, r: 170, col: '#b98cff' }); for (const h of nearHeroes(S, e, 170)) addEffect(h, { k: 'aspd', v: -0.3, t: 4 }); },
+    barrage(S, e, d) {
+      const list = nearHeroes(S, e, 480); if (!list.length) return false;
+      for (const h of list) S.shots.push({ k: 'batu', x: e.x, y: e.y - 30, to: h.id, tx: h.x, ty: h.y, a: attack(e, d.dmg * (e.pow || 1) * 0.8), v: 260, foe: true });
+    },
+    howl(S, e, d) { call(S, e, 'pelari', 3); rally(S, e, d, 220); },
+  };
+  const rally = (S, e, d, r) => { for (const o of S.enemies) if (o.hp > 0 && dist(o, e) < r) addEffect(o, d.rally); };
+  // Sekali masuk daerah serang, musuh tidak berlari lagi.
+  const inFight = (S, e) => e.y >= ZONE_Y || e.held > 0 || S.heroes.some(h => !h.ko && dist(h, e) <= (isRange(h.type) ? def(h).range + plus(h, 'reach') : LURE));
   const pace = e => ((e.fx || []).some(f => f.k === 'root' || f.k === 'stun' || f.k === 'freeze') ? 0 : mult(e, 'speed'));
   const pullMax = h => Math.max(0, Math.round(def(h).pull + plus(h, 'pull')));
   const passed = (h, e) => e.y > h.y + 10;
@@ -907,24 +947,21 @@
       const d = ENEMIES[e.type];
       tickEffects(e, dt); e.cool -= dt * mult(e, 'aspd'); e.hurt = Math.max(0, e.hurt - dt);
       const foe = e.held && !scared(e) && units(S).find(h => h.id === e.held && exposed(h));
-      const gap = foe ? dist(foe, e) : 0, hitAt = d.range || d.r + 16, y0 = e.y;
+      if (!e.near) e.near = inFight(S, e);
+      const run = e.near ? 1 : RUSH, gap = foe ? dist(foe, e) : 0, hitAt = d.range || d.r + 16, y0 = e.y;
       if (scared(e)) { if (pace(e)) e.y = Math.max(TOP + 5, e.y - d.speed * 1.5 * dt); }
-      else if (!foe) { e.y += d.speed * pace(e) * dt; e.walk += d.speed * pace(e) * dt * 0.25; }
+      else if (!foe) { e.y += d.speed * run * pace(e) * dt; e.walk += d.speed * run * pace(e) * dt * 0.25; }
       else if (gap > hitAt) {
         const s = Math.min(d.speed * pace(e) * dt, gap - hitAt + 0.5);
         e.x += (foe.x - e.x) / gap * s; e.y += (foe.y - e.y) / gap * s; e.walk += s * 0.25;
       }
       if (!d.fly) for (const f of S.fires || []) if (f.k === 'dinding' && Math.abs(e.x - f.x) <= f.r && y0 <= f.y - 8 && e.y > f.y - 8) e.y = f.y - 8; // tertahan Ice Wall
-      if (e.type === 'raja' && e.y > TOP && (e.summon -= dt) <= 0) {
-        e.summon = 6;
-        for (const s of [-1, 1]) spawn(S, 'lendir', clamp(e.x + s * 42, LEFT + 20, RIGHT - 20), e.y + 14);
-        for (const o of live) if (o.hp > 0 && dist(o, e) < 130) addEffect(o, d.rally);
-      }
+      if (d.boss && e.y > TOP && !stunned(e) && (e.summon -= dt) <= 0) e.summon = BOSS[d.act](S, e, d) === false ? 0.5 : d.every; // tidak ada sasaran: coba lagi sebentar lagi
       if (e.cool <= 0 && !stunned(e)) {
         if (d.range) { // pelempar juga menembak siapa pun yang terjangkau sambil lewat
           const h = foe && gap <= d.range + 2 ? foe : best(units(S).filter(h => exposed(h) && dist(h, e) < d.range), h => -dist(h, e));
-          if (h) { e.cool = 1 / d.aspd; S.shots.push({ k: 'batu', x: e.x, y: e.y - 8, to: h.id, tx: h.x, ty: h.y, a: attack(e, d.dmg), v: 200, foe: true }); }
-        } else if (foe && gap <= hitAt + 4) { e.cool = 1 / d.aspd; e.bite = 0.2; hit(S, foe, attack(e, d.dmg)); }
+          if (h) { e.cool = 1 / d.aspd; S.shots.push({ k: 'batu', x: e.x, y: e.y - 8, to: h.id, tx: h.x, ty: h.y, a: attack(e, d.dmg * (e.pow || 1)), v: 200, foe: true }); }
+        } else if (foe && gap <= hitAt + 4) { e.cool = 1 / d.aspd; e.bite = 0.2; hit(S, foe, attack(e, d.dmg * (e.pow || 1))); }
       }
       e.bite = Math.max(0, (e.bite || 0) - dt);
       if (e.y >= GATE) {
@@ -1014,7 +1051,7 @@
     }
   }
 
-  const Sim = { LEFT, RIGHT, TOP, H, GATE, MAX_HEROES, MAX_SKILLS, POINT, COST, GATE_HP, gateCost, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, price, NO_GOLD, KITS, regen, summon, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, WAVE_TIME, SHOP_EVERY, Buffs, buffPool, buyBuff, closeShop, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
+  const Sim = { LEFT, RIGHT, TOP, H, GATE, MAX_HEROES, MAX_SKILLS, POINT, COST, GATE_HP, gateCost, HEROES, ENEMIES, WAVES, create, step, buy, chooseSub, subsOf, subTaken, classFull, learn, blocked, price, NO_GOLD, KITS, regen, summon, skillStatus, tree, def, pullMax, skillCount, plus, sell, movePost, startWave, postOk, sellValue, spawn, refresh, pulledBy, limit, engageAt, postTop, postAt, WAVE_TIME, ZONE_Y, RUSH, isBossWave, bossAlive, dmgScale, SHOP_EVERY, Buffs, buffPool, buyBuff, closeShop, freeSlots, isRange, SLOTS, MELEE_END, mult, addEffect, isBuff, hit, attack };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim;
   else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);

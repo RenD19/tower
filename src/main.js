@@ -250,7 +250,7 @@
   }
   const reachText = (t, d = HEROES[t]) => d.range ? 'attack range ' + Math.round(d.range) : HEROES[t].advance === Infinity ? 'engages at ' + HEROES[t].engage : 'advance limit ' + HEROES[t].advance;
   function hud() {
-    put('base', Math.ceil(S.base)); $('base').classList.toggle('low', S.base < Sim.GATE_HP * .25); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('timer', S.wave && choosing() ? 'On hold' : S.next > 0 ? `Next ${Math.ceil(S.next)}s` : 'Wave'); $('timer').classList.toggle('soon', S.next > 0 && S.next <= 5); put('speed', speed + 'x');
+    put('base', Math.ceil(S.base)); $('base').classList.toggle('low', S.base < Sim.GATE_HP * .25); put('gold', S.gold); put('wave', S.wave + '/' + WAVES.length); put('timer', S.wave && choosing() ? 'On hold' : S.hold && Sim.bossAlive(S) ? 'Boss' : S.next > 0 ? `Next ${Math.ceil(S.next)}s` : 'Wave'); $('timer').classList.toggle('soon', S.hold > 0 || S.next > 0 && S.next <= 5); put('speed', speed + 'x');
     const h = hero(), prep = S.phase === 'prep'; tally();
     $('detail').hidden = !h || !!ui.place; $('cards').hidden = !$('detail').hidden;
     if (h) {
@@ -271,7 +271,7 @@
     else if (!hint && prep) {
       const n = {}; for (const [t, k] of WAVES[S.wave]) n[t] = (n[t] || 0) + k;
       if (!S.heroes.length && S.gold >= Sim.COST) hint = `Pick a class below to deploy your first character. Each costs ${Sim.COST} gold.`;
-      else hint = 'Next: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + `. Team ${S.heroes.length}/${Sim.MAX_HEROES}.` + (S.heroes.length && !S.wave ? ` After this, a new wave enters every ${Sim.WAVE_TIME}s.` : '') + (S.heroes.some(h => !h.sub) ? ' Tap a character marked ? to pick its subclass.' : S.heroes.length ? ' Drag a character to move its post.' : '');
+      else hint = 'Next: ' + Object.entries(n).map(([t, k]) => `${k} ${ENEMIES[t].name}`).join(', ') + `. Team ${S.heroes.length}/${Sim.MAX_HEROES}.` + (S.heroes.length && !S.wave ? ` After this, a new wave enters every ${Sim.WAVE_TIME}s, except after a boss: it has to fall first.` : '') + (S.heroes.some(h => !h.sub) ? ' Tap a character marked ? to pick its subclass.' : S.heroes.length ? ' Drag a character to move its post.' : '');
     }
     put('hint', hint);
   }

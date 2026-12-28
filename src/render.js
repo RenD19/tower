@@ -131,6 +131,25 @@ const Render = (() => {
     },
     lendir(e) { blob(e, 10, '#b23a86', '#d569ab'); },
     raja(e) { blob(e, 25, '#8c2470', '#c0519f'); poly([[-14, -40], [-17, -56], [-8, -48], [0, -60], [8, -48], [17, -56], [14, -40]], '#ffd35c', 2.2); },
+    kaisar(e) { blob(e, 32, '#5a1c78', '#9a4fc0'); poly([[-20, -52], [-25, -72], [-13, -62], [-8, -76], [0, -64], [8, -76], [13, -62], [25, -72], [20, -52]], '#ffd35c', 2.4); dot(0, -57, 4, null, '#ff5fa8', 1.6); },
+    panglima(e) {
+      c.save(); c.scale(1.55, 1.55); SPRITES.raksasa(e); c.restore();
+      poly([[-14, -46], [-28, -66], [-4, -52]], '#ffd35c', 2.2); poly([[14, -46], [28, -66], [4, -52]], '#ffd35c', 2.2); box(-15, -53, 30, 10, 4, '#b8341a', 2);
+    },
+    ratu(e, sw, t) {
+      const y = (-22 + Math.sin(t * 4 + e.id) * 2) * 1.9;
+      c.save(); c.scale(1.9, 1.9); SPRITES.kelelawar(e, sw, t); c.restore();
+      poly([[-9, y - 14], [-12, y - 28], [-5, y - 21], [0, y - 31], [5, y - 21], [12, y - 28], [9, y - 14]], '#ffd35c', 2);
+    },
+    pengepung(e) {
+      stroke([[-15, -8], [-19, -56]], LINE, 6); stroke([[-15, -8], [-19, -56]], '#8a5a30', 3); poly([[-19, -56], [-41, -49], [-19, -39]], '#ffd35c', 2);
+      c.save(); c.scale(1.95, 1.95); SPRITES.pelempar(e); c.restore();
+    },
+    alfa(e) {
+      c.save(); c.scale(2.05, 2.05);
+      for (let i = 0; i < 7; i++) { const a = Math.PI * (1.02 + i * .16); poly([[Math.cos(a - .3) * 8, -13 + Math.sin(a - .3) * 8], [Math.cos(a) * 16, -13 + Math.sin(a) * 15], [Math.cos(a + .3) * 8, -13 + Math.sin(a + .3) * 8]], '#ff8a3c', 1.2); }
+      SPRITES.pelari(e); c.restore();
+    },
     pelari(e) {
       const s = Math.sin(e.walk) * 5;
       stroke([[-2, -6], [-4 + s, 0]], LINE, 3); stroke([[2, -6], [4 - s, 0]], LINE, 3);
@@ -347,11 +366,11 @@ const Render = (() => {
       bar(o.x, top, 30, o.hp / o.maxHp, o.hp < o.maxHp * .35 ? '#ff6a3d' : '#7ff06a');
       const n = Sim.skillCount(o); if (n || !o.sub) label(o.sub ? n : '?', o.x + 25, top + 7, o.sub ? 14 : 19, '#ffd35c'); pies(o, top); // jumlah level skill, atau ? kalau belum memilih sub class
     } else {
-      const top = o.y - (o.type === 'raja' ? 82 : r * 2 + 19);
+      const top = o.y - (ENEMIES[o.type].tall || r * 2 + 19);
       if (o.hp < o.maxHp) bar(o.x, top, Math.max(18, r * 2), o.hp / o.maxHp, '#ff5fa8');
       if (o.held) label('!', o.x + r + 6, top + 8, 18, '#ff8a3c'); // sedang tertarik ke karakter
     }
-    const top = o.y - (hero ? (o.type === 'penyihir' ? 64 : 52) : (o.type === 'raja' ? 82 : r * 2 + 19));
+    const top = o.y - (hero ? (o.type === 'penyihir' ? 64 : 52) : (ENEMIES[o.type].tall || r * 2 + 19));
     [...new Map((o.fx || []).map(f => [(/^(atk|aspd|taken)$/.test(f.k) ? f.k : 'lain') + Sim.isBuff(f), f])).values()].forEach((f, i, all) => // satu ikon per jenis
       icon(o.x + (i - (all.length - 1) / 2) * 17, top - 11, f.k, Sim.isBuff(f)));
   }

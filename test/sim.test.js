@@ -83,7 +83,7 @@ test('Simpanan lama memakai HP kelas yang baru', () => {
 });
 test('Fighter menunggu sampai musuh melewati garisnya, lalu mengejar HP terbesar', () => {
   const { S, h } = arena('pemburu', 180, 500), y = Sim.engageAt('pemburu');
-  Sim.spawn(S, 'raksasa', 60, y - 40); const e = S.enemies[0]; run(S, 1.5); assert.ok(e.y < y); assert.equal(h.y, 500); assert.equal(h.x, 180);
+  Sim.spawn(S, 'raksasa', 60, y - 40); const e = S.enemies[0]; e.near = true; run(S, 1.5); assert.ok(e.y < y); assert.equal(h.y, 500); assert.equal(h.x, 180);
   Sim.spawn(S, 'lendir', 300, y + 40); run(S, 0.2); assert.equal(S.enemies.find(o => o.id === h.target).type, 'lendir'); // hanya yang sudah lewat garis
   run(S, 4); assert.ok(e.y >= y); assert.equal(h.target, e.id); run(S, 3); assert.ok(h.x < 180 && h.y < 400);
 });
@@ -199,15 +199,15 @@ test('Simpanan versi 7: yang belum mulai memakai awal baru, yang sudah berjalan 
   Sim.refresh(b); assert.deepEqual([b.heroes.length, b.gold, b.heroes[0].spent, b.heroes[1].spent], [2, 20, 0, Sim.COST]);
 });
 // ---- Hitungan mundur gelombang ----
-test('Gelombang berikutnya masuk sendiri setelah 20 detik dan musuh lama tetap ada', () => {
+test('Gelombang berikutnya masuk sendiri setelah 30 detik dan musuh lama tetap ada', () => {
   const S = Sim.create(1); S.base = 1e9; run(S, 30); assert.equal(S.wave, 0); // gelombang 1 menunggu tombol
-  Sim.startWave(S); run(S, 19.9); assert.equal(S.wave, 1); assert.equal(S.queue.length, 0); const n = S.enemies.length, gold = S.gold; assert.ok(n > 0);
-  run(S, 0.2); assert.equal(S.wave, 2); assert.equal(S.gold, gold + 70); assert.ok(S.enemies.length >= n); near(S.next, 20, 0.2);
-  assert.equal(Sim.startWave(S), false); const shut = () => Sim.closeShop(S); run(S, 160, shut); assert.equal(S.wave, 10); assert.ok(S.next > 0); run(S, 420, shut); assert.equal(S.wave, 30); assert.equal(S.next, 0); // S.next 0: wave terakhir
+  Sim.startWave(S); run(S, 29.9); assert.equal(S.wave, 1); assert.equal(S.queue.length, 0); const n = S.enemies.length, gold = S.gold; assert.ok(n > 0);
+  run(S, 0.2); assert.equal(S.wave, 2); assert.equal(S.gold, gold + 70); assert.ok(S.enemies.length >= n); near(S.next, 30, 0.2);
+  assert.equal(Sim.startWave(S), false); const shut = () => Sim.closeShop(S); const slay = () => { shut(); S.enemies = S.enemies.filter(e => !Sim.ENEMIES[e.type].boss); }; run(S, 30 * 8, slay); assert.equal(S.wave, 9); assert.ok(S.next > 0); run(S, 30 * 21, slay); assert.equal(S.wave, 30); assert.equal(S.next, 0); // S.next 0: wave terakhir
 });
 test('Lapangan bersih lebih cepat: jeda dengan hitungan tetap berjalan, hadiah hanya sekali', () => {
   const S = Sim.create(1); Sim.startWave(S); run(S, 2); S.queue = []; S.enemies = []; const gold = S.gold; run(S, 1); assert.equal(S.phase, 'prep'); assert.equal(S.gold, gold + 70);
-  run(S, 16.9); assert.equal(S.wave, 1); run(S, 0.3); assert.equal(S.wave, 2); assert.equal(S.phase, 'wave'); assert.equal(S.gold, gold + 70);
+  run(S, 26.9); assert.equal(S.wave, 1); run(S, 0.3); assert.equal(S.wave, 2); assert.equal(S.phase, 'wave'); assert.equal(S.gold, gold + 70);
 });
 // ---- HP gate ----
 const down = (type = 'ksatria') => { const o = arena(type); o.h.ko = 1; o.h.hp = 0; return o; };
@@ -460,7 +460,7 @@ const { BUFFS, elementsOf, elementOf } = Sim.Buffs;
 const team = (...subs) => { const S = Sim.create(3); S.gold = 1e6; const xs = { m: 100, r: 0 }; for (const s of subs) { const t = typeOf(s), at = Sim.isRange(t) ? Sim.SLOTS[xs.r++] : { x: xs.m += 90, y: 425 }; Sim.chooseSub(S, Sim.buy(S, t, at.x, at.y).id, s); } return S; };
 test('Toko buff: terbuka setelah wave 7, 14, 21, 28, dan permainan berhenti sampai ditutup', () => {
   const S = team('warrior'); S.base = 1e9; Sim.startWave(S); const seen = [];
-  for (let i = 0; i < 60 * 600; i++) { Sim.step(S, 1 / 60); S.enemies = []; if (S.shop) { const t = S.t; seen.push(S.shop.wave); run(S, 1); assert.equal(S.t, t); assert.equal(new Set(S.shop.list).size, 3); Sim.closeShop(S); } }
+  for (let i = 0; i < 60 * 900; i++) { Sim.step(S, 1 / 60); S.enemies = []; if (S.shop) { const t = S.t; seen.push(S.shop.wave); run(S, 1); assert.equal(S.t, t); assert.equal(new Set(S.shop.list).size, 3); Sim.closeShop(S); } }
   assert.deepEqual(seen, [7, 14, 21, 28]);
 });
 test('Toko buff: pilihan mengikuti elemen tim, dibayar emas, dan yang sudah dimiliki tidak muncul lagi', () => {
@@ -490,6 +490,31 @@ test('Buff toko tambahan bekerja', () => {
   o = buffed('lich', 'drums', 'harmony'); strike(o.S, o.h, o.e[0]); near(lostHp(o.e[0]), 135, 1); o = buffed('lich', 'titan'); o.e[0].type = 'raksasa'; strike(o.S, o.h, o.e[0]); near(lostHp(o.e[0]), 150, 1);
   const S = team('warrior'), h = S.heroes[0], was = h.maxHp; S.shop = { wave: 7, price: 0, list: ['core', 'medic'], sold: [] }; Sim.buyBuff(S, 'core'); near(h.maxHp, was * 1.3, 1); Sim.buyBuff(S, 'medic'); assert.equal(Sim.gateCost(h, S), 0.5);
   Sim.chooseSub(S, Sim.buy(S, 'pemanah', Sim.SLOTS[0].x, Sim.SLOTS[0].y).id, 'ranger'); near(S.heroes[1].maxHp, Sim.def(S.heroes[1]).hp * 1.3, 1);
+});
+test('Checkpoint: gelombang berikutnya menunggu boss kalah', () => {
+  assert.deepEqual(Sim.WAVES.map((_, i) => i + 1).filter(Sim.isBossWave), [5, 10, 15, 20, 25, 30]);
+  const go = () => { const S = Sim.create(1); S.base = 1e9; S.wave = 4; Sim.startWave(S); return S; }, only = S => { S.enemies = S.enemies.filter(e => Sim.ENEMIES[e.type].boss); for (const e of S.enemies) e.fx = [{ k: 'root', v: -1, t: 9 }]; };
+  let S = go(); run(S, 90, () => only(S)); assert.equal(S.wave, 5); assert.equal(S.enemies.length, 1); S.enemies = []; run(S, 4.8); assert.equal(S.wave, 5); run(S, 0.4); assert.equal(S.wave, 6); // boss kalah: jeda 5 detik
+  S = go(); run(S, 10, () => only(S)); S.enemies = []; S.queue = []; run(S, 19.8); assert.equal(S.wave, 5); run(S, 0.4); assert.equal(S.wave, 6); // kalah lebih cepat: tetap 30 detik sejak gelombang mulai
+});
+test('Musuh berlari sampai masuk daerah serang, lalu bergerak normal', () => {
+  const S = Sim.create(1); S.phase = 'wave'; S.queue = [{ type: 'lendir', at: 1e9 }]; Sim.spawn(S, 'lendir', 255, -150); const e = S.enemies[0], v = Sim.ENEMIES.lendir.speed;
+  run(S, 1); near(e.y, -150 + v * Sim.RUSH, 0.5); e.y = Sim.ZONE_Y; const y = e.y; run(S, 1); near(e.y, y + v, 0.5);
+  const o = arena('pemburu', 255, 0); Sim.spawn(o.S, 'lendir', 255, -140); const f = o.S.enemies[0]; run(o.S, 2.5); assert.ok(f.near && f.y < Sim.ZONE_Y); // terjangkau karakter yang berdiri jauh di depan
+});
+test('Dmg musuh rendah di awal dan naik tiap gelombang', () => {
+  assert.ok(Sim.dmgScale(1) < 0.6 && Sim.dmgScale(10) > 1 && Sim.dmgScale(30) > 3);
+  const taken = wave => { const { S, h } = arena('ksatria', 255, 425); S.wave = wave; h.hp = h.maxHp = 1e6; Sim.spawn(S, 'lendir', 255, 400); S.enemies[0].hp = 1e9; run(S, 20); return h.tally.taken; }; const r = taken(20) / taken(1); assert.ok(r > 2.5 && r < 4.5, r);
+});
+test('Tiap boss memakai kemampuannya, dan Slime Emperor pecah menjadi dua Slime King', () => {
+  const fight = (type, x = 255, y = 330) => { const { S, h } = arena('ksatria', 255, 425); Sim.buy(S, 'pemanah', 90, 575); for (const u of S.heroes) u.hp = u.maxHp = 1e6; Sim.spawn(S, type, x, y); S.enemies[0].hp = S.enemies[0].maxHp = 1e8; return { S, h, r: S.heroes[1] }; };
+  const ever = (o, f) => { let ok = false; run(o.S, 12, () => { ok = ok || f(o); }); return ok; }, fxHas = (u, k, good) => (u.fx || []).some(f => f.k === k && Sim.isBuff(f) === good), kind = (S, t) => S.enemies.filter(e => e.type === t).length;
+  assert.ok(ever(fight('panglima', 255, 400), o => fxHas(o.h, 'stun', false)));
+  assert.ok(ever(fight('ratu'), o => kind(o.S, 'kelelawar') >= 1 && fxHas(o.h, 'aspd', false)));
+  assert.ok(ever(fight('pengepung'), o => o.S.shots.filter(s => s.k === 'batu').length >= 2));
+  assert.ok(ever(fight('alfa'), o => kind(o.S, 'pelari') >= 1 && fxHas(o.S.enemies[0], 'speed', true)));
+  const o = fight('kaisar'); assert.ok(ever(o, o => kind(o.S, 'lendir') >= 1)); o.S.enemies[0].hp = 1; o.S.enemies[0].maxHp = 1000; Sim.hit(o.S, o.S.enemies[0], { dmg: 99, crit: 0, critDmg: 1, by: o.h.id, magic: true });
+  Sim.step(o.S, 1 / 60); const kings = o.S.enemies.filter(e => e.type === 'raja'); assert.equal(kings.length, 2); assert.equal(kings[0].maxHp, 400); assert.equal(kind(o.S, 'kaisar'), 0);
 });
 test('Keseimbangan: campuran menang, dua karakter saja kalah', () => {
   const mix = [1, 2, 3].map(s => play(['ksatria', 'pemanah', 'penyihir', 'pemburu'], s).phase);

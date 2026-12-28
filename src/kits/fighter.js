@@ -180,7 +180,7 @@
         swing(S, h, foe) {
           const { L, k } = T.of(h);
           if (k.edge > 0) blades(S, h, 1);
-          if (L.ULT) { const e = T.around(S, h, 120).find(e => e.type !== 'raja' && e.hp < e.maxHp * 0.15); if (e) { T.fx(S, { k: 'smite', x: e.x, y: e.y, col: '#8ff0dc' }); T.slay(S, h, e); } }
+          if (L.ULT) { const e = T.around(S, h, 120).find(e => !T.def(e).boss && e.hp < e.maxHp * 0.15); if (e) { T.fx(S, { k: 'smite', x: e.x, y: e.y, col: '#8ff0dc' }); T.slay(S, h, e); } }
           if (L.D4 && h.hp > h.maxHp * 0.5 && T.mine(S, h, 'arwah') <= n.wraithMax - 2) {
             T.pay(S, h, 0.1); wraith(S, h, foe, -16); wraith(S, h, foe, 16); T.shield(h, h.maxHp * 0.2, 8); T.popup(S, h, 'D4');
           }

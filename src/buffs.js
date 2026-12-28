@@ -61,7 +61,7 @@
     harmony: { name: 'Elemental Harmony', text: `All allies deal ${p(N.harmony)} more dmg for each different element on the team.` },
     drums: { name: 'War Drums', text: `All allies deal ${p(N.drums)} more dmg.` },
     core: { name: 'Vital Core', text: `All characters gain ${p(N.core)} Max HP.` },
-    titan: { name: 'Giant Slayer', text: `Brutes and the Slime King take ${p(N.titan)} more dmg.` },
+    titan: { name: 'Giant Slayer', text: `Bosses and Brutes take ${p(N.titan)} more dmg.` },
     medic: { name: 'Field Medic', text: `Reviving a character costs ${p(N.medic)} less gate HP.` },
     repair: { name: 'Gate Repair', again: true, text: `Restore ${p(N.repair)} of the gate's HP right now. Can appear again.` },
   });
