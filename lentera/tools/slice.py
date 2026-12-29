@@ -67,6 +67,14 @@ def sprite(img, mask, p):
     ys, xs = np.where(out[..., 3]); return Image.fromarray(out[ys.min():ys.max() + 1, xs.min():xs.max() + 1], 'RGBA')
 
 
+VIOLET = 'gelap p_gema p_panen fokus1 fokus2 bulan1 bulan2 surya1 surya2 wabah1 wabah2'.split()
+
+
+def despill(im):
+    """Membuang sisa latar magenta yang tercampur di celah dan tepi gambar yang warnanya bukan ungu."""
+    a = np.array(im); r, g, b = (a[..., i].astype(int) for i in range(3)); a[(np.minimum(r, b) - g > 80) & (abs(r - b) < 90) & (np.maximum(r, b) > 165), 3] = 0; return Image.fromarray(a, 'RGBA')
+
+
 def sheet(path, cols, rows, names):
     img = np.array(Image.open(path).convert('RGB')).astype(int); h, w, _ = img.shape
     bg = np.median(np.concatenate([img[:4].reshape(-1, 3), img[-4:].reshape(-1, 3)]), axis=0); dist = np.abs(img - bg).sum(2)
@@ -76,11 +84,19 @@ def sheet(path, cols, rows, names):
     cell = np.full(n + 1, -1)
     for i, (y, x) in enumerate(com, 1):
         if size[i] > 12: cell[i] = min(rows - 1, int(y / h * rows)) * cols + min(cols - 1, int(x / w * cols))
+    fx = 'vfx' in path
+    if fx:  # serpihan yang melewati batas sel ikut gambar besar terdekat
+        box = ndimage.find_objects(lab); gap = lambda a, b: max(0, a[1].start - b[1].stop, b[1].start - a[1].stop) + max(0, a[0].start - b[0].stop, b[0].start - a[0].stop); main = {}
+        for i in range(1, n + 1):
+            if cell[i] >= 0 and size[i] > size[main.get(cell[i], 0)] * (cell[i] in main): main[cell[i]] = i
+        for i in range(1, n + 1):
+            c = cell[i]
+            if c >= 0 and main[c] != i and size[i] < size[main[c]] * .2: cell[i] = min([c] + [d for d in (c - 1, c + 1) if d in main and d // cols == c // cols], key=lambda d: gap(box[i - 1], box[main[d] - 1]))
     out = {}
     for k, name in enumerate(names):
         m = cell[lab] == k
         if not m.any(): raise SystemExit(f'{path}: sel {k + 1} ({name}) kosong')
-        out[name] = sprite(img, m, p)
+        s = sprite(img, m, p); out[name] = despill(s) if (fx or '5-status' in path) and name not in VIOLET else s
     print(os.path.basename(path), 'piksel besar', round(p, 2), {k: v.size for k, v in out.items()}); return out
 
 

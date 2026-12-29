@@ -9,7 +9,7 @@
   const pct = v => (v * 100).toFixed(v < .1 ? 1 : 0).replace('.', ',').replace(',0', '') + '%';
   const span = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} jam ${m} mnt` : m ? `${m} mnt` : `${s} dtk`; };
   const ic = (n, col) => `<img src="${Sprites.icon(n, col)}" alt="${D.RES[n] || ''}">`;
-  const sic = k => ic(k.pas && Sprites.has('p_' + k.id) ? 'p_' + k.id : k.art || k.icon, k.col), el = e => `<span class="tag">${ic(Sprites.has(e) ? e : D.ELEM[e].icon, D.ELEM[e].col)}${D.ELEM[e].name}</span>`;
+  const own = k => k.pas ? 'p_' + k.id : k.id + 2, sic = k => ic(Sprites.has(own(k)) ? own(k) : k.art || k.icon, k.col), el = e => `<span class="tag">${ic(Sprites.has(e) ? e : D.ELEM[e].icon, D.ELEM[e].col)}${D.ELEM[e].name}</span>`;
   const resList = r => '<div class="res">' + Object.keys(r).filter(k => D.RES[k] && k !== 'items' && r[k] >= 1).map(k => `<span>${ic(k)}${fmt(r[k])}</span>`).join('') + '</div>';
   const cost = c => '<span class="stack">' + Object.keys(c).filter(k => c[k]).map(k => `<span class="cost ${S.res[k] < c[k] ? 'short' : ''}">${ic(k)}${fmt(c[k])}</span>`).join('') + '</span>';
   const act = (d, v, label, o = '') => `<button data-do="${d}" data-v="${v}" ${o}>${label}</button>`;
