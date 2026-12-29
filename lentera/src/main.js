@@ -216,5 +216,6 @@
     Scene.init($('field')); S = read(); if (S) { if (app && app.awake) app.awake(S.opt.awake); backToStage(); render(); back(); } else choose();
     requestAnimationFrame(tick);
   });
+  if (location.protocol.startsWith('http') && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // versi web: bisa dibuka tanpa internet
   window.Lentera = { get S() { return S; }, get B() { return B; }, set speed(v) { speed = v; } }; // untuk pengujian
 })();

@@ -11,6 +11,7 @@ Buka `index.html` di browser, tanpa langkah build.
 | `src/battle.js` | Pertarungan otomatis |
 | `src/sprites.js`, `src/scene.js` | Gambar dan lapangan top-down |
 | `src/art.js` | Dibuat otomatis dari lembar aset oleh `tools/slice.py` |
+| `sw.js`, `manifest.json` | Versi web tetap jalan offline dan bisa dipasang ke layar utama |
 | `src/main.js` | Tampilan dan tombol |
 
 AFK dihitung dari selisih jam perangkat sejak terakhir dibuka, jadi tidak butuh server. Batasnya 8 jam, naik 1 jam per tingkat Tenda sampai 24 jam. Mengubah jam HP ikut mengubah hasilnya.
