@@ -1,0 +1,104 @@
+"""Memotong lembar aset berlatar magenta menjadi sprite piksel asli, lalu menulis src/art.js.
+
+Gambar dari AI memakai "piksel besar" yang ukurannya tidak tepat sama. Untuk tiap sprite, garis potong dicari
+mengikuti tepi piksel itu, lalu tiap kotak diambil satu warna. Hasilnya tajam di ukuran berapa pun.
+
+    python3 tools/slice.py            memproses semua lembar yang ada di folder aset
+"""
+import base64, io, json, os, sys
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+SRC = sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/aset-asli'
+SHEETS = {
+    '1-karakter.png': (4, 4, 'warrior duelist berserker conqueror knight paladin guardian mage sorcerer archmage destroyer sage arcanist dominator cart summon'.split()),
+    '2-monster.png': (5, 4, 'slime jamur babi kelelawar kaktus kadal mata hantu tengkorak golem kucing katak burung kura rubah kunang serigala naga rimba nagaroh'.split()),
+    '3-ikon.png': (8, 6, ('sword swirl heart shield wind moon axe flame ice bolt drop star leaf skull golem hammer sun cross quake spirit flask meteor dragon kiri '
+                          'helm zirah sepatu cincin gold gem ticket wood stone ore ess egg exp gear tent cart map paw book tower cog check lock list').split()),
+}
+
+
+def pitch(img):
+    """Lebar rata-rata satu piksel besar, dari pengulangan tepi di seluruh lembar."""
+    out = []
+    for ax in (1, 0):
+        v = np.abs(np.diff(img, axis=ax)).sum(2).sum(1 - ax).astype(float)
+        v -= v.mean(); n = np.arange(len(v)); ps = np.arange(3.5, 12, .02)
+        out.append(ps[np.argmax([abs((v * np.exp(-2j * np.pi * n / p)).sum()) for p in ps])])
+    return float(np.mean(out))
+
+
+def cuts(edge, p):
+    """Garis potong dengan jarak sekitar p yang jatuh di tepi terkuat."""
+    n = len(edge); lo, hi = max(2, int(np.floor(p * .72))), int(np.ceil(p * 1.3)); e = edge / (edge.mean() + 1e-9)
+    best = np.full(n, -1e18); prev = np.full(n, -1); best[:hi] = 0
+    for i in range(lo, n):
+        for d in range(lo, hi + 1):
+            if i >= d:
+                s = best[i - d] + min(e[i], 4) - .55 * ((d - p) / 1.0) ** 2
+                if s > best[i]: best[i], prev[i] = s, i - d
+    i = n - 1 - int(np.argmax(best[::-1][:hi])); out = [i]
+    while prev[i] >= 0: i = prev[i]; out.append(i)
+    return out[::-1]
+
+
+def sprite(img, mask, p):
+    ys, xs = np.where(mask); pad = int(p) + 1
+    y0, y1, x0, x1 = max(0, ys.min() - pad), ys.max() + pad, max(0, xs.min() - pad), xs.max() + pad
+    c, m = img[y0:y1, x0:x1], mask[y0:y1, x0:x1]; key = np.where(m[..., None], c, 0)
+    gx = np.r_[0, np.abs(np.diff(key, axis=1)).sum(2).sum(0)]; gy = np.r_[0, np.abs(np.diff(key, axis=0)).sum(2).sum(1)]
+    cx, cy = cuts(gx.astype(float), p), cuts(gy.astype(float), p); out = np.zeros((len(cy) - 1, len(cx) - 1, 4), np.uint8)
+    for j in range(len(cy) - 1):
+        for i in range(len(cx) - 1):
+            b, bm = c[cy[j]:cy[j + 1], cx[i]:cx[i + 1]], m[cy[j]:cy[j + 1], cx[i]:cx[i + 1]]
+            if bm.mean() < .5: continue
+            q = b[1:-1, 1:-1][bm[1:-1, 1:-1]] if min(b.shape[:2]) > 3 and bm[1:-1, 1:-1].any() else b[bm]
+            out[j, i, :3] = np.median(q, axis=0); out[j, i, 3] = 255
+    ys, xs = np.where(out[..., 3]); return Image.fromarray(out[ys.min():ys.max() + 1, xs.min():xs.max() + 1], 'RGBA')
+
+
+def sheet(path, cols, rows, names):
+    img = np.array(Image.open(path).convert('RGB')).astype(int); h, w, _ = img.shape
+    bg = np.median(np.concatenate([img[:4].reshape(-1, 3), img[-4:].reshape(-1, 3)]), axis=0); dist = np.abs(img - bg).sum(2)
+    # Magenta yang tersambung ke tepi lembar adalah latar; di dalam sprite hanya magenta murni yang dibuang, supaya warna ungu aman.
+    near, _ = ndimage.label(dist < 170); edge = np.unique(np.r_[near[0], near[-1], near[:, 0], near[:, -1]]); fg = ~(np.isin(near, edge[edge > 0]) | (dist < 45))
+    p = pitch(img); lab, n = ndimage.label(fg, np.ones((3, 3))); size = np.bincount(lab.ravel()); com = ndimage.center_of_mass(fg, lab, range(1, n + 1))
+    cell = np.full(n + 1, -1)
+    for i, (y, x) in enumerate(com, 1):
+        if size[i] > 12: cell[i] = min(rows - 1, int(y / h * rows)) * cols + min(cols - 1, int(x / w * cols))
+    out = {}
+    for k, name in enumerate(names):
+        m = cell[lab] == k
+        if not m.any(): raise SystemExit(f'{path}: sel {k + 1} ({name}) kosong')
+        out[name] = sprite(img, m, p)
+    print(os.path.basename(path), 'piksel besar', round(p, 2), {k: v.size for k, v in out.items()}); return out
+
+
+def pack(sprites):
+    """Menata sprite dalam baris dan mengembalikan gambar serta letak tiap sprite."""
+    x = y = row = 0; pos = {}; W = 512
+    for k, s in sorted(sprites.items(), key=lambda t: -t[1].height):
+        if x + s.width > W: x, y, row = 0, y + row + 1, 0
+        pos[k] = [x, y, s.width, s.height]; x += s.width + 1; row = max(row, s.height)
+    im = Image.new('RGBA', (W, y + row)); [im.paste(s, tuple(pos[k][:2])) for k, s in sprites.items()]; return im, pos
+
+
+def uri(im, **kw):
+    b = io.BytesIO(); im.save(b, 'PNG', optimize=True); return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
+
+
+art = {}
+for i, (f, (c, r, names)) in enumerate(SHEETS.items()):
+    path = os.path.join(SRC, f)
+    if not os.path.exists(path): continue
+    im, pos = pack(sheet(path, c, r, names)); im = im.quantize(255, method=Image.Quantize.FASTOCTREE, dither=0); im.save(os.path.join(ROOT, 'art', f)); art[['hero', 'foe', 'icon'][i]] = {'src': uri(im), 'pos': pos}
+bg = os.path.join(SRC, '4-latar.png')
+if os.path.exists(bg):
+    im = Image.open(bg).convert('RGB'); w, h = im.size; out = []
+    for k in range(8):
+        x, y = k % 2 * w / 2, k // 2 * h / 4; e = 4; out.append(im.crop((round(x) + e, round(y) + e, round(x + w / 2) - e, round(y + h / 4) - e)).resize((340, 256), Image.BOX))
+    s = Image.new('RGB', (680, 1024)); [s.paste(o, (k % 2 * 340, k // 2 * 256)) for k, o in enumerate(out)]; s = s.quantize(255, dither=0); s.save(os.path.join(ROOT, 'art', '4-latar.png')); art['bg'] = {'src': uri(s)}
+open(os.path.join(ROOT, 'src', 'art.js'), 'w').write('// Dibuat oleh tools/slice.py dari lembar aset. Jangan diubah langsung.\nconst Art = ' + json.dumps(art) + ';\n')
+print('src/art.js', os.path.getsize(os.path.join(ROOT, 'src', 'art.js')) // 1024, 'KB')

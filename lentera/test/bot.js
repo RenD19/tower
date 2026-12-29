@@ -1,0 +1,38 @@
+// Pemain simulasi: 4 sesi per hari, masing-masing 12 menit aktif. Menunjukkan tempo progres tiap kelas.
+const G = require('../src/game.js'), B = require('../src/battle.js'), D = require('../src/data.js');
+const seed = s => () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+function spend(S, now) {
+  let go = true; while (G.takeGuide(S)); for (const m of D.DAILY) G.takeDaily(S, m.id);
+  const c = G.classChoices(S); if (c.up.length && S.level >= c.need) G.setClass(S, S.plan.find(x => c.up.includes(x)));
+  while (S.res.ticket >= 1 || S.res.gem >= 700) if (!G.pull(S, 1)) break;
+  G.autoSkills(S); if (S.level >= D.PET_LEVEL && S.res.egg) G.hatch(S, S.res.egg); if (Object.keys(S.pets).length) S.pet = Object.keys(S.pets).sort((a, b) => D.PETS[b].r - D.PETS[a].r)[0];
+  G.equipBest(S); G.meltAll(S);
+  while (go) { go = false; for (const k of ['cart', 'tent']) if (G.build(S, k, now)) go = true;
+    const k = Object.keys(S.gearLv).sort((a, b) => S.gearLv[a] - S.gearLv[b])[0]; if (G.upGear(S, k)) go = true;
+    const i = [0, 1, 2, 3, 4].filter(i => i < G.openSlots(S)).sort((a, b) => S.slotLv[a] - S.slotLv[b])[0]; if (G.upSlot(S, i)) go = true; }
+}
+function fight(S, mode) { const b = B.start(S, mode); let kills = 0; while (b.phase !== 'won' && b.phase !== 'lost') { B.step(b, 1 / 20); for (const e of b.ev) if (e.e === 'kill' && mode.type === 'stage') { G.onKill(S, b.n, e.boss); kills++; } b.ev.length = 0; } return b; }
+function run(plan, days, sd = 7, log = true) {
+  G.setRng(seed(sd)); B.setRng(seed(sd + 1)); let now = new Date(2027, 0, 1, 7).getTime(); const S = G.create(plan[0], now); S.plan = plan; const marks = [];
+  for (let d = 1; d <= days; d++) for (let s = 0; s < 4; s++) {
+    G.newDay(S, now); G.claim(S, now); spend(S, now); let left = 720;
+    for (const k in D.TRIALS) if (S.level >= D.TRIALS[k].level) while (G.trialLeft(S, k) > 0) { const t = G.trial(S, k); const b = fight(S, { type: 'trial', key: k, lv: t.best + 1 }); left -= b.t; if (b.phase === 'won') G.payTrial(S, k, t.best + 1); else if (t.best) G.payTrial(S, k, t.best); else break; }
+    if (S.level >= D.TOWER_LEVEL) for (;;) { const b = fight(S, { type: 'tower', f: S.tower + 1 }); left -= b.t; if (b.phase === 'won') G.winTower(S); else break; }
+    let clock = 0;
+    while (left > 0) { const n = S.stage, b = fight(S, { type: 'stage', n }); left -= b.t + .8; clock += b.t + .8; if (b.phase === 'won') G.winStage(S, n); else G.loseStage(S, n); if (clock > 60) { clock = 0; spend(S, now); } G.retry(S);
+      if (d === 1 && s === 0) for (const m of [120, 300, 600]) if (720 - left >= m && !marks.includes(m)) { marks.push(m); if (log) console.log(`  menit ${m / 60}: tahap ${S.best}, level ${S.level}`); } }
+    now += 720e3; G.accrue(S, now); if (d === 1 && log) console.log(`  sesi ${s + 1}: tahap ${S.best}, level ${S.level}, kekuatan ${G.power(S)}, gerobak ${S.cart}`);
+    now += (s === 3 ? 9 : 4.8) * 3600e3; G.accrue(S, now);
+  }
+  return S;
+}
+module.exports = { run };
+if (require.main === module) {
+  // node test/bot.js [nomor jalur 0-3] [benih]; tanpa nomor, semua jalur dijalankan.
+  const plans = [['warrior', 'duelist', 'berserker', 'conqueror'], ['warrior', 'knight', 'paladin', 'guardian'], ['mage', 'sorcerer', 'archmage', 'destroyer'], ['mage', 'sage', 'arcanist', 'dominator']];
+  const only = process.argv[2];
+  plans.forEach((p, i) => {
+    if (only !== undefined && +only !== i) return; console.log(p[3]);
+    for (const d of [1, 3, 7, 14, 30]) { const S = run(p, d, +process.argv[3] || 7, d === 1); console.log(`hari ${d}: tahap ${S.best}, level ${S.level}, ${S.cls}, menara ${S.tower}, slot ${S.gearLv.senjata}/${S.slotLv[0]}, gerobak ${S.cart}, tenda ${S.tent}, bijih ${S.res.ore}`); }
+  });
+}

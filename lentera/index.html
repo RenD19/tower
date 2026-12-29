@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Jejak Lentera</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b2350">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="empty">
+  <header>
+    <button id="me" data-do="tab" data-v="karakter" aria-label="Buka Karakter"><img id="face" alt=""><span><b id="lvl"></b><i id="expbar"><i></i></i></span></button>
+    <div id="pow"><small>Kekuatan</small><b id="power"></b></div>
+    <div class="purse"><span><img data-icon="gold" alt="Emas"><b id="gold"></b></span><span><img data-icon="gem" alt="Permata"><b id="gem"></b></span></div>
+    <button class="ico" data-do="open" data-v="daily" aria-label="Misi harian"><img data-icon="list" alt=""><em id="dailydot" hidden></em></button>
+    <button class="ico" data-do="open" data-v="menu" aria-label="Pengaturan"><img data-icon="cog" alt=""></button>
+  </header>
+  <main>
+    <canvas id="field" aria-label="Lapangan pertarungan"></canvas>
+    <div id="where"><b id="stage"></b><span id="waves"></span><span id="clock"></span></div>
+    <div id="boss" hidden><i></i></div>
+    <button id="push" hidden></button>
+    <div id="hp"><i id="sh"></i><i id="hpf"></i><b id="hpt"></b></div>
+    <div id="skills"></div>
+  </main>
+  <button id="guide" data-do="guide"><img data-icon="map" alt=""><span></span><b></b></button>
+  <section id="panel"></section>
+  <nav id="nav"></nav>
+</div>
+<div id="sheet" role="dialog" aria-modal="true" hidden><div id="card"></div></div>
+<div id="toast" role="status"></div>
+<script src="src/data.js"></script>
+<script src="src/game.js"></script>
+<script src="src/battle.js"></script>
+<script src="src/art.js"></script>
+<script src="src/sprites.js"></script>
+<script src="src/scene.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
