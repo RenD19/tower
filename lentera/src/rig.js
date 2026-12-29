@@ -20,7 +20,7 @@ const Rig = (() => {
     dominator: { chin: 26, hip: 44, mid: 23, hand: [35, 33], sleeve: '#1c5b66', wpn: [[37, 7, 53, 40], [32, 29, 37, 45]] },
   };
   const FRONT = ['warrior', 'duelist', 'berserker', 'conqueror', 'knight', 'paladin', 'guardian'], SHIELD = ['knight', 'guardian'];
-  const cache = {};
+  const cache = {}, rad = v => v * Math.PI / 180;
 
   // Hasil: { w, h, mid, neck, hip, sh, hand, part: { nama: { img, white, x, y, px, py, rot } } }; px, py = titik putar di dalam rangka, rot = putaran awal gambarnya.
   function get(cls) { return cache[cls] !== undefined ? cache[cls] : (cache[cls] = fromSheet(cls) || fromArt(cls)); }
@@ -43,14 +43,20 @@ const Rig = (() => {
     part.body = wrap(body, 0, 0);
     return { cls, w, h, mid: c.mid, neck: [c.mid, c.chin], hip: [c.mid, c.hip], sh: [c.mid + 3, c.chin + 5], hand: c.hand, sleeve: c.sleeve, part };
   }
-  // Lembar rig: bagian lepas disusun dengan ukuran bersama, supaya tinggi badan sama dengan gambar lama.
+  // Titik dagu di gambar kepala dan tengah kerah di gambar badan, sebagai bagian dari lebar dan tinggi gambarnya: [dagu x, dagu y, kerah x].
+  const FIT = {
+    warrior: [.66, .87, .52], duelist: [.64, .96, .56], berserker: [.62, .96, .5], conqueror: [.64, 1, .6], knight: [.68, 1, .5], paladin: [.64, 1, .52], guardian: [.64, 1, .5],
+    mage: [.62, 1, .57], sorcerer: [.67, 1, .55], archmage: [.7, .94, .57], destroyer: [.69, .94, .61], sage: [.72, .88, .55], arcanist: [.66, .94, .55], dominator: [.72, .87, .59],
+  };
+  // Lembar rig: bagian lepas disusun dari tanah ke atas. Badan menutupi sebagian besar kaki dan dagu menutupi kerah, seperti gambar aslinya.
   function fromSheet(cls) {
     const p = {}; for (const k of ['head', 'body', 'arm', 'leg', 'wpn', 'off']) if (!(p[k] = Sprites.cut('rig1', cls + '.' + k) || Sprites.cut('rig2', cls + '.' + k))) return null;
-    const legH = Math.min(p.leg.height, p.body.height * .8), s = 50 / (p.head.height * .92 + p.body.height + legH * .6), mid = 24, h = 50, hipY = h - legH * s, bodyTop = hipY + legH * s * .4 - p.body.height * s, chin = bodyTop + p.head.height * s * .08;
-    const sh = [mid + 1, bodyTop + 4], reach = p.arm.height * s - 2, hand = [sh[0] + reach * .8, sh[1] + reach * .6], at = (img, ax, ay, x, y, rot) => Object.assign(wrap(img, x - img.width * s * ax, y - img.height * s * ay, rot, s), { ox: x, oy: y }), shield = SHIELD.includes(cls);
-    return { cls, w: 48, h, mid, neck: [mid, chin], hip: [mid, hipY + 1], sh, hand, part: {
-      head: at(p.head, .5, 1, mid, chin), body: at(p.body, .5, 0, mid, bodyTop), legB: at(p.leg, .5, 0, mid - 4, hipY), legF: at(p.leg, .5, 0, mid + 4, hipY),
-      arm: at(p.arm, .5, 2 / p.arm.height, sh[0], sh[1], -53), wpn: at(p.wpn, .5, FRONT.includes(cls) ? .9 : .4, hand[0], hand[1], 45), [shield ? 'off' : 'cape']: shield ? at(p.off, .5, .5, mid - 9, bodyTop + p.body.height * s * .6) : at(p.off, .6, 0, mid - 3, bodyTop + 2, 14) } };
+    const [cx, cy, bx] = FIT[cls], melee = FRONT.includes(cls), shield = SHIELD.includes(cls), mid = 24, h = 50, top = h - 7 - p.body.height, sh = [mid + 3, top + 6], A = .82, reach = p.arm.height * A - 5, tilt = 62, hand = [sh[0] + reach * Math.sin(rad(tilt)), sh[1] + reach * Math.cos(rad(tilt))];
+    const at = (img, ax, ay, x, y, rot = 0, s = 1) => Object.assign(wrap(img, x - img.width * s * ax, y - img.height * s * ay, rot, s), { ox: x, oy: y });
+    return { cls, w: 48, h, mid, neck: [mid + 1, top + 3], hip: [mid, h - 12], sh, hand, part: {
+      head: at(p.head, cx, cy, mid + 2, top + 4), body: at(p.body, bx, 0, mid, top), legB: at(p.leg, .5, 1, mid - 5, h), legF: at(p.leg, .5, 1, mid + 5, h),
+      arm: at(p.arm, .5, 3 / p.arm.height, sh[0], sh[1], -tilt, A), wpn: at(p.wpn, .5, melee ? .86 : .74, hand[0], hand[1], melee ? 45 : 28),
+      [shield ? 'off' : 'cape']: shield ? at(p.off, .5, .5, mid - 9, top + p.body.height * .6) : at(p.off, .62, 0, mid, top + 1, 12) } };
   }
 
   // ---- Gerakan. Kunci: [detik, pose]; yang tidak disebut kembali ke 0. Setiap gerakan kembali ke posisi diam di detik terakhir (d).
@@ -127,7 +133,6 @@ const Rig = (() => {
 
   // Menggambar rangka di (0, 0) = tanah di antara kaki, menghadap kanan. g sudah digeser ke posisinya; satu piksel gambar = .5 satuan lapangan.
   const turnX = s => { const c = Math.cos(s * 2 * Math.PI); return s % 1 ? (c < 0 ? -1 : 1) * Math.max(.3, Math.abs(c)) : 1; }; // berputar tanpa pernah setipis garis
-  const rad = v => v * Math.PI / 180;
   function draw(g, r, p, hurt) {
     const P = r.part, turn = (x, y, d) => { g.translate(x, y); g.rotate(rad(d)); g.translate(-x, -y); };
     const put = q => { if (!q) return; const im = hurt ? q.white : q.img; if (q.rot) { g.save(); turn(q.ox, q.oy, q.rot); } g.drawImage(im, q.x, q.y, im.width * q.s, im.height * q.s); if (q.rot) g.restore(); };
@@ -136,7 +141,7 @@ const Rig = (() => {
     for (const [k, d] of [['legB', p.b], ['legF', p.f]]) { g.save(); g.translate(0, r.h); g.scale(1, 1 - p.q * 1.6); g.translate(0, -r.h); turn(r.hip[0] + (k === 'legB' ? -3 : 3), r.hip[1], d); put(P[k]); g.restore(); }
     g.translate(0, drop); turn(r.hip[0], r.hip[1], p.l);
     if (P.cape) { g.save(); turn(P.cape.ox, P.cape.oy, Math.max(-6, p.x * 1.6 + p.l * .5 + (p.flow || 0))); put(P.cape); g.restore(); }
-    put(P.body); g.fillStyle = Sprites.INK; g.fillRect(r.neck[0] - 5, r.neck[1] - 2, 9, 4);
+    put(P.body); if (!P.arm) { g.fillStyle = Sprites.INK; g.fillRect(r.neck[0] - 5, r.neck[1] - 2, 9, 4); }
     g.save(); turn(r.neck[0], r.neck[1], p.h - p.l * .5); put(P.head); g.restore();
     if (P.off) { g.save(); g.translate(p.o * 1.3, 0); put(P.off); g.restore(); }
     // Lengan: gambar sendiri bila ada; kalau tidak, lengan kotak-kotak dari bahu ke genggaman.
