@@ -22,6 +22,15 @@ test('AFK: klaim memberi hasil, mengosongkan gerobak, dan tidak bisa diulang', (
   const S = G.create('warrior', T0), gold = S.res.gold; S.cart = 5; S.best = 10; const r = G.claim(S, T0 + 6 * H);
   assert.equal(S.res.gold, gold + r.got.gold); assert.ok(r.got.exp > 0 && r.got.ore > 0 && r.got.ess > 0); assert.equal(r.got.items.length, r.got.gear); assert.equal(S.afk.sec, 0); assert.equal(G.claim(S, T0 + 6 * H), null);
 });
+test('AFK: 15 summon per hari, klaim sekali atau sering', () => {
+  for (const every of [24, 8, 5 / 60]) {
+    const S = G.create('mage', T0); let sum = 0; const days = 4, steps = Math.round(days * 24 / every);
+    for (let i = 1; i <= steps; i++) { const { got } = G.claim(S, T0 + i * every * H); sum += (got.ticket || 0) + (got.gem || 0) / 100; } // tanpa permata naik level
+    const pulls = sum / days; assert.ok(pulls > 14.7 && pulls < 15 + 1e-9, `${every} jam: ${pulls}`);
+  }
+  const S = G.create('mage', T0); G.accrue(S, T0 + 90 * H); near(S.afk.loot.gem, 1000); near(S.afk.loot.ticket, 5); near(S.afk.sec, 8 * 3600);
+  const L = G.create('mage', T0); delete L.afk.summon; const M = G.load(JSON.stringify(L), T0); G.accrue(M, T0 + 12 * H); near(M.afk.loot.gem, 500);
+});
 test('AFK: naik tingkat gerobak tidak mengubah hasil yang sudah terkumpul', () => {
   const S = G.create('warrior', T0); S.res.gold = S.res.wood = S.res.stone = 1e6; const r = G.rates(S).gold; assert.ok(G.build(S, 'cart', T0 + 2 * H)); near(S.afk.loot.gold, r * 2);
 });
