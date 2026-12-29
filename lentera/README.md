@@ -20,6 +20,6 @@ AFK dihitung dari selisih jam perangkat sejak terakhir dibuka, jadi tidak butuh 
 - Tempo progres pemain simulasi selama 30 hari: `node test/bot.js [0-3]`
 - Satu berkas HTML: `node build.js`
 - APK: `android/build-apk.sh`. Kunci tanda tangannya tidak disimpan di repo.
-- Ganti gambar: taruh lembar bernama `1-karakter.png`, `2-monster.png`, `3-ikon.png`, `4-latar.png` di satu folder, lalu `python3 tools/slice.py <folder>` (butuh numpy, scipy, Pillow).
+- Ganti gambar: taruh lembar bernama `1-karakter.png`, `2-monster.png`, `3-ikon.png`, `4-latar.png` (8 latar top-down, 2 kolom x 4 baris) di satu folder, lalu `python3 tools/slice.py <folder>` (butuh numpy, scipy, Pillow).
 
 Font Pixelify Sans dan Nunito berlisensi OFL, lihat `fonts/`.

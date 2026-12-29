@@ -20,8 +20,9 @@ const Scene = (() => {
     if (bgs[hue]) return bgs[hue];
     const c = canvas(TILE, H), g = c.getContext('2d');
     if (Sprites.sheets.bg) { // lembar latar: petak dan cerminannya, supaya sambungannya tidak terlihat
-      const x = hue % 2 * 340, y = (hue >> 1) * 256, big = canvas(704, H * 2), b = big.getContext('2d'), w = 352; b.imageSmoothingEnabled = false; b.drawImage(Sprites.sheets.bg, x, y, 340, 256, 0, 0, w, H * 2); b.translate(w * 2, 0); b.scale(-1, 1); b.drawImage(Sprites.sheets.bg, x, y, 340, 256, 0, 0, w, H * 2);
-      big.w = w; // digambar separuh ukuran: 352 satuan untuk 704 piksel return bgs[hue] = big;
+      const w = 504, h = 376, x = hue % 2 * w, y = (hue >> 1) * h, big = canvas(w * 2, h), b = big.getContext('2d');
+      b.drawImage(Sprites.sheets.bg, x, y, w, h, 0, 0, w, h); b.translate(w * 2, 0); b.scale(-1, 1); b.drawImage(Sprites.sheets.bg, x, y, w, h, 0, 0, w, h);
+      big.w = w * 2 * H / h; return bgs[hue] = big;
     }
     const [edge, land, patch, path, rim, grass, leaf, tree] = THEME[hue], px = (x, y, w, h, col) => { g.fillStyle = col; x = Math.round(x); for (const o of [0, -TILE, TILE]) g.fillRect(x + o, Math.round(y), w, h); };
     const blob = (x, y, rx, ry, col) => { for (let r = -ry; r <= ry; r++) { const w = Math.round(rx * Math.sqrt(1 - r * r / (ry * ry + 1)) + noise(x + r) * 2); px(x - w, y + r, w * 2, 1, col); } };

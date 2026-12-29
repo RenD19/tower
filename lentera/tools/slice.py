@@ -96,9 +96,11 @@ for i, (f, (c, r, names)) in enumerate(SHEETS.items()):
     im, pos = pack(sheet(path, c, r, names)); im = im.quantize(255, method=Image.Quantize.FASTOCTREE, dither=0); im.save(os.path.join(ROOT, 'art', f)); art[['hero', 'foe', 'icon'][i]] = {'src': uri(im), 'pos': pos}
 bg = os.path.join(SRC, '4-latar.png')
 if os.path.exists(bg):
-    im = Image.open(bg).convert('RGB'); w, h = im.size; out = []
+    im = Image.open(bg).convert('RGB'); w, h = im.size; s = Image.new('RGB', (1008, 1504)); e = 4  # e: buang garis batas antarsel
     for k in range(8):
-        x, y = k % 2 * w / 2, k // 2 * h / 4; e = 4; out.append(im.crop((round(x) + e, round(y) + e, round(x + w / 2) - e, round(y + h / 4) - e)).resize((340, 256), Image.BOX))
-    s = Image.new('RGB', (680, 1024)); [s.paste(o, (k % 2 * 340, k // 2 * 256)) for k, o in enumerate(out)]; s = s.quantize(255, dither=0); s.save(os.path.join(ROOT, 'art', '4-latar.png')); art['bg'] = {'src': uri(s)}
+        x, y = k % 2 * w / 2, k // 2 * h / 4; c = im.crop((round(x) + e, round(y) + e, round(x + w / 2) - e, round(y + h / 4) - e))
+        s.paste(c if c.size == (504, 376) else c.resize((504, 376), Image.LANCZOS), (k % 2 * 504, k // 2 * 376))
+    b = io.BytesIO(); s.save(b, 'WEBP', quality=88, method=6); open(os.path.join(ROOT, 'art', '4-latar.webp'), 'wb').write(b.getvalue())
+    art['bg'] = {'src': 'data:image/webp;base64,' + base64.b64encode(b.getvalue()).decode()}
 open(os.path.join(ROOT, 'src', 'art.js'), 'w').write('// Dibuat oleh tools/slice.py dari lembar aset. Jangan diubah langsung.\nconst Art = ' + json.dumps(art) + ';\n')
 print('src/art.js', os.path.getsize(os.path.join(ROOT, 'src', 'art.js')) // 1024, 'KB')
