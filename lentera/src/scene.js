@@ -63,6 +63,11 @@ const Scene = (() => {
   function events(B) { if (cur !== B) reset(B); for (const e of B.ev) { if (e.e === 'turn') { if (queue.length) flushTo(B, Infinity); clock = 0; } queue.push(e); } }
   let show = String;
   function flushTo(B, t) { queue = queue.filter(e => { if ((e.at || 0) > t) return true; play(B, e); return false; }); }
+  // Cara gambar awal bergerak dan apakah gambarnya berdiri di tanah (1). 'panggil' muncul di depan tokoh.
+  const VFX = Object.fromEntries(Object.entries({
+    terbang0: 'apibola tikam bulan tombak rantai tpetir surya', terbang1: 'pusaran lumut badai wabah', jatuh0: 'percik', jatuh1: 'bara palu hukuman bintang',
+    tempat0: 'tebas hantam napas dinding sumpah fokus darah berkat seribu titah musim', tempat1: 'pakues embun angin mataair amuk gempa cahaya lingkar restu benteng', panggil0: 'nagaroh', panggil1: 'rimba golem',
+  }).flatMap(([k, v]) => v.split(' ').map(id => [id, [k.slice(0, -1), +k.slice(-1)]]))), AIM = new Set(['apibola', 'tikam', 'tombak']);
   const act = (v, name) => { v.act = name; v.at = 0; };
   const color = (e) => e.kind === 'foe' || e.id === 0 ? '#ff7f8c' : e.k === 'racun' ? '#b9e65a' : Data.ELEM[e.el] ? Data.ELEM[e.el].col : '#fff';
   function play(B, e) {
@@ -72,10 +77,13 @@ const Scene = (() => {
     else if (e.e === 'attack') { const a = V.get(e.id), t = V.get(e.to); if (!a || !t) return; a.swing = 1; a.dir = Math.sign(t.x - a.x) || (e.id ? -1 : 1); a.ty = Math.sign(t.y - a.y); const col = e.id ? '#d3a0ff' : Sprites.LOOK[B.cls].wc; if (!e.id) act(a, e.far ? 'tembakBiasa' : 'tebasBiasa'); if (e.far) fx.push({ k: 'shot', x: a.x + a.dir * 9, y: a.y - 11, x2: t.x, y2: t.y - 9, col, t: e.id ? 0 : -.08, d: .14 }); else if (!e.id) fx.push({ k: 'slash', x: t.x - 4, y: t.y - 9, col, t: -.1, d: .16 }); else fx.push({ k: 'slash', x: t.x + 4, y: t.y - 9, col: '#ffb0b8', t: 0, d: .16 }); }
     else if (e.e === 'skill') {
       H0.swing = 1; const list = e.to.map(id => V.get(id)).filter(Boolean); H0.dir = list[0] ? Math.sign(list[0].x - H0.x) || 1 : 1; say(H0.x, H0.y + 17, Data.SKILLS[e.sk].name, e.col, true);
-      act(H0, e.sk); const own = Sprites.vfx(e.sk), self = !list.length, wide = { satu: 1, dekat: 1.25, baris: 1.25, semua: 1.35 }[e.area];
-      // Gambar awal muncul di tokoh lalu terbang ke sasaran; gambar benturan jatuh bersama angka damage.
-      if (own) fx.push({ im: own[0], x: H0.x + H0.dir * (self ? 0 : 12), y: H0.y - 11, x2: self ? H0.x : list[0].x, y2: (self ? H0.y : list[0].y) - 11, flip: H0.dir < 0, z: .8, t: -.1, d: Rig.HIT - .12 });
-      for (const o of self ? [H0] : list) { if (own) fx.push({ im: own[1], x: o.x, y: o.y - 11, x2: o.x, y2: o.y - (self ? 17 : 11), flip: H0.dir < 0, z: wide * (o.u.s === 2 ? 1.4 : 1), hit: true, t: -Rig.HIT + .02, d: .42 }); else fx.push({ k: e.icon, x: o.x, y: o.y, col: e.col, t: .1 - Rig.HIT, d: .5 }); tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); }
+      act(H0, e.sk); const own = Sprites.vfx(e.sk), self = !list.length, [how, base] = VFX[e.sk], wide = { satu: 1.1, dekat: 1.15, baris: 1.1, semua: 1 }[e.area], flip = H0.dir < 0;
+      // Gambar awal terbang, jatuh, atau tumbuh di sasaran; gambar benturan muncul bersama angka damage. Efek milik tokoh sendiri digambar di belakangnya.
+      for (const o of self ? [H0] : list) {
+        tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); if (!own) { fx.push({ k: e.icon, x: o.x, y: o.y, col: e.col, t: .1 - Rig.HIT, d: .5 }); continue; }
+        const [im, im2] = own, z = wide * (o.u.s === 2 ? 1.35 : 1), x = o.x + (how === 'panggil' ? 13 * H0.dir : 0), y = i => base ? o.y + 3 - i.h * z / 2 : o.y - 10, fly = how === 'terbang' && !self, from = fly ? [H0.x + H0.dir * 12, H0.y - 11] : how === 'jatuh' ? [x - 14 * H0.dir, y(im) - 34] : [x, y(im)];
+        fx.push({ im, x: from[0], y: from[1], x2: x, y2: y(im), flip, z, back: self, rot: how === 'terbang' && AIM.has(e.sk) ? Math.atan2(y(im) - from[1], Math.abs(x - from[0])) : 0, t: -.1, d: Rig.HIT - .12 }, { im: im2, x, y: y(im2), x2: x, y2: y(im2) - (self && !base ? 5 : 0), base, flip, z, hit: true, back: self, t: .02 - Rig.HIT, d: self ? .62 : .46 });
+      }
       if (e.area === 'semua' && list.length && !still) { flash = .22; flashCol = e.col; shake = Math.max(shake, 1.6); }
     }
     else if (e.e === 'hit') {
@@ -102,7 +110,8 @@ const Scene = (() => {
   const cellBox = (c, r, s, col, a) => { lx.globalAlpha = a; lx.fillStyle = col; lx.fillRect(left() + c * CW + 1, TOP + r * CH + 1, s * CW - 2, s * CH - 2); lx.globalAlpha = 1; };
 
   function drawFx(f) {
-    const k = f.t / f.d; if (f.im) { const im = f.im, e = f.hit ? 0 : k * k, z = f.z * (f.hit ? .7 + .3 * Math.min(1, k * 5) : .5 + .5 * Math.min(1, k * 3)); lx.save(); lx.globalAlpha = f.hit ? Math.min(1, (1 - k) * 3) : 1; lx.translate(half(f.x + (f.x2 - f.x) * (f.hit ? k : e)), half(f.y + (f.y2 - f.y) * (f.hit ? k : e))); lx.scale(f.flip ? -z : z, z); lx.drawImage(im, -im.w / 2, -im.h / 2, im.w, im.h); lx.restore(); return; }
+    const k = f.t / f.d; if (f.im) { const im = f.im, e = f.hit ? k : k * k, z = f.z * (f.hit ? .7 + .3 * Math.min(1, k * 5) : .5 + .5 * Math.min(1, k * 3)), y = f.y + (f.y2 - f.y) * e + (f.base ? im.h * (f.z - z) / 2 : 0);
+      lx.save(); lx.globalAlpha = f.hit ? Math.min(1, (1 - k) * 3) : 1; lx.translate(half(f.x + (f.x2 - f.x) * e), half(y)); lx.scale(f.flip ? -z : z, z); if (f.rot) lx.rotate(f.rot); lx.drawImage(im, -im.w / 2, -im.h / 2, im.w, im.h); lx.restore(); return; }
     const x = Math.round(f.x), y = Math.round(f.y), g = lx; g.fillStyle = f.col;
     const ring = (r, w = 2) => { for (let a = 0; a < 6.28; a += .16) g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y - 6 + Math.sin(a) * r * .5), w, w); };
     if (f.k === 'coin') { g.fillStyle = '#ffc83d'; g.fillRect(x, Math.round(y - Math.sin(k * 3.14) * 16), 2, 3); }
@@ -140,9 +149,10 @@ const Scene = (() => {
     const h0 = V.get(0), hp = pos(h0);
     if (B.pet) { const im = Sprites.pet(B.pet.id), py = hp.y + 5; shadow(hp.x - 14, py, 9); put(im, hp.x - 14 + petHop * 6, py + 1 - Math.round(Math.sin(petHop * 3.14) * 8 + (walk ? Math.abs(Math.sin(time * 11)) * 2 : 0))); }
     if (B.summon) { lx.globalAlpha = .9; put(Sprites.summon(B.summon.id), hp.x - 2, hp.y - 8 - Math.abs(Math.sin(time * 4)) * 2); lx.globalAlpha = 1; }
+    for (const f of fx) if (f.t >= 0 && f.back) drawFx(f);
     for (const [id, v] of V) if (v.gone && v.hurt <= 0) V.delete(id);
     for (const v of [...V.values()].sort((a, b) => a.y - b.y)) if (v.u.id) foe(B, v); else hero(B, S, v, walk);
-    fx = fx.filter(f => (f.t += dt) < f.d); for (const f of fx) if (f.t >= 0) drawFx(f);
+    fx = fx.filter(f => (f.t += dt) < f.d); for (const f of fx) if (f.t >= 0 && !f.back) drawFx(f);
     bits = bits.filter(b => (b.t -= raw) > 0); for (const b of bits) { b.x += b.vx * raw; b.y += b.vy * raw; b.vy += 90 * raw; lx.fillStyle = b.col; lx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1); }
     if (flash > 0) { lx.globalAlpha = flash; lx.fillStyle = flashCol; lx.fillRect(-4, -9, W + 8, H + 18); lx.globalAlpha = 1; }
     lx.restore(); lx.setTransform(1, 0, 0, 1, 0, 0);
