@@ -20,8 +20,9 @@
   </header>
   <main>
     <canvas id="field" aria-label="Lapangan pertarungan"></canvas>
-    <div id="where"><b id="stage"></b><span id="waves"></span><span id="clock"></span></div>
-    <div id="boss" hidden><i></i></div>
+    <button id="where" data-do="open" data-v="enemies" aria-label="Lihat musuh di tahap ini"><b id="stage"></b><span id="waves"></span><span id="clock"></span></button>
+    <button id="speed" data-do="speed" aria-label="Kecepatan pertarungan"></button>
+    <div id="order" aria-label="Urutan giliran"></div>
     <button id="push" hidden></button>
     <div id="hp"><i id="sh"></i><i id="hpf"></i><b id="hpt"></b></div>
     <div id="skills"></div>

@@ -9,7 +9,7 @@
   const pct = v => (v * 100).toFixed(v < .1 ? 1 : 0).replace('.', ',').replace(',0', '') + '%';
   const span = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} jam ${m} mnt` : m ? `${m} mnt` : `${s} dtk`; };
   const ic = (n, col) => `<img src="${Sprites.icon(n, col)}" alt="${D.RES[n] || ''}">`;
-  const sic = k => ic(k.art || k.icon, k.col);
+  const sic = k => ic(k.pas && Sprites.has('p_' + k.id) ? 'p_' + k.id : k.art || k.icon, k.col), el = e => `<span class="tag">${ic(Sprites.has(e) ? e : D.ELEM[e].icon, D.ELEM[e].col)}${D.ELEM[e].name}</span>`;
   const resList = r => '<div class="res">' + Object.keys(r).filter(k => D.RES[k] && k !== 'items' && r[k] >= 1).map(k => `<span>${ic(k)}${fmt(r[k])}</span>`).join('') + '</div>';
   const cost = c => '<span class="stack">' + Object.keys(c).filter(k => c[k]).map(k => `<span class="cost ${S.res[k] < c[k] ? 'short' : ''}">${ic(k)}${fmt(c[k])}</span>`).join('') + '</span>';
   const act = (d, v, label, o = '') => `<button data-do="${d}" data-v="${v}" ${o}>${label}</button>`;
@@ -30,13 +30,13 @@
   const encode = () => btoa(unescape(encodeURIComponent(JSON.stringify(S)))), decode = t => G.load(decodeURIComponent(escape(atob(t.trim()))), Date.now());
 
   // ---- Pertarungan
-  const startBattle = mode => { B = Battle.start(S, mode); B.cls = S.cls; Scene.clear(); wait = 0; };
+  const startBattle = mode => { B = Battle.start(S, mode); B.cls = S.cls; wait = 0; };
   const backToStage = () => { $('app').className = ''; startBattle({ type: 'stage', n: S.stage }); };
   function changed() { stats = null; if (B && B.phase !== 'lost' && B.phase !== 'won') { Battle.refresh(S, B); B.cls = S.cls; } dirty = true; }
-  function levelUp(n) { if (!n) return; changed(); beep(WOW); const c = G.classChoices(S); if (c.up.length && S.level >= c.need && S.level - n < c.need) toast(`Level ${S.level}! Kelas baru sudah bisa dipilih`); else if (D.SLOT_LEVEL.some(l => l > S.level - n && l <= S.level)) toast(`Level ${S.level}! Slot skill baru terbuka`); }
+  function levelUp(n) { if (!n) return; changed(); beep(WOW); const c = G.classChoices(S); if (c.up.length && S.level >= c.need && S.level - n < c.need) toast(`Level ${S.level}! Kelas baru sudah bisa dipilih`); else if ([...D.SLOT_LEVEL, ...D.PASSIVE_LEVEL].some(l => l > S.level - n && l <= S.level)) toast(`Level ${S.level}! Slot skill baru terbuka`); }
   function ended() {
     const m = B.mode, won = B.phase === 'won';
-    if (m.type === 'stage') { if (won) { const r = G.winStage(S, m.n); if (r.first && m.n % D.PER_REGION === 0) { beep(WOW); toast('Daerah baru terbuka: ' + Battle.regionOf(m.n + 1).name); } } else { G.loseStage(S, m.n); toast(B.late ? 'Waktu habis. Perkuat diri, nanti dicoba lagi otomatis' : 'Kalah. Perkuat diri, nanti dicoba lagi otomatis'); } G.retry(S); }
+    if (m.type === 'stage') { if (won) { const r = G.winStage(S, m.n); if (r.first && m.n % D.PER_REGION === 0) { beep(WOW); toast('Daerah baru terbuka: ' + Battle.regionOf(m.n + 1).name); } } else { G.loseStage(S, m.n); toast(B.late ? 'Ronde habis. Perkuat diri, nanti dicoba lagi otomatis' : 'Kalah. Perkuat diri, nanti dicoba lagi otomatis'); } G.retry(S); }
     else if (m.type === 'trial') { if (won) reward(D.TRIALS[m.key].name + ' tingkat ' + m.lv, G.payTrial(S, m.key, m.lv)); else toast('Ujian gagal. Jatah hari ini tidak berkurang'); }
     else if (won) { reward('Menara lantai ' + m.f, G.winTower(S)); } else toast('Lantai ' + m.f + ' belum tertembus');
     dirty = true; save(); backToStage();
@@ -47,7 +47,7 @@
   // ---- Panel
   const TABS = { kemah: ['Kemah', 'tent'], karakter: ['Karakter', 'helm'], skill: ['Skill', 'book'], jelajah: ['Jelajah', 'map'], hewan: ['Hewan', 'paw'] };
   const dots = () => ({ kemah: S.afk.sec >= G.capHours(S) * 1800 || ['cart', 'tent'].some(k => G.can(S, G.buildCost(S, k))), karakter: G.better(S) || (c => c.up.length && S.level >= c.need)(G.classChoices(S)) || Object.keys(D.GEAR).some(k => S.gearLv[k] < S.level + 10 && G.can(S, G.gearCost(S.gearLv[k]))),
-    skill: S.res.ticket >= 1 || S.slotLv.some((lv, i) => i < G.openSlots(S) && lv < S.level + 10 && G.can(S, G.slotCost(lv))), jelajah: Object.keys(D.TRIALS).some(k => S.level >= D.TRIALS[k].level && G.trialLeft(S, k) > 0), hewan: S.level >= D.PET_LEVEL && S.res.egg > 0 });
+    skill: S.res.ticket >= 1 || S.slotLv.some((lv, i) => i < G.openSlots(S) && lv < S.level + 10 && G.can(S, G.slotCost(lv))) || S.pasLv.some((lv, i) => i < G.openPas(S) && lv < S.level + 10 && G.can(S, G.slotCost(lv))), jelajah: Object.keys(D.TRIALS).some(k => S.level >= D.TRIALS[k].level && G.trialLeft(S, k) > 0), hewan: S.level >= D.PET_LEVEL && S.res.egg > 0 });
   const PANEL = {
     kemah() {
       const cap = G.capHours(S) * 3600, r = G.rates(S), loot = S.afk.loot, full = S.afk.sec >= cap - 1;
@@ -67,18 +67,19 @@
         <div class="row between"><h2>Perlengkapan</h2>${act('best', '', 'Pasang terbaik', G.better(S) ? '' : 'disabled')}</div>
         <p class="note">Yang naik tingkat adalah slotnya, jadi barang bebas diganti.</p>
         <div class="grid slots">${Object.keys(D.GEAR).map(k => { const g = S.gear[k], up = S.gearLv[k] < S.level + 10 && G.can(S, G.gearCost(S.gearLv[k])); return `<button class="tile" data-do="open" data-v="slot:${k}" style="--r:${g ? D.RARITY[g.r].col : '#5a4c96'}">${up ? '<span class="new">+</span>' : ''}${ic(slotIcon(k), g ? D.RARITY[g.r].col : '#6b5fa0')}${g ? gearName(g) : 'Kosong'}<small>Slot +${S.gearLv[k]}</small></button>`; }).join('')}</div>
-        <div class="box dl"><span>Atk</span><b>${fmt(a.atk)}</b><span>HP</span><b>${fmt(a.hp)}</b><span>Serangan/dtk</span><b>${a.aspd.toFixed(2).replace('.', ',')}</b><span>Tahan dmg</span><b>${pct(a.def)}</b><span>Peluang kritikal</span><b>${pct(a.crit)}</b><span>Dmg kritikal</span><b>${pct(a.critd)}</b><span>Dmg skill</span><b>${pct(a.skill)}</b><span>Sedot darah</span><b>${pct(a.leech)}</b></div>
+        <div class="box dl"><span>ATK</span><b>${fmt(a.atk)}</b><span>HP</span><b>${fmt(a.hp)}</b><span>DEF</span><b>${fmt(a.def)}</b><span>SPD</span><b>${fmt(a.spd)}</b><span>Kritikal</span><b>${pct(a.crit)}</b><span>Dmg kritikal</span><b>${pct(a.critd)}</b><span>Block</span><b>${pct(a.block)}</b><span>Akurasi</span><b>${pct(a.acc)}</b><span>Menghindar</span><b>${pct(a.dodge)}</b><span>Dmg skill</span><b>+${pct(a.skill)}</b><span>Sedot darah</span><b>${pct(a.leech)}</b><span>Penguasaan</span><b>+${pct(a.mast)}</b></div><div class="box"><h3>Afinitas elemen</h3><p>${Object.keys(a.aff).map(e => el(e) + `<b style="margin:0 12px 0 -4px;color:var(--paper)">+${pct(a.aff[e])}</b>`).join(' ')}</p><p>Naik dari bintang skill seelemen dan skill pasif. Serangan fisik memakai rata-ratanya.</p></div>
         <div class="row between"><h2>Tas ${S.bag.length}/${D.T.bag}</h2>${act('meltAll', '', 'Lebur yang lemah', `class="calm" ${S.bag.length ? '' : 'disabled'}`)}</div>
         ${S.bag.length ? `<div class="grid">${S.bag.slice().sort((x, y) => y.r - x.r || y.il - x.il).map(g => `<button class="tile" data-do="open" data-v="gear:${g.id}" style="--r:${D.RARITY[g.r].col}">${bagBetter.has(g.id) ? '<span class="new">▲</span>' : ''}${ic(gearIcon(g), D.RARITY[g.r].col)}<small>Tk ${g.il}</small></button>`).join('')}</div>` : '<p class="note">Tas kosong. Barang jatuh dari tahap, ujian Sarang Kadal, dan Gerobak tingkat 5.</p>'}`;
     },
     skill() {
       const open = G.openSlots(S), pool = G.pool(S), c1 = G.pullCost(S, 1), c10 = G.pullCost(S, 10);
-      return `<h2>Skill terpasang</h2><div class="grid five">${S.slots.map((id, i) => i >= open ? `<div class="tile off">${ic('lock')}<small>Level ${D.SLOT_LEVEL[i]}</small></div>` : `<button class="tile" data-do="open" data-v="sslot:${i}" style="--r:${id ? D.SKILLS[id].col : '#5a4c96'}">${S.slotLv[i] < S.level + 10 && G.can(S, G.slotCost(S.slotLv[i])) ? '<span class="new">+</span>' : ''}${id ? sic(D.SKILLS[id]) : ic('book', '#6b5fa0')}<small>Slot +${S.slotLv[i]}</small></button>`).join('')}</div>
+      const row = pas => { const ids = pas ? S.pas : S.slots, lvs = pas ? S.pasLv : S.slotLv, n = pas ? G.openPas(S) : open, need = pas ? D.PASSIVE_LEVEL : D.SLOT_LEVEL; return `<div class="grid four">${ids.map((id, i) => i >= n ? `<div class="tile off">${ic('lock')}<small>Level ${need[i]}</small></div>` : `<button class="tile" data-do="open" data-v="${pas ? 'pslot' : 'sslot'}:${i}" style="--r:${id ? D.SKILLS[id].col : '#5a4c96'}">${lvs[i] < S.level + 10 && G.can(S, G.slotCost(lvs[i])) ? '<span class="new">+</span>' : ''}${id ? sic(D.SKILLS[id]) : ic('book', '#6b5fa0')}<small>Slot +${lvs[i]}</small></button>`).join('')}</div>`; };
+      return `<h2>Skill aktif</h2><p>Dipakai dari kiri ke kanan begitu jedanya habis.</p>${row(false)}<h2>Skill pasif</h2>${row(true)}
         <div class="acts two" style="margin:0 0 4px">${act('autoSkills', '', 'Susun otomatis', 'class="calm"')}${act('open', 'odds', 'Lihat peluang', 'class="calm"')}</div>
         <h2>Panggil skill</h2><p>Salinan yang sama menaikkan bintang. Panggilan ke-10 pasti skill tingkat kelas tertinggimu.</p>
         <div class="acts two" style="margin:0">${act('pull', 1, `1 kali ${cost(c1)}`, S.res.gem >= c1.gem ? '' : 'disabled')}${act('pull', 10, `10 kali ${cost(c10)}`, S.res.gem >= c10.gem ? '' : 'disabled')}</div>
-        <h2>Koleksi ${pool.filter(id => S.skills[id]).length}/${pool.length}</h2><p>Setiap bintang menambah Atk 0,8%, dipasang atau tidak.</p>
-        <div class="grid">${pool.map(id => { const k = D.SKILLS[id], o = S.skills[id]; return `<button class="tile ${o ? '' : 'off'} ${S.slots.includes(id) ? 'on' : ''}" data-do="open" data-v="skill:${id}" style="--r:${k.col}">${sic(k)}${k.name}<small>${o ? stars(o.star) : 'Belum ada'}</small></button>`; }).join('')}</div>`;
+        <h2>Koleksi ${pool.filter(id => S.skills[id]).length}/${pool.length}</h2><p>Setiap bintang menambah ATK 0,8% dan Afinitas elemennya 1%, dipasang atau tidak.</p>
+        <div class="grid">${pool.map(id => { const k = D.SKILLS[id], o = S.skills[id]; return `<button class="tile ${o ? '' : 'off'} ${S.slots.includes(id) || S.pas.includes(id) ? 'on' : ''}" data-do="open" data-v="skill:${id}" style="--r:${k.col}">${sic(k)}${k.name}<small>${k.pas ? 'Pasif' : D.ELEM[k.el].name}</small><small>${o ? stars(o.star) : 'Belum ada'}</small></button>`; }).join('')}</div>`;
     },
     jelajah() {
       const lock = S.level < D.TOWER_LEVEL, f = S.tower + 1;
@@ -98,13 +99,16 @@
 
   // ---- Lembar di atas layar
   function skillText(id) {
-    const d = D.SKILLS[id], i = S.slots.indexOf(id), m = (S.skills[id] ? G.starMult(S.skills[id].star) : 1) * (i >= 0 ? 1 + .05 * S.slotLv[i] : 1), soft = 1 + (m - 1) * .25, who = { satu: 'musuh terdepan', dekat: 'musuh yang berdekatan', semua: 'semua musuh' }[d.area], t = [];
-    if (d.dmg) t.push(d.hits ? `${d.hits} pukulan acak, masing-masing ${pct(d.dmg * m)} Atk` : `${pct(d.dmg * m)} Atk ke ${who}`);
-    if (d.burn) t.push(`${pct(d.burn * m)} Atk selama 4 detik ke ${who}`); if (d.stun) t.push(`Stun ${String(d.stun).replace('.', ',')} detik`); if (d.heal) t.push(`Pulih ${pct(d.heal * soft)} HP`); if (d.shield) t.push(`Perisai ${pct(d.shield * soft)} HP`);
-    if (d.buff) t.push(Object.keys(d.buff).map(k => `${{ atk: 'Atk', aspd: 'Kecepatan serang', def: 'Tahan dmg' }[k]} +${pct(d.buff[k] * (k === 'atk' ? soft : 1))}`).join(', ') + ` selama ${d.time} detik`); if (d.summon) t.push(`Memanggil teman yang memukul ${pct(d.summon * m)} Atk tiap detik selama ${d.time} detik`);
-    return t.join('. ') + `. Jeda ${d.cd} detik.`;
+    const d = D.SKILLS[id], pi = S.pas.indexOf(id), i = S.slots.indexOf(id), star = S.skills[id] ? G.starMult(S.skills[id].star) : 1;
+    if (d.pas) { const m = pi >= 0 ? G.pasMult(S, pi) : star, val = { ...d.add, ...d.trig, aff: d.aff && Object.values(d.aff)[0] }; return d.text.replace(/\{(\w+)\}/g, (_, k) => pct(val[k] * m)) + '.'; }
+    const m = star * (i >= 0 ? 1 + .05 * S.slotLv[i] : 1), soft = 1 + (m - 1) * .25, who = { satu: 'satu musuh', dekat: 'musuh dalam 3x3 petak', baris: 'semua musuh sebaris', semua: 'semua musuh' }[d.area], t = [], st = D.STATUS;
+    if (d.dmg) t.push(d.hits ? `${d.hits} pukulan acak, masing-masing ${pct(d.dmg * m)} ATK` : `${pct(d.dmg * m)} ATK ke ${who}`);
+    if (d.dot) t.push(`${st[d.dot[0]].name} ${pct(d.dot[1] * m)} ATK selama 3 giliran ke ${who}`); if (d.st) t.push(`${pct(d.st[1])} peluang ${st[d.st[0]].name}: ${st[d.st[0]].text}`); if (d.cold) t.push(`Menambah ${d.cold} tumpukan Dingin`); if (d.knock) t.push(`Mendorong ${d.knock} petak`);
+    if (d.heal) t.push(`Pulih ${pct(d.heal * soft)} HP`); if (d.shield) t.push(`Perisai ${pct(d.shield * soft)} HP selama 3 giliran`);
+    if (d.buff) t.push(Object.keys(d.buff).map(k => `${k.toUpperCase()} +${pct(d.buff[k] * (k === 'atk' ? soft : 1))}`).join(', ') + ` selama ${d.time} giliran`); if (d.summon) t.push(`Memanggil teman yang memukul ${pct(d.summon * m)} ATK tiap giliranmu, ${d.time} kali`);
+    return t.join('. ') + `. Jeda ${d.cd} giliran.`;
   }
-  const gearText = g => `<div class="box dl" style="grid-template-columns:1fr auto"><span>${D.GEAR[g.slot].stat === 'atk' ? 'Atk' : 'HP'}</span><b>${fmt(G.gearMain(S, g))}</b>${g.sub.map(([k, v]) => `<span>${D.SUBS[k].name}</span><b>+${pct(v)}</b>`).join('')}</div>`;
+  const gearText = g => `<div class="box dl" style="grid-template-columns:1fr auto"><span>${D.GEAR[g.slot].stat === 'atk' ? 'ATK' : 'HP'}</span><b>${fmt(G.gearMain(S, g))}</b>${g.sub.map(([k, v]) => `<span>${D.SUBS[k].name}</span><b>+${pct(v)}</b>`).join('')}</div>`;
   const close = act('close', '', 'Tutup', 'class="calm"');
   const SHEETS = {
     class() {
@@ -113,19 +117,21 @@
     },
     slot(k) {
       const g = S.gear[k], lv = S.gearLv[k], c = G.gearCost(lv), max = lv >= S.level + 10, reso = Math.floor(Math.min(...Object.values(S.gearLv)) / 5);
-      return `<h2>${g ? gearName(g) : D.GEAR[k].name}</h2><p>${g ? `${D.RARITY[g.r].name}, tingkat barang ${g.il}` : 'Belum ada barang di slot ini'}</p>${g ? gearText(g) : ''}<div class="box"><h3>Slot +${lv}</h3><p>${max ? 'Batas slot adalah level karakter + 10.' : 'Menaikkan slot memperkuat barang apa pun yang dipasang.'}</p><p>Resonansi ${reso}: Atk dan HP +${reso * 3}%. Naik lagi saat semua slot mencapai +${(reso + 1) * 5}.</p></div>
+      return `<h2>${g ? gearName(g) : D.GEAR[k].name}</h2><p>${g ? `${D.RARITY[g.r].name}, tingkat barang ${g.il}` : 'Belum ada barang di slot ini'}</p>${g ? gearText(g) : ''}<div class="box"><h3>Slot +${lv}</h3><p>${max ? 'Batas slot adalah level karakter + 10.' : 'Menaikkan slot memperkuat barang apa pun yang dipasang.'}</p><p>Resonansi ${reso}: ATK dan HP +${reso * 3}%. Naik lagi saat semua slot mencapai +${(reso + 1) * 5}.</p></div>
         <div class="acts two">${act('upGear', k, `Naikkan ${cost(c)}`, !max && G.can(S, c) ? '' : 'disabled')}${act('upGear10', k, 'Naikkan 10 kali', !max && G.can(S, c) ? '' : 'disabled')}</div><div class="acts">${close}</div>`;
     },
     gear(id) {
       const g = S.bag.find(x => x.id === +id); if (!g) return null; const d = G.power(S, g) - G.power(S), now = S.gear[g.slot];
       return `<h2>${gearName(g)}</h2><p>${D.RARITY[g.r].name}, tingkat barang ${g.il}</p>${gearText(g)}<p class="${d > 0 ? 'up' : ''}" style="margin-top:10px">Kekuatan ${d >= 0 ? '+' : '-'}${fmt(Math.abs(d))} dibanding yang dipasang</p>${now ? `<p style="color:var(--mist);text-align:left;margin:8px 0 4px">Dipasang: ${gearName(now)}, tingkat ${now.il}</p>${gearText(now)}` : ''}<div class="acts two">${act('equip', g.id, 'Pasang')}${act('melt', g.id, `Lebur ${cost({ ore: 0 })} +${G.meltValue(g)} bijih`, 'class="calm"')}</div><div class="acts">${close}</div>`;
     },
-    sslot(i) {
-      i = +i; const id = S.slots[i], lv = S.slotLv[i], c = G.slotCost(lv), max = lv >= S.level + 10, own = G.pool(S).filter(x => S.skills[x] && x !== id);
-      return `<h2>${id ? D.SKILLS[id].name : 'Slot kosong'}</h2><p>${id ? skillText(id) : 'Pilih skill di bawah.'}</p><div class="box"><h3>Slot +${lv}</h3><p>${max ? 'Batas slot adalah level karakter + 10.' : 'Setiap tingkat menambah 5% pada skill apa pun di slot ini.'}</p></div><div class="acts two">${act('upSlot', i, `Naikkan ${cost(c)}`, !max && G.can(S, c) ? '' : 'disabled')}${act('upSlot10', i, 'Naikkan 10 kali', !max && G.can(S, c) ? '' : 'disabled')}</div>
-        ${own.length ? `<h2 style="margin-top:16px">Ganti dengan</h2><div class="grid">${own.map(x => `<button class="tile ${S.slots.includes(x) ? 'on' : ''}" data-do="equipSkill" data-v="${i}:${x}" style="--r:${D.SKILLS[x].col}">${sic(D.SKILLS[x])}${D.SKILLS[x].name}</button>`).join('')}</div>` : ''}<div class="acts">${close}</div>`;
+    sslot(i, pas) {
+      i = +i; const ids = pas ? S.pas : S.slots, id = ids[i], lv = (pas ? S.pasLv : S.slotLv)[i], c = G.slotCost(lv), max = lv >= S.level + 10, own = G.pool(S).filter(x => S.skills[x] && x !== id && !!D.SKILLS[x].pas === !!pas), up = pas ? 'upPas' : 'upSlot';
+      return `<h2>${id ? D.SKILLS[id].name : 'Slot kosong'}</h2><p>${id ? skillText(id) : own.length ? 'Pilih skill di bawah.' : 'Belum ada skill untuk slot ini. Dapatkan dari Panggil skill.'}</p><div class="box"><h3>Slot +${lv}</h3><p>${max ? 'Batas slot adalah level karakter + 10.' : `Setiap tingkat menambah ${pas ? '2,5' : '5'}% pada skill apa pun di slot ini.`}</p></div><div class="acts two">${act(up, i, `Naikkan ${cost(c)}`, !max && G.can(S, c) ? '' : 'disabled')}${act(up + '10', i, 'Naikkan 10 kali', !max && G.can(S, c) ? '' : 'disabled')}</div>
+        ${own.length ? `<h2 style="margin-top:16px">${id ? 'Ganti dengan' : 'Pasang'}</h2><div class="grid">${own.map(x => `<button class="tile ${ids.includes(x) ? 'on' : ''}" data-do="equipSkill" data-v="${i}:${x}" style="--r:${D.SKILLS[x].col}">${sic(D.SKILLS[x])}${D.SKILLS[x].name}</button>`).join('')}</div>` : ''}<div class="acts">${close}</div>`;
     },
-    skill(id) { const o = S.skills[id], k = D.SKILLS[id], need = o && D.COPIES[o.star]; return `<h2>${k.name}</h2><p>Skill ${D.CLASSES[k.cls].name}</p><div class="box"><p style="font-size:15px">${skillText(id)}</p></div><p style="margin-top:10px">${o ? `${stars(o.star)}${need ? `, ${o.n}/${need} salinan ke bintang berikutnya` : ', bintang penuh'}` : 'Belum dimiliki. Didapat dari Panggil skill.'}</p>${o ? `<div class="grid five">${S.slots.map((x, i) => i < G.openSlots(S) ? act('equipSkill', i + ':' + id, x === id ? 'Di sini' : 'Slot ' + (i + 1), `style="padding:4px 2px 7px;font-size:14px" ${x === id ? 'disabled' : ''}`) : '').join('')}</div>` : ''}<div class="acts">${close}</div>`; },
+    pslot(i) { return SHEETS.sslot(i, true); },
+    skill(id) { const o = S.skills[id], k = D.SKILLS[id], need = o && D.COPIES[o.star], ids = k.pas ? S.pas : S.slots, n = k.pas ? G.openPas(S) : G.openSlots(S); return `<h2>${k.name}</h2><p>Skill ${k.pas ? 'pasif' : 'aktif'} ${D.CLASSES[k.cls].name}${k.el ? ' ' + el(k.el) : ''}</p><div class="box"><p style="font-size:15px">${skillText(id)}</p></div><p style="margin-top:10px">${o ? `${stars(o.star)}${need ? `, ${o.n}/${need} salinan ke bintang berikutnya` : ', bintang penuh'}` : 'Belum dimiliki. Didapat dari Panggil skill.'}</p>${o ? n ? `<div class="grid four">${ids.map((x, i) => i < n ? act('equipSkill', i + ':' + id, x === id ? 'Di sini' : 'Slot ' + (i + 1), `style="padding:4px 2px 7px;font-size:14px" ${x === id ? 'disabled' : ''}`) : '').join('')}</div>` : `<p>Slot pasif pertama terbuka di level ${D.PASSIVE_LEVEL[0]}.</p>` : ''}<div class="acts">${close}</div>`; },
+    enemies() { const kinds = [...new Set(B.waves.flat().map(w => w.k))], me = D.CLASSES[S.cls].el; return `<h2>Musuh di sini</h2><p>Serangan dengan elemen kelemahan memberi dmg 33% lebih besar. Serangan biasamu berelemen ${D.ELEM[me].name}.</p>${kinds.map(k => { const f = D.FOES[k]; return `<div class="box row"><img class="big" style="object-fit:contain" src="${Sprites.url(Sprites.foe(k, B.region.hue, 0).img)}" alt=""><div class="grow"><h3>${f.name}</h3><p>Lemah terhadap ${el(f.weak)}</p><p>Tahan terhadap ${el(f.res)}</p>${f.st ? `<p>Bisa memberi ${D.STATUS[f.st[0]].name}: ${D.STATUS[f.st[0]].text}</p>` : f.knock ? '<p>Bisa mendorong mundur</p>' : ''}</div></div>`; }).join('')}<p style="margin-top:10px">Petak merah menandai jurus bos di giliran berikutnya. Karaktermu berusaha menghindarinya.</p><div class="acts">${close}</div>`; },
     odds() { const t = D.CLASSES[S.cls].tier; return `<h2>Peluang panggilan</h2><p>Hanya skill di jalur kelasmu yang keluar.</p><div class="box dl" style="grid-template-columns:1fr auto">${[1, 2, 3, 4].filter(x => x <= t).map(x => `<span>Skill ${D.CLASSES[G.pathOf(S.cls)[x - 1]].name}</span><b>${t === 1 ? '100%' : x === t ? '22%' : pct(.78 / (t - 1))}</b>`).join('')}</div><p style="margin-top:10px">Paling lambat ${Math.max(1, 10 - S.pity)} panggilan lagi sampai skill ${D.CLASSES[S.cls].name}.</p><div class="acts">${close}</div>`; },
     daily() { return `<h2>Misi harian</h2><p>Berganti saat tanggal di HP berganti.</p>${D.DAILY.map(m => { const v = G.dailyProgress(S, m), got = S.dailyDone[m.id]; return `<div class="box row"><div class="grow"><h3 style="font:700 15px/1.2 Nunito">${m.t}</h3><p>${fmt(v)}/${m.n}</p>${resList(m.r)}</div>${got ? ic('check').replace('<img', '<img class="big" style="width:28px;height:28px"') : act('daily', m.id, 'Ambil', v >= m.n ? '' : 'disabled')}</div>`; }).join('')}<div class="acts">${close}</div>`; },
     menu() {
@@ -152,6 +158,8 @@
     build(v) { if (G.build(S, v, Date.now())) { beep(GOOD); toast(`${v === 'cart' ? 'Gerobak' : 'Tenda'} naik ke tingkat ${S[v]}`); } },
     best() { const n = G.equipBest(S); if (n) { beep(GOOD); toast(`${n} barang diganti`); } }, equip(v) { G.equip(S, +v); shut(); beep(TAP); }, melt(v) { toast(`+${G.melt(S, +v)} bijih`); shut(); }, meltAll() { const v = G.meltAll(S); toast(v ? `+${fmt(v)} bijih. Barang yang lebih kuat disimpan` : 'Semua barang di tas lebih kuat dari yang dipasang'); },
     upGear(v) { G.upGear(S, v) && beep(TAP); }, upGear10(v) { const n = many(10, () => G.upGear(S, v)); if (n) { beep(GOOD); toast(`Slot naik ${n} tingkat`); } }, upSlot(v) { G.upSlot(S, +v) && beep(TAP); }, upSlot10(v) { const n = many(10, () => G.upSlot(S, +v)); if (n) { beep(GOOD); toast(`Slot naik ${n} tingkat`); } },
+    upPas(v) { G.upPas(S, +v) && beep(TAP); }, upPas10(v) { const n = many(10, () => G.upPas(S, +v)); if (n) { beep(GOOD); toast(`Slot naik ${n} tingkat`); } },
+    speed() { S.opt.speed = (S.opt.speed || 1) % 3 + 1; },
     autoSkills() { G.autoSkills(S); toast('Skill disusun ulang'); }, equipSkill(v) { const [i, id] = v.split(':'); G.equipSkill(S, +i, id); shut(); beep(TAP); },
     pull(v) { const out = G.pull(S, +v); if (!out) return; beep(out.some(o => o.fresh) ? WOW : GOOD); open({ html: () => `<h2>Skill didapat</h2><div class="grid" style="margin-top:12px">${out.map(o => { const k = D.SKILLS[o.id]; return `<div class="tile" style="--r:${k.col}">${sic(k)}${k.name}<small class="${o.fresh ? 'up' : ''}">${o.fresh ? 'Baru' : stars(S.skills[o.id].star)}</small></div>`; }).join('')}</div><div class="acts two">${act('pull', v, `${v} kali lagi ${cost(G.pullCost(S, +v))}`, S.res.gem >= G.pullCost(S, +v).gem ? '' : 'disabled')}${close}</div>` }); },
     hatch(v) { const out = G.hatch(S, +v); if (!out) return; beep(WOW); open({ html: () => `<h2>Telur menetas</h2><div class="grid slots" style="margin-top:12px">${out.map(o => { const p = D.PETS[o.id]; return `<div class="tile" style="--r:${D.RARITY[p.r].col}"><img style="width:auto;height:36px" src="${Sprites.url(Sprites.pet(o.id))}" alt="">${p.name}<small class="${o.fresh ? 'up' : ''}">${o.fresh ? 'Baru' : stars(S.pets[o.id].star)}</small></div>`; }).join('')}</div><div class="acts">${close}</div>` }); }, pet(v) { S.pet = v; toast(D.PETS[v].name + ' ikut bertarung'); },
@@ -183,26 +191,27 @@
     $('dailydot').hidden = !D.DAILY.some(m => !S.dailyDone[m.id] && G.dailyProgress(S, m) >= m.n);
     const g = G.guide(S), ge = $('guide'); ge.className = g.done ? 'done' : ''; ge.children[1].textContent = g.t; ge.children[2].textContent = g.done ? 'Ambil hadiah' : `${fmt(g.v)}/${g.n}`;
     const d = dots(), nav = Object.keys(TABS).map(k => `<button data-do="tab" data-v="${k}" aria-current="${k === tab}">${ic(TABS[k][1])}${TABS[k][0]}${d[k] ? '<em></em>' : ''}</button>`).join(''); if ($('nav').last !== nav) { $('nav').last = nav; $('nav').innerHTML = nav; }
-    const html = PANEL[tab](); if (html !== frame) { frame = html; const y = $('panel').scrollTop; $('panel').innerHTML = html; $('panel').scrollTop = y; }
+    const page = PANEL[tab](); if (page !== frame) { frame = page; const y = $('panel').scrollTop; $('panel').innerHTML = page; $('panel').scrollTop = y; }
   }
-  let skKey = '';
+  let skKey = '', ordKey = '';
+  const html = (id, v) => { const e = $(id); if (e.last !== v) { e.last = v; e.innerHTML = v; } };
   function hud() {
-    const m = B.mode, h = B.hero; text('stage', m.type === 'stage' ? `${B.region.name} ${m.n}` : m.type === 'tower' ? `Menara lantai ${m.f}` : `${D.TRIALS[m.key].name} tingkat ${m.lv}`);
-    const w = B.waves.map((v, i) => `<i class="${i <= B.wave ? 'on' : ''} ${v.some(x => x.boss) ? 'boss' : ''}"></i>`).join(''); if ($('waves').last !== w) { $('waves').last = w; $('waves').innerHTML = w; }
-    text('clock', Math.ceil(Math.max(0, B.left)) + ' dtk'); $('clock').className = B.left < 10 ? 'soon' : '';
-    const boss = B.foes.find(f => f.boss === 2); $('boss').hidden = !boss; if (boss) $('boss').firstChild.style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
+    const m = B.mode, v = Scene.hero; text('stage', m.type === 'stage' ? `${B.region.name} ${m.n}` : m.type === 'tower' ? `Menara lantai ${m.f}` : `${D.TRIALS[m.key].name} tingkat ${m.lv}`);
+    html('waves', B.waves.map((w, i) => `<i class="${i <= B.wave ? 'on' : ''} ${w.some(x => x.boss) ? 'boss' : ''}"></i>`).join(''));
+    text('clock', `Ronde ${Math.min(B.round, B.max)}/${B.max}`); $('clock').className = B.max - B.round < 5 ? 'soon' : ''; text('speed', (S.opt.speed || 1) + 'x');
     const farm = m.type === 'stage' && !S.push; $('push').hidden = !(farm || m.type !== 'stage'); text('push', farm ? `Tantang tahap ${S.best + 1}` : 'Keluar');
-    $('hpf').style.width = Math.max(0, h.hp / h.st.hp * 100) + '%'; $('hpf').style.maxWidth = 'calc(100% - 4px)'; $('sh').style.width = Math.min(96, h.shield / h.st.hp * 100) + '%'; text('hpt', fmt(Math.max(0, h.hp)));
-    const key = S.slots.join() + G.openSlots(S); if (key !== skKey) { skKey = key; $('skills').innerHTML = S.slots.map((id, i) => i >= G.openSlots(S) ? `<div class="sk lock">${ic('lock')}</div>` : id ? `<div class="sk" style="box-shadow:inset 0 -3px 0 ${D.SKILLS[id].col}">${sic(D.SKILLS[id])}<i></i></div>` : '<div class="sk"></div>').join(''); }
-    for (const s of B.skills) { const e = $('skills').children[s.slot], i = e && e.querySelector('i'); if (i) i.style.height = Math.min(100, s.cd / s.def.cd * 100) + '%'; }
+    const next = B.phase === 'fight' ? Battle.order(B, 6) : [], key = next.map(u => u.id).join() + B.n + S.cls; if (key !== ordKey) { ordKey = key; $('order').innerHTML = next.map(u => `<i class="${u.id ? '' : 'me'}" style="background-image:url(${u.id ? Sprites.url(Sprites.foe(u.k, B.region.hue, u.boss).img) : Sprites.portrait(S.cls)})"></i>`).join(''); }
+    if (v) { const max = B.hero.a.hp; $('hpf').style.width = Math.max(0, v.hp / max * 100) + '%'; $('hpf').style.maxWidth = 'calc(100% - 4px)'; $('sh').style.width = Math.min(96, v.sh / max * 100) + '%'; text('hpt', fmt(Math.max(0, v.hp))); }
+    const sk = S.slots.join() + G.openSlots(S); if (sk !== skKey) { skKey = sk; $('skills').innerHTML = S.slots.map((id, i) => i >= G.openSlots(S) ? `<div class="sk lock">${ic('lock')}</div>` : id ? `<div class="sk" style="box-shadow:inset 0 -3px 0 ${D.SKILLS[id].col}">${sic(D.SKILLS[id])}<i></i></div>` : '<div class="sk"></div>').join(''); }
+    for (const s of B.skills) { const e = $('skills').children[s.slot], i = e && e.querySelector('i'); if (i) { i.hidden = s.cd <= 0; if (i.textContent !== String(s.cd)) i.textContent = s.cd; } }
   }
   function tick(t) {
     requestAnimationFrame(tick); const real = Math.min(5, (t - last) / 1000 || 0); last = t; if (!S || !B || document.hidden) return;
-    let left = Math.min(real, .25); S.playSec += left;
-    while (left > 0) { const dt = Math.min(1 / 30, left); left -= dt; Battle.step(B, dt * speed); }
-    for (const e of B.ev) if (e.e === 'kill' && B.mode.type === 'stage') levelUp(G.onKill(S, B.n, e.boss));
-    Scene.events(B, fmt); B.ev.length = 0; Scene.draw(B, S, real, fmt); hud();
-    if (B.phase === 'won' || B.phase === 'lost') { wait += real; if (wait > (B.phase === 'won' ? .7 : 1.3)) ended(); }
+    let left = Math.min(real, .25), up = 0; S.playSec += left;
+    const rate = speed * (S.opt.speed || 1); while (left > 0) { const dt = Math.min(1 / 30, left); left -= dt; Battle.step(B, dt * rate); Scene.events(B); for (const e of B.ev) if (e.e === 'kill' && B.mode.type === 'stage') up += G.onKill(S, B.n, e.boss); B.ev.length = 0; }
+    levelUp(up);
+    Scene.draw(B, S, real, fmt, rate); hud();
+    if (B.phase === 'won' || B.phase === 'lost') { wait += real; if (wait > (B.phase === 'won' ? .9 / rate : 1.4)) ended(); }
     if ((uiT += real) > 1 && !pressing) { uiT = 0; const now = Date.now(); G.accrue(S, now); if (G.newDay(S, now)) toast('Hari baru: jatah ujian kembali dan 2 gulungan gratis'); if (B.mode.type === 'stage' && G.retry(S)) toast('Kekuatanmu naik. Menantang tahap ' + S.stage); render(); if (sheet && sheet.k === 'daily') drawSheet(); }
     if ((saveT += real) > 10) { saveT = 0; save(); }
   }

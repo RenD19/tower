@@ -9,9 +9,11 @@ function spend(S, now) {
   G.equipBest(S); G.meltAll(S);
   while (go) { go = false; for (const k of ['cart', 'tent']) if (G.build(S, k, now)) go = true;
     const k = Object.keys(S.gearLv).sort((a, b) => S.gearLv[a] - S.gearLv[b])[0]; if (G.upGear(S, k)) go = true;
-    const i = [0, 1, 2, 3, 4].filter(i => i < G.openSlots(S)).sort((a, b) => S.slotLv[a] - S.slotLv[b])[0]; if (G.upSlot(S, i)) go = true; }
+    const all = [0, 1, 2, 3].flatMap(i => [[S.slotLv[i] - 4, G.upSlot, i], [S.pasLv[i], G.upPas, i]]).filter(([, f, i]) => i < (f === G.upSlot ? G.openSlots(S) : G.openPas(S))).sort((a, b) => a[0] - b[0])[0]; if (all[1](S, all[2])) go = true; }
 }
-function fight(S, mode) { const b = B.start(S, mode); let kills = 0; while (b.phase !== 'won' && b.phase !== 'lost') { B.step(b, 1 / 20); for (const e of b.ev) if (e.e === 'kill' && mode.type === 'stage') { G.onKill(S, b.n, e.boss); kills++; } b.ev.length = 0; } return b; }
+const SPEED = 2; // pemain simulasi memakai kecepatan 2x
+function fight(S, mode) { const b = B.start(S, mode); b.t = B.simulate(b, e => { if (e.e === 'kill' && mode.type === 'stage') G.onKill(S, b.n, e.boss); }) / SPEED; rounds.push(b.round); return b; }
+const rounds = [];
 function run(plan, days, sd = 7, log = true) {
   G.setRng(seed(sd)); B.setRng(seed(sd + 1)); let now = new Date(2027, 0, 1, 7).getTime(); const S = G.create(plan[0], now); S.plan = plan; const marks = [];
   for (let d = 1; d <= days; d++) for (let s = 0; s < 4; s++) {
@@ -27,12 +29,13 @@ function run(plan, days, sd = 7, log = true) {
   return S;
 }
 module.exports = { run };
+const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
 if (require.main === module) {
   // node test/bot.js [nomor jalur 0-3] [benih]; tanpa nomor, semua jalur dijalankan.
   const plans = [['warrior', 'duelist', 'berserker', 'conqueror'], ['warrior', 'knight', 'paladin', 'guardian'], ['mage', 'sorcerer', 'archmage', 'destroyer'], ['mage', 'sage', 'arcanist', 'dominator']];
   const only = process.argv[2];
   plans.forEach((p, i) => {
     if (only !== undefined && +only !== i) return; console.log(p[3]);
-    for (const d of [1, 3, 7, 14, 30]) { const S = run(p, d, +process.argv[3] || 7, d === 1); console.log(`hari ${d}: tahap ${S.best}, level ${S.level}, ${S.cls}, menara ${S.tower}, slot ${S.gearLv.senjata}/${S.slotLv[0]}, gerobak ${S.cart}, tenda ${S.tent}, bijih ${S.res.ore}`); }
+    for (const d of [1, 3, 7, 14, 30]) { const S = run(p, d, +process.argv[3] || 7, d === 1); console.log(`hari ${d}: tahap ${S.best}, level ${S.level}, ${S.cls}, menara ${S.tower}, slot ${S.gearLv.senjata}/${S.slotLv[0]}, gerobak ${S.cart}, tenda ${S.tent}, bijih ${S.res.ore}, ronde ${med(rounds)}`); rounds.length = 0; }
   });
 }
