@@ -22,7 +22,7 @@ Buka `index.html` di browser, tanpa langkah build.
 - Bos besar mengancang-ancang satu giliran (petak merah), lalu menghantam petak itu.
 - 4 skill aktif dan 4 pasif. Simpanan versi 1 (5 slot) dipindahkan di `Game.load`.
 
-AFK dihitung dari selisih jam perangkat sejak terakhir dibuka, jadi tidak butuh server. Batasnya 8 jam, naik 1 jam per tingkat Tenda sampai 24 jam. Mengubah jam HP ikut mengubah hasilnya.
+AFK dihitung dari selisih jam perangkat sejak terakhir dibuka, jadi tidak butuh server. Batasnya 8 jam, naik 1 jam per tingkat Tenda sampai 24 jam. Permata dan gulungan (15 summon per hari, `SUMMON` di `src/game.js`) punya batas 24 jam sendiri. Mengubah jam HP ikut mengubah hasilnya.
 
 - Uji aturan: `node --test test/game.test.js`
 - Uji layar tanpa jaringan: `node build.js && node test/browser.js`

@@ -55,6 +55,7 @@
       const cartNext = S.cart === 2 ? 'Berikutnya: mulai mengumpulkan bijih dan esensi' : S.cart === 4 ? 'Berikutnya: mulai mengumpulkan perlengkapan' : 'Berikutnya: hasil lebih banyak';
       return `<div class="box loot"><div class="row between"><h3>${full ? 'Gerobak penuh' : 'Isi gerobak'}</h3><span>${span(S.afk.sec)} dari ${G.capHours(S)} jam</span></div>
         <div class="meter"><i style="width:${Math.min(100, S.afk.sec / cap * 100)}%"></i></div>${Object.keys(loot).some(k => loot[k] >= 1) ? resList(loot) : '<p>Gerobak terus terisi, juga saat game ditutup.</p>'}
+        <p class="note" style="margin-top:8px">${fmt(G.SUMMON.gem)} permata dan ${G.SUMMON.ticket} gulungan per hari, cukup untuk 15 panggilan. Keduanya terkumpul sampai ${G.SUMMON.hours} jam walau gerobak penuh.</p>
         <div class="acts">${act('claim', '', 'Ambil semua', S.afk.sec < 60 ? 'disabled' : '')}</div></div>
         <h2>Bangunan</h2>
         ${build('cart', 'Gerobak', 'cart', `${fmt(r.gold)} emas dan ${fmt(r.wood)} kayu per jam`, cartNext)}
@@ -147,7 +148,7 @@
 
   function afkSheet(gap) {
     const h = S.afk.sec, loot = S.afk.loot, full = h >= G.capHours(S) * 3600 - 1;
-    open({ html: () => `<h2>Selamat datang kembali</h2><p>Kamu pergi ${span(gap)}. ${full ? `Gerobak penuh di ${G.capHours(S)} jam.` : 'Gerobak terus bekerja.'}</p><div class="box">${resList(loot)}</div><div class="acts">${act('claim', '', 'Ambil semua')}</div>` });
+    open({ html: () => `<h2>Selamat datang kembali</h2><p>Kamu pergi ${span(gap)}. ${full ? `Gerobak penuh di ${G.capHours(S)} jam. Permata dan gulungan terkumpul sampai ${G.SUMMON.hours} jam.` : 'Gerobak terus bekerja.'}</p><div class="box">${resList(loot)}</div><div class="acts">${act('claim', '', 'Ambil semua')}</div>` });
   }
 
   // ---- Tombol

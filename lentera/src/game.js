@@ -189,6 +189,8 @@ const Game = (() => {
     if (S.cart >= 5) r.gear = 1.5 + S.cart * .1;
     return r;
   }
+  // Permata dan gulungan untuk 15 summon per hari. Punya batas 24 jam sendiri, lepas dari Tenda, jadi klaim sekali atau berkali-kali sehari hasilnya sama.
+  const SUMMON = { hours: 24, ticket: 5, gem: 10 * PULL };
   // Satu-satunya jalan waktu masuk ke game: selisih jam HP sejak terakhir dihitung. Jadi hasilnya sama
   // entah game terbuka, tertutup, atau HP mati. Jam yang mundur hanya menggeser patokan.
   function accrue(S, now) {
@@ -196,6 +198,8 @@ const Game = (() => {
     if (!(gap > 0)) return 0;
     const dt = Math.min(gap, Math.max(0, capHours(S) * HOUR - S.afk.sec)), r = rates(S);
     S.afk.sec += dt; for (const k in r) S.afk.loot[k] = (S.afk.loot[k] || 0) + r[k] * dt / HOUR;
+    const had = S.afk.summon || 0, more = Math.min(gap, Math.max(0, SUMMON.hours * HOUR - had)); S.afk.summon = had + more;
+    for (const k of ['ticket', 'gem']) S.afk.loot[k] = (S.afk.loot[k] || 0) + SUMMON[k] * more / (SUMMON.hours * HOUR);
     return gap;
   }
   function claim(S, now) {
@@ -205,7 +209,8 @@ const Game = (() => {
       const v = Math.floor(S.afk.loot[k]); if (!v) continue; got[k] = v;
       if (k === 'exp') up = addExp(S, v); else if (k === 'gear') { got.items = []; for (let i = 0; i < v; i++) { const g = makeGear(S, Math.max(1, S.best), rollRarity(S)); got.items.push(g); addGear(S, g); } } else S.res[k] += v;
     }
-    const left = (S.afk.loot.gear || 0) % 1; S.afk.sec = 0; S.afk.loot = left ? { gear: left } : {};
+    const left = {}; for (const k of ['gear', 'ticket', 'gem']) { const v = (S.afk.loot[k] || 0) % 1; if (v) left[k] = v; } // pecahan yang langka tidak hilang saat klaim
+    S.afk.sec = S.afk.summon = 0; S.afk.loot = left;
     S.n.claims++; daily(S, 'claim', 1);
     return { got, sec, up };
   }
@@ -271,7 +276,7 @@ const Game = (() => {
   function retry(S) { if (!S.push && power(S) >= S.lossPower * 1.04) { S.push = true; S.stage = S.best + 1; return true; } return false; }
 
   return { create, load, stats, power, skillMult, pasMult, openPas, upPas, fill, starMult, gearMain, expNeed, addExp, pathOf, classChoices, setClass, pool, openSlots, pull, pullCost, autoSkills, equipSkill, slotCost, gearCost,
-    makeGear, addGear, equip, equipBest, better, melt, meltAll, meltValue, can, pay, upGear, upSlot, capHours, rates, accrue, claim, build, buildCost, newDay, dailyProgress, takeDaily, trial, trialLeft, buyEntry,
+    makeGear, addGear, equip, equipBest, better, melt, meltAll, meltValue, can, pay, upGear, upSlot, SUMMON, capHours, rates, accrue, claim, build, buildCost, newDay, dailyProgress, takeDaily, trial, trialLeft, buyEntry,
     EXTRA, trialStage, trialReward, payTrial, towerStage, towerReward, winTower, hatch, guide, takeGuide, onKill, winStage, loseStage, retry, setRng: f => { rng = f; }, dayOf };
 })();
 if (typeof module !== 'undefined') module.exports = Game;
