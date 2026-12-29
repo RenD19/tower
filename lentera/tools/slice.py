@@ -12,6 +12,7 @@ from scipy import ndimage
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SRC = sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/aset-asli'
+PARTS = 'head body arm leg wpn off'.split()
 SHEETS = {
     '1-karakter.png': (4, 4, 'warrior duelist berserker conqueror knight paladin guardian mage sorcerer archmage destroyer sage arcanist dominator cart summon'.split()),
     '2-monster.png': (5, 4, 'slime jamur babi kelelawar kaktus kadal mata hantu tengkorak golem kucing katak burung kura rubah kunang serigala naga rimba nagaroh'.split()),
@@ -19,9 +20,12 @@ SHEETS = {
                           'helm zirah sepatu cincin gold gem ticket wood stone ore ess egg exp gear tent cart map paw book tower cog check lock list').split()),
     '5-status.png': (8, 5, ('fisik api air angin cahaya gelap st_atk st_spd st_def st_bakar st_racun st_lambat st_lemah st_pecah st_rapuh st_buta st_basah st_dingin st_beku st_pingsan '
                             'p_otot p_insting p_sirkuit p_selubung p_tapak p_celah p_tameng p_balas p_membara p_gema p_akar p_spora p_didih p_doa p_hawa p_panen p_takluk p_kokoh p_sisa p_ikatan').split()),
-    '6-efek.png': (4, 6, [e + str(i) for e in 'fisik api air angin cahaya gelap'.split() for i in (1, 2, 3, 4)]),
+    '6-rig-warrior.png': (7, 6, [c + '.' + p for p in PARTS for c in 'warrior duelist berserker conqueror knight paladin guardian'.split()]),
+    '7-rig-mage.png': (7, 6, [c + '.' + p for p in PARTS for c in 'mage sorcerer archmage destroyer sage arcanist dominator'.split()]),
+    '8-vfx-1.png': (8, 5, [k + i for k in ('tebas pusaran hantam napas apibola pakues percik embun tikam angin bulan dinding tombak sumpah bara rantai fokus rimba lumut mataair').split() for i in '12']),
+    '9-vfx-2.png': (8, 5, [k + i for k in ('amuk darah gempa cahaya palu berkat badai tpetir lingkar golem wabah restu seribu titah benteng hukuman bintang surya nagaroh musim').split() for i in '12']),
 }
-KEYS = ['hero', 'foe', 'icon', 'extra', 'fx']
+KEYS = ['hero', 'foe', 'icon', 'extra', 'rig1', 'rig2', 'vfx1', 'vfx2']
 
 
 def pitch(img):

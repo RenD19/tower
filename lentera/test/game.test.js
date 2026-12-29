@@ -84,3 +84,7 @@ test('kalah lalu lebih kuat: tantangan diulang otomatis', () => {
   const S = G.create('warrior', T0); S.best = 5; S.stage = 6; G.loseStage(S, 6); assert.equal(S.stage, 5); assert.equal(G.retry(S), false); S.level = 9; assert.ok(G.retry(S)); assert.equal(S.stage, 6);
 });
 test('simpanan rusak ditolak', () => { assert.throws(() => G.load('{}', T0)); assert.throws(() => G.load('rusak', T0)); });
+test('setiap skill aktif punya gerakan yang berawal dan berakhir di posisi diam', () => {
+  const R = require('../src/rig.js'), rest = R.zero(); for (const id in D.SKILLS) if (!D.SKILLS[id].pas) assert.ok(R.CLIPS[id], id);
+  for (const id in R.CLIPS) { const c = R.CLIPS[id]; assert.deepEqual(R.pose(id, 0), rest, id); assert.deepEqual(R.pose(id, c.d), rest, id); for (let i = 1; i < c.keys.length; i++) assert.ok(c.keys[i][0] > c.keys[i - 1][0], id + ' urutan kunci'); for (let t = 0; t < c.d; t += .01) for (const v of Object.values(R.pose(id, t))) assert.ok(Number.isFinite(v), id); }
+});

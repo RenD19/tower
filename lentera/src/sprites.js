@@ -84,7 +84,7 @@ const Sprites = (() => {
   };
   function hero(cls) {
     return memo('hero' + cls, () => {
-      const art = cut('hero', cls); if (art) return { art: sized(art, .5), hurt: sized(white(art), .5) };
+      const art = cut('hero', cls); if (art) return { art: sized(art, .5), hurt: sized(white(art), .5), rig: Rig.get(cls) };
       const L = LOOK[cls], hat = HATS[L.hat], base = BODY.trim().split(/\s+/), over = hat.rows.trim().split(/\s+/), rows = Array.from({ length: hat.dy }, () => '............').concat(base);
       over.forEach((r, y) => { rows[y] = [...rows[y]].map((ch, x) => r[x] && r[x] !== '.' ? r[x] : ch).join(''); });
       const pal = { h: L.h, s: '#ffd0a6', k: INK, b: L.b, c: L.c, d: shade(L.b, -.35), a: L.a, f: L.f };
@@ -154,8 +154,8 @@ const Sprites = (() => {
     list: ['.aaaaaaaa. aabbbbbbaa abkbkkkkba abbbbbbbba abkbkkkkba abbbbbbbba abkbkkkkba aabbbbbbaa .aaaaaaaa.', '#ffb648', { b: '#fff0d6' }],
   };
   const DIM = '#6b5fa0'; // ikon untuk slot kosong
-  // Lembar 6: empat gambar per elemen. Lembar 5: ikon elemen, status, dan skill pasif.
-  const fx = el => memo('fx' + el, () => { const f = [1, 2, 3, 4].map(i => cut('fx', el + i)); return f[0] ? f.map(c => sized(c, 26 / Math.max(...f.map(q => Math.max(q.width, q.height))))) : null; });
+  // Lembar 8 dan 9: dua gambar tiap skill, awal lalu benturan. Lembar 5: ikon elemen, status, dan skill pasif.
+  const vfx = id => memo('vfx' + id, () => { const f = [1, 2].map(i => cut('vfx1', id + i) || cut('vfx2', id + i)); return f[0] && f[1] ? f.map(c => sized(c, 30 / Math.max(c.width, c.height))) : null; });
   const pip = k => memo('pip' + k, () => cut('extra', 'st_' + k) || (() => { const c = canvas(13, 13), g = c.getContext('2d'), st = Data.STATUS[k]; g.fillStyle = INK; g.fillRect(1, 0, 11, 13); g.fillRect(0, 1, 13, 11); g.fillStyle = st.col; g.fillRect(1, 1, 11, 11); const a = cut('icon', st.icon); g.fillStyle = INK; if (a) { g.imageSmoothingEnabled = true; g.drawImage(a, 1, 1, 11, 11); } else g.fillRect(4, 4, 5, 5); return c; })());
   const has = name => !!cut('extra', name);
   const icon = (name, col) => memo('i' + name + (col || ''), () => {
@@ -164,5 +164,5 @@ const Sprites = (() => {
     name = { cross: 'sword', quake: 'axe', spirit: 'leaf', flask: 'skull', meteor: 'star', dragon: 'golem' }[name] || name; const [r, c, p] = ICON[name], base = col || c || '#cfc8e6'; return make(r, { a: base, b: shade(base, -.4), h: '#a8693f', w: '#ffffff', k: INK, ...p }).toDataURL(); });
   const url = c => c.url || (c.url = c.toDataURL());
   const portrait = cls => memo('p' + cls, () => { const h = hero(cls); if (h.art) { const n = Math.max(h.art.width, h.art.height), c = canvas(n, n); c.getContext('2d').drawImage(h.art, (n - h.art.width) >> 1, n - h.art.height); return c.toDataURL(); } const c = canvas(26, 26), g = c.getContext('2d'); if (h.cape) g.drawImage(h.cape, 3, 15); g.drawImage(h.weapon, 26 - h.weapon.width, 24 - h.weapon.height); g.drawImage(h.foot, 7, 23); g.drawImage(h.foot, 12, 23); g.drawImage(h.body, 4, 24 - h.body.height); if (h.shield) g.drawImage(h.shield, 1, 15); return c.toDataURL(); });
-  return { ready, fx, pip, has, summon, sheets, make, shade, canvas, hero, foe, pet, cart, wheel, icon, url, portrait, INK, LOOK };
+  return { ready, cut, white, vfx, pip, has, summon, sheets, make, shade, canvas, hero, foe, pet, cart, wheel, icon, url, portrait, INK, LOOK };
 })();
