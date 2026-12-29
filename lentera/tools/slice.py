@@ -17,7 +17,11 @@ SHEETS = {
     '2-monster.png': (5, 4, 'slime jamur babi kelelawar kaktus kadal mata hantu tengkorak golem kucing katak burung kura rubah kunang serigala naga rimba nagaroh'.split()),
     '3-ikon.png': (8, 6, ('sword swirl heart shield wind moon axe flame ice bolt drop star leaf skull golem hammer sun cross quake spirit flask meteor dragon kiri '
                           'helm zirah sepatu cincin gold gem ticket wood stone ore ess egg exp gear tent cart map paw book tower cog check lock list').split()),
+    '5-status.png': (8, 5, ('fisik api air angin cahaya gelap st_atk st_spd st_def st_bakar st_racun st_lambat st_lemah st_pecah st_rapuh st_buta st_basah st_dingin st_beku st_pingsan '
+                            'p_otot p_insting p_sirkuit p_selubung p_tapak p_celah p_tameng p_balas p_membara p_gema p_akar p_spora p_didih p_doa p_hawa p_panen p_takluk p_kokoh p_sisa p_ikatan').split()),
+    '6-efek.png': (4, 6, [e + str(i) for e in 'fisik api air angin cahaya gelap'.split() for i in (1, 2, 3, 4)]),
 }
+KEYS = ['hero', 'foe', 'icon', 'extra', 'fx']
 
 
 def pitch(img):
@@ -93,7 +97,7 @@ art = {}
 for i, (f, (c, r, names)) in enumerate(SHEETS.items()):
     path = os.path.join(SRC, f)
     if not os.path.exists(path): continue
-    im, pos = pack(sheet(path, c, r, names)); im = im.quantize(255, method=Image.Quantize.FASTOCTREE, dither=0); im.save(os.path.join(ROOT, 'art', f)); art[['hero', 'foe', 'icon'][i]] = {'src': uri(im), 'pos': pos}
+    im, pos = pack(sheet(path, c, r, names)); im = im.quantize(255, method=Image.Quantize.FASTOCTREE, dither=0); im.save(os.path.join(ROOT, 'art', f)); art[KEYS[i]] = {'src': uri(im), 'pos': pos}
 bg = os.path.join(SRC, '4-latar.png')
 if os.path.exists(bg):
     im = Image.open(bg).convert('RGB'); w, h = im.size; s = Image.new('RGB', (1008, 1504)); e = 4  # e: buang garis batas antarsel
