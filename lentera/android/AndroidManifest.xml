@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Sengaja tanpa uses-permission sama sekali: aplikasi tidak bisa memakai internet. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="id.jejak.lentera" android:versionCode="3" android:versionName="1.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="id.jejak.lentera" android:versionCode="5" android:versionName="1.4">
   <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
   <application android:label="Jejak Lentera" android:icon="@drawable/icon" android:theme="@style/Game" android:allowBackup="true">
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|fontScale">

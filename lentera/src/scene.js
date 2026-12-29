@@ -63,22 +63,26 @@ const Scene = (() => {
   function events(B) { if (cur !== B) reset(B); for (const e of B.ev) { if (e.e === 'turn') { if (queue.length) flushTo(B, Infinity); clock = 0; } queue.push(e); } }
   let show = String;
   function flushTo(B, t) { queue = queue.filter(e => { if ((e.at || 0) > t) return true; play(B, e); return false; }); }
+  const act = (v, name) => { v.act = name; v.at = 0; };
   const color = (e) => e.kind === 'foe' || e.id === 0 ? '#ff7f8c' : e.k === 'racun' ? '#b9e65a' : Data.ELEM[e.el] ? Data.ELEM[e.el].col : '#fff';
   function play(B, e) {
     if (e.e === 'spawn') { const v = view(B, e.u); v.fx = 50; v.mt = 0; v.md = .35; V.set(e.u.id, v); return; }
     const v = V.get(e.id), H0 = V.get(0), size = v ? (v.u.s === 2 ? 30 : 22) : 0;
     if (e.e === 'move') { if (!v) return; const x = cellX(e.c, v.u.s), y = cellY(e.r, v.u.s), p = pos(v); v.fx = p.x - x; v.fy = p.y - y; v.x = x; v.y = y; v.mt = 0; v.md = e.d; }
-    else if (e.e === 'attack') { const a = V.get(e.id), t = V.get(e.to); if (!a || !t) return; a.swing = 1; a.dir = Math.sign(t.x - a.x) || (e.id ? -1 : 1); a.ty = Math.sign(t.y - a.y); const col = e.id ? '#d3a0ff' : Sprites.LOOK[B.cls].wc; if (e.far) fx.push({ k: 'shot', x: a.x + a.dir * 9, y: a.y - 11, x2: t.x, y2: t.y - 9, col, t: 0, d: .14 }); else if (!e.id) burst('fisik', t.x, t.y - 8, col); else fx.push({ k: 'slash', x: t.x + 4, y: t.y - 9, col: '#ffb0b8', t: 0, d: .16 }); }
+    else if (e.e === 'attack') { const a = V.get(e.id), t = V.get(e.to); if (!a || !t) return; a.swing = 1; a.dir = Math.sign(t.x - a.x) || (e.id ? -1 : 1); a.ty = Math.sign(t.y - a.y); const col = e.id ? '#d3a0ff' : Sprites.LOOK[B.cls].wc; if (!e.id) act(a, e.far ? 'tembakBiasa' : 'tebasBiasa'); if (e.far) fx.push({ k: 'shot', x: a.x + a.dir * 9, y: a.y - 11, x2: t.x, y2: t.y - 9, col, t: e.id ? 0 : -.08, d: .14 }); else if (!e.id) fx.push({ k: 'slash', x: t.x - 4, y: t.y - 9, col, t: -.1, d: .16 }); else fx.push({ k: 'slash', x: t.x + 4, y: t.y - 9, col: '#ffb0b8', t: 0, d: .16 }); }
     else if (e.e === 'skill') {
-      H0.swing = 1; const list = e.to.map(id => V.get(id)).filter(Boolean); H0.dir = list[0] ? Math.sign(list[0].x - H0.x) || 1 : 1; say(H0.x, H0.y - 30, Data.SKILLS[e.sk].name, e.col, true);
-      for (const o of list.length ? list : [H0]) { if (!(list.length && burst(e.el, o.x, o.y - 8, e.col, o.u.s === 2 ? 1.5 : 1))) fx.push({ k: e.icon, x: o.x, y: o.y, col: e.col, t: 0, d: .5 }); tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .5 }); }
+      H0.swing = 1; const list = e.to.map(id => V.get(id)).filter(Boolean); H0.dir = list[0] ? Math.sign(list[0].x - H0.x) || 1 : 1; say(H0.x, H0.y + 17, Data.SKILLS[e.sk].name, e.col, true);
+      act(H0, e.sk); const own = Sprites.vfx(e.sk), self = !list.length, wide = { satu: 1, dekat: 1.25, baris: 1.25, semua: 1.35 }[e.area];
+      // Gambar awal muncul di tokoh lalu terbang ke sasaran; gambar benturan jatuh bersama angka damage.
+      if (own) fx.push({ im: own[0], x: H0.x + H0.dir * (self ? 0 : 12), y: H0.y - 11, x2: self ? H0.x : list[0].x, y2: (self ? H0.y : list[0].y) - 11, flip: H0.dir < 0, z: .8, t: -.1, d: Rig.HIT - .12 });
+      for (const o of self ? [H0] : list) { if (own) fx.push({ im: own[1], x: o.x, y: o.y - 11, x2: o.x, y2: o.y - (self ? 17 : 11), flip: H0.dir < 0, z: wide * (o.u.s === 2 ? 1.4 : 1), hit: true, t: -Rig.HIT + .02, d: .42 }); else fx.push({ k: e.icon, x: o.x, y: o.y, col: e.col, t: .1 - Rig.HIT, d: .5 }); tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); }
       if (e.area === 'semua' && list.length && !still) { flash = .22; flashCol = e.col; shake = Math.max(shake, 1.6); }
     }
     else if (e.e === 'hit') {
-      if (!v) return; v.hp = e.hp; v.sh = e.sh; v.hurt = .16; const y = v.y - size, tail = e.weak ? '!' : ''; const big = e.crit || e.kind === 'slam';
+      if (!v) return; v.hp = e.hp; v.sh = e.sh; v.hurt = .16; if (!v.u.id && e.kind !== 'dot' && !(v.act && Rig.CLIPS[v.act] && v.at < Rig.CLIPS[v.act].d)) act(v, e.block ? 'tangkis' : 'kena'); const y = v.y - size, tail = e.weak ? '!' : ''; const big = e.crit || e.kind === 'slam';
       say(v.x, y, (e.block ? 'Block ' : '') + show(e.v) + tail, e.block ? '#b9c9e8' : e.crit ? '#ffd24a' : color(e), big || e.weak); spark(v.x, v.y - 8, color(e), e.crit ? 7 : 3); if (big && !still) shake = Math.max(shake, e.kind === 'slam' ? 3 : 1);
     }
-    else if (e.e === 'miss') { if (v) { say(v.x, v.y - size, 'Meleset', '#cfc8ee'); v.fx = v.u.id ? 5 : -5; v.mt = 0; v.md = .2; } }
+    else if (e.e === 'miss') { if (v) { say(v.x, v.y - size, 'Meleset', '#cfc8ee'); if (v.u.id) { v.fx = 5; v.mt = 0; v.md = .2; } else act(v, 'menghindar'); } }
     else if (e.e === 'kill') { if (!v) return; v.gone = true; v.hp = 0; spark(v.x, v.y - 7, '#ffe6b0', e.boss ? 30 : 8, 60); fx.push({ k: 'coin', x: v.x, y: v.y - 6, t: 0, d: .6 }); if (e.boss && !still) shake = 3; }
     else if (e.e === 'heal' || e.e === 'revive') { H0.hp = e.hp; if (e.e === 'revive') say(H0.x, H0.y - 34, 'Bangkit!', '#ffe98a', true); else if (e.v > H0.max * .02) say(H0.x, H0.y - 24, '+' + show(e.v), '#7ee0b5'); spark(H0.x, H0.y - 6, '#7ee0b5', 4, 24); }
     else if (e.e === 'sync') { H0.hp = e.hp; H0.max = B.hero.a.hp; if (e.sh !== undefined) H0.sh = e.sh; }
@@ -90,8 +94,6 @@ const Scene = (() => {
     else if (e.e === 'aim') { if (v) say(v.x, v.y - size, 'Ancang-ancang!', '#ff8b98', true); }
     else if (e.e === 'wave' && e.boss) banner = { t: 0, text: B.region.bossName };
   }
-  // Efek elemen dari lembar 6; tanpa lembar itu, efek buatan kode yang dipakai.
-  function burst(el, x, y, col, k = 1) { const f = Sprites.fx(el); if (f) { fx.push({ frames: f, x, y, k, t: 0, d: .4 }); return true; } if (el === 'fisik') { fx.push({ k: 'slash', x: x - 4, y: y - 1, col, t: 0, d: .16 }); } return false; }
   const ease = k => 1 - (1 - k) * (1 - k), pos = v => { const k = 1 - ease(Math.min(1, v.mt / v.md)); return { x: v.x + v.fx * k, y: v.y + v.fy * k, moving: v.mt < v.md }; };
   const tile = (img, off) => { let x = -(Math.round(off * 2) / 2 % img.w); for (; x < W; x += img.w) lx.drawImage(img, x, 0, img.w, H); };
   const shadow = (x, y, w) => { lx.fillStyle = '#1b143055'; lx.fillRect(Math.round(x - w / 2), Math.round(y), w, 2); lx.fillRect(Math.round(x - w / 2) + 1, Math.round(y) - 1, w - 2, 4); };
@@ -100,7 +102,7 @@ const Scene = (() => {
   const cellBox = (c, r, s, col, a) => { lx.globalAlpha = a; lx.fillStyle = col; lx.fillRect(left() + c * CW + 1, TOP + r * CH + 1, s * CW - 2, s * CH - 2); lx.globalAlpha = 1; };
 
   function drawFx(f) {
-    const k = f.t / f.d; if (f.frames) { const im = f.frames[Math.min(f.frames.length - 1, Math.floor(k * f.frames.length))]; lx.drawImage(im, half(f.x - im.w * f.k / 2), half(f.y - im.h * f.k / 2), im.w * f.k, im.h * f.k); return; }
+    const k = f.t / f.d; if (f.im) { const im = f.im, e = f.hit ? 0 : k * k, z = f.z * (f.hit ? .7 + .3 * Math.min(1, k * 5) : .5 + .5 * Math.min(1, k * 3)); lx.save(); lx.globalAlpha = f.hit ? Math.min(1, (1 - k) * 3) : 1; lx.translate(half(f.x + (f.x2 - f.x) * (f.hit ? k : e)), half(f.y + (f.y2 - f.y) * (f.hit ? k : e))); lx.scale(f.flip ? -z : z, z); lx.drawImage(im, -im.w / 2, -im.h / 2, im.w, im.h); lx.restore(); return; }
     const x = Math.round(f.x), y = Math.round(f.y), g = lx; g.fillStyle = f.col;
     const ring = (r, w = 2) => { for (let a = 0; a < 6.28; a += .16) g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y - 6 + Math.sin(a) * r * .5), w, w); };
     if (f.k === 'coin') { g.fillStyle = '#ffc83d'; g.fillRect(x, Math.round(y - Math.sin(k * 3.14) * 16), 2, 3); }
@@ -119,7 +121,7 @@ const Scene = (() => {
     const bg = background(B.region.hue), walk = B.phase === 'walk' && !B.hero.dead;
     walking += ((walk ? 1 : 0) - walking) * Math.min(1, dt * 8); cam += 62 * dt * walking; floor += ((walk ? 0 : 1) - floor) * Math.min(1, dt * 6);
     petHop = Math.max(0, petHop - dt * 4); flash = Math.max(0, flash - raw); shake = Math.max(0, shake - raw * 9); tiles = tiles.filter(t => (t.t -= dt) > 0);
-    for (const v of V.values()) { v.mt += dt; v.hurt = Math.max(0, v.hurt - raw); v.swing = Math.max(0, v.swing - dt * 3.4); }
+    for (const v of V.values()) { v.mt += dt; v.at = (v.at || 0) + dt; v.hurt = Math.max(0, v.hurt - raw); v.swing = Math.max(0, v.swing - dt * 3.4); }
     const oy = Math.round((cv.height - H * scale) * .75); // sisa tinggi dipotong dari atas
     lx.imageSmoothingEnabled = false; lx.setTransform(1, 0, 0, 1, 0, 0); lx.fillStyle = THEME[B.region.hue][0]; lx.fillRect(0, 0, cv.width, cv.height); lx.setTransform(scale, 0, 0, scale, 0, oy);
     lx.save(); if (shake > .2) lx.translate(Math.round((Math.random() - .5) * shake * 2), Math.round((Math.random() - .5) * shake));
@@ -140,7 +142,7 @@ const Scene = (() => {
     if (B.summon) { lx.globalAlpha = .9; put(Sprites.summon(B.summon.id), hp.x - 2, hp.y - 8 - Math.abs(Math.sin(time * 4)) * 2); lx.globalAlpha = 1; }
     for (const [id, v] of V) if (v.gone && v.hurt <= 0) V.delete(id);
     for (const v of [...V.values()].sort((a, b) => a.y - b.y)) if (v.u.id) foe(B, v); else hero(B, S, v, walk);
-    fx = fx.filter(f => (f.t += dt) < f.d); fx.forEach(drawFx);
+    fx = fx.filter(f => (f.t += dt) < f.d); for (const f of fx) if (f.t >= 0) drawFx(f);
     bits = bits.filter(b => (b.t -= raw) > 0); for (const b of bits) { b.x += b.vx * raw; b.y += b.vy * raw; b.vy += 90 * raw; lx.fillStyle = b.col; lx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1); }
     if (flash > 0) { lx.globalAlpha = flash; lx.fillStyle = flashCol; lx.fillRect(-4, -9, W + 8, H + 18); lx.globalAlpha = 1; }
     lx.restore(); lx.setTransform(1, 0, 0, 1, 0, 0);
@@ -166,8 +168,12 @@ const Scene = (() => {
     shadow(x, y, 14); const im0 = sp.art || sp.body;
     if (B.hero.dead && v.hp <= 0) { lx.save(); lx.translate(x, y - 5); lx.rotate(-1.57); const w = im0.w || im0.width, h = im0.h || im0.height; lx.drawImage(im0, -5, -h / 2 - 2, w, h); lx.restore(); return; }
     if (Object.keys(v.u.st).some(k => v.u.st[k].t > 0 && Data.STATUS[k].buff)) { lx.globalCompositeOperation = 'lighter'; lx.drawImage(light(18, '#ff8a4c'), x - 18, y - 28); lx.globalCompositeOperation = 'source-over'; }
-    lx.save(); lx.translate(x, y + 1 - bob); if (flip) lx.scale(-1, 1);
-    if (sp.art) { // badan condong mengikuti ayunan
+    lx.save(); lx.translate(sp.rig ? half(p.x) : x, sp.rig ? y + 1 : y + 1 - bob); const busy = v.act && Rig.CLIPS[v.act] && v.at < Rig.CLIPS[v.act].d; if (sp.rig ? v.dir < 0 && !walk && busy : flip) lx.scale(-1, 1);
+    if (sp.rig) { // gerakan dasar (diam atau lari) ditambah gerakan skill yang sedang dipakai
+      if (B.phase === 'won' && !busy) act(v, 'menang'); const q = Rig.pose(v.act, v.at || 0), s1 = Math.sin(time * 3), r1 = Math.sin(time * 14);
+      if (run) Rig.add(q, { f: r1 * 32, b: -r1 * 32, a: -r1 * 14, l: 7, h: -r1 * 2, y: -Math.abs(r1) * 1.6, flow: 14 + r1 * 4 }); else Rig.add(q, { h: s1 * 2, a: s1 * 3, y: 0, q: (s1 + 1) * .012, flow: s1 * 3 });
+      Rig.draw(lx, sp.rig, q, v.hurt > 0);
+    } else if (sp.art) { // badan condong mengikuti ayunan
       const im = v.hurt > 0 ? sp.hurt : sp.art, sq = run ? 0 : Math.sin(time * 3) * .4 + .4; lx.rotate((far ? Math.sin(sw * 3.14) * -.1 : sw > .6 ? -.16 : Math.sin(sw / .6 * 3.14) * .26) + step * .04); lx.drawImage(im, half(-im.w / 2 + 1), -im.h + sq, im.w, im.h - sq);
     } else {
       if (sp.cape) lx.drawImage(sp.cape, -11, -14); lx.drawImage(sp.foot, -5 + Math.round(step * 2), -4); lx.drawImage(sp.foot, -Math.round(step * 2), -4); lx.drawImage(v.hurt > 0 ? sp.hurt : sp.body, -7, -2 - sp.body.height);

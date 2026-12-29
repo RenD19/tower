@@ -9,6 +9,7 @@ Buka `index.html` di browser, tanpa langkah build.
 | `src/data.js` | Kelas, skill, perlengkapan, musuh, daerah, misi, dan angka penyeimbang (`T`) |
 | `src/game.js` | Simpanan, ekonomi, AFK (`accrue`, `rates`, `claim`), gacha, ujian harian |
 | `src/battle.js` | Pertarungan otomatis bergiliran di petak 8 x 4. Aturan (`turn`) terpisah dari tempo (`step`) dan tampilan (`B.ev`) |
+| `src/rig.js` | Rangka tokoh dan gerakan tiap skill (`CLIPS`) |
 | `src/sprites.js`, `src/scene.js` | Gambar dan lapangan top-down |
 | `src/art.js` | Dibuat otomatis dari lembar aset oleh `tools/slice.py` |
 | `sw.js`, `manifest.json` | Versi web tetap jalan offline dan bisa dipasang ke layar utama |
@@ -28,6 +29,6 @@ AFK dihitung dari selisih jam perangkat sejak terakhir dibuka, jadi tidak butuh 
 - Tempo progres pemain simulasi selama 30 hari: `node test/bot.js [0-3]`
 - Satu berkas HTML: `node build.js`
 - APK: `android/build-apk.sh`. Kunci tanda tangannya tidak disimpan di repo.
-- Ganti gambar: taruh lembar bernama `1-karakter.png`, `2-monster.png`, `3-ikon.png`, `4-latar.png` (8 latar top-down, 2 kolom x 4 baris), `5-status.png` (40 ikon elemen, status, pasif), `6-efek.png` (6 elemen x 4 gambar) di satu folder, lalu `python3 tools/slice.py <folder>` (butuh numpy, scipy, Pillow).
+- Ganti gambar: taruh lembar bernama `1-karakter.png`, `2-monster.png`, `3-ikon.png`, `4-latar.png` (8 latar top-down, 2 kolom x 4 baris), `5-status.png` (40 ikon elemen, status, pasif), `6-rig-warrior.png` dan `7-rig-mage.png` (7 kelas x 6 bagian tubuh), `8-vfx-1.png` dan `9-vfx-2.png` (20 skill x 2 gambar) di satu folder, lalu `python3 tools/slice.py <folder>` (butuh numpy, scipy, Pillow).
 
 Font Pixelify Sans dan Nunito berlisensi OFL, lihat `fonts/`.

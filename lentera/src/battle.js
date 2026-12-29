@@ -108,14 +108,14 @@ const Battle = (() => {
       go(B, h, pl.p); cast(B, s, pl.f); return;
     }
     const pl = plan(B, cells, 'satu');
-    if (pl) { go(B, h, pl.p); B.ev.push({ e: 'attack', id: 0, to: pl.f.id, el: h.a.el, far: h.a.range > 1, at: B.t0 }); strike(B, h, pl.f, 1, h.a.el, { kind: 'basic' }); if (h.a.trig.spore) dot(B, pl.f, 'racun', h.a.trig.spore, 'gelap'); return; }
+    if (pl) { go(B, h, pl.p); B.ev.push({ e: 'attack', id: 0, to: pl.f.id, el: h.a.el, far: h.a.range > 1, at: B.t0 }); B.t0 += .08; strike(B, h, pl.f, 1, h.a.el, { kind: 'basic' }); if (h.a.trig.spore) dot(B, pl.f, 'racun', h.a.trig.spore, 'gelap'); return; }
     go(B, h, safest(B, cells));
   }
   const safest = (B, cells) => cells.map(p => ({ p, s: Math.min(...alive(B).map(f => dist(B.hero, f, p.c, p.r))) + (marked(B, p.c, p.r) ? 9 : 0) })).sort((a, b) => a.s - b.s || a.p.d - b.p.d)[0].p;
   function dot(B, t, k, mult, el) { if (t.hp <= 0) return; const h = B.hero, A = atkOf(B, h); inflict(B, t, k, DOT_TURNS, A * mult * A / (A + defOf(t)) * elem(h, t, el) * (1 + h.a.skill + (h.a.trig.venom || 0)) / DOT_TURNS, el); }
   function cast(B, s, f) {
     const d = s.def, h = B.hero, m = s.mult, list = f && (d.dmg || d.dot) ? splash(B, d.area, f, h) : [], soft = 1 + (m - 1) * .25;
-    s.cd = d.cd + 1; B.ev.push({ e: 'skill', id: 0, sk: s.id, el: d.el, col: d.col, icon: d.icon, area: d.area, to: list.map(x => x.id), at: B.t0 }); B.t0 += .1;
+    s.cd = d.cd + 1; B.ev.push({ e: 'skill', id: 0, sk: s.id, el: d.el, col: d.col, icon: d.icon, area: d.area, to: list.map(x => x.id), at: B.t0 }); B.t0 += .22; B.slow = .2; // pukulan jatuh .34 detik setelah gerakan mulai, sama dengan Rig.HIT
     // Bertahan hanya ikut sebagian dari pengali slot, supaya slot tinggi tidak membuat kebal.
     if (d.heal) heal(B, Math.min(.6, d.heal * soft));
     if (d.shield) { h.shield = Math.max(h.shield, h.a.hp * Math.min(.8, d.shield * soft)); h.shieldT = 3; B.ev.push({ e: 'sync', id: 0, hp: h.hp, sh: h.shield, at: B.t0 + .1 }); }
@@ -164,7 +164,7 @@ const Battle = (() => {
   }
   const nextUnit = B => units(B).sort((a, b) => a.next - b.next)[0];
   function turn(B) {
-    const h = B.hero, u = nextUnit(B); B.now = u.next; B.t0 = 0; B.actor = u.id; B.ev.push({ e: 'turn', id: u.id, at: 0 });
+    const h = B.hero, u = nextUnit(B); B.now = u.next; B.t0 = B.slow = 0; B.actor = u.id; B.ev.push({ e: 'turn', id: u.id, at: 0 });
     for (const k of ['bakar', 'racun']) if (has(u, k)) hurt(B, u, u.st[k].v, { el: k === 'bakar' ? 'api' : 'gelap', kind: 'dot', k, at: 0 });
     if (u.hp > 0) {
       if (u === h) { h.turns++; for (const s of B.skills) s.cd = Math.max(0, s.cd - 1); if (h.a.trig.regen) heal(B, h.a.trig.regen); if (h.shieldT > 0 && --h.shieldT <= 0) { h.shield = 0; B.ev.push({ e: 'sync', id: 0, hp: h.hp, sh: 0, at: 0 }); } }
@@ -173,7 +173,7 @@ const Battle = (() => {
     }
     for (const k in u.st) if (u.st[k].t > 0) u.st[k].t--;
     u.next = B.now + delay(u); if (++B.acts >= units(B).length) { B.acts = 0; B.round++; }
-    B.foes = alive(B); if (B.mark && !B.foes.some(f => f.id === B.mark.by)) B.mark = null; B.wait = B.t0 + (u === h ? .42 : .34);
+    B.foes = alive(B); if (B.mark && !B.foes.some(f => f.id === B.mark.by)) B.mark = null; B.wait = B.t0 + (u === h ? .42 : .34) + B.slow;
     if (h.hp <= 0) { h.hp = 0; h.dead = true; B.phase = 'lost'; B.ev.push({ e: 'lost', at: B.t0 + .2 }); }
     else if (!B.foes.length) { if (B.wave >= B.waves.length - 1) { B.phase = 'won'; B.ev.push({ e: 'won', at: B.t0 }); } else { B.phase = 'walk'; B.wait = B.t0 + WALK + .3; B.mark = null; heal(B, .12); h.c = 1; h.r = 1; B.ev.push({ e: 'move', id: 0, c: 1, r: 1, at: B.t0 + .4, d: .5 }, { e: 'walk', at: B.t0 + .3 }); } }
     else if (B.round > B.max) { B.phase = 'lost'; B.late = true; B.ev.push({ e: 'lost', at: B.t0 }); }
