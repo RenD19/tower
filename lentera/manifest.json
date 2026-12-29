@@ -1,0 +1,1 @@
+{ "name": "Jejak Lentera", "short_name": "Jejak Lentera", "lang": "id", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait", "background_color": "#2b2350", "theme_color": "#2b2350", "icons": [{ "src": "icon.png", "sizes": "432x432", "type": "image/png" }] }
