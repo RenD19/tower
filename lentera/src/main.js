@@ -1,7 +1,7 @@
 // Tampilan, sentuhan, simpanan, dan putaran waktu.
 (() => {
   const D = Data, G = Game, $ = id => document.getElementById(id), KEY = 'jejak-lentera', app = window.Android; // Android = jembatan APK, boleh tidak ada
-  let S = null, B = null, tab = 'kemah', stats = null, speed = 1, dirty = true, last = 0, saveT = 0, uiT = 0, pressing = false, sheet = null, wait = 0, frame = '';
+  let S = null, B = null, tab = 'arena', stats = null, speed = 1, dirty = true, last = 0, saveT = 0, uiT = 0, pressing = false, sheet = null, wait = 0, frame = '';
 
   // ---- Tulisan
   const UNITS = ['', 'rb', 'jt', 'M', 'T', 'Kd', 'Kt'];
@@ -45,7 +45,7 @@
   const items = list => '<div class="grid" style="margin-top:12px">' + list.slice().sort((a, b) => b.r - a.r || b.il - a.il).slice(0, 12).map(g => `<div class="tile" style="--r:${D.RARITY[g.r].col}">${ic(gearIcon(g), D.RARITY[g.r].col)}${D.RARITY[g.r].name}<small>Tk ${g.il}</small></div>`).join('') + '</div>';
 
   // ---- Panel
-  const TABS = { kemah: ['Kemah', 'tent'], karakter: ['Karakter', 'helm'], skill: ['Skill', 'book'], jelajah: ['Jelajah', 'map'], hewan: ['Hewan', 'paw'] };
+  const TABS = { arena: ['Arena', 'sword'], kemah: ['Kemah', 'tent'], karakter: ['Karakter', 'helm'], skill: ['Skill', 'book'], jelajah: ['Jelajah', 'map'], hewan: ['Hewan', 'paw'] };
   const dots = () => ({ kemah: S.afk.sec >= G.capHours(S) * 1800 || ['cart', 'tent'].some(k => G.can(S, G.buildCost(S, k))), karakter: G.better(S) || (c => c.up.length && S.level >= c.need)(G.classChoices(S)) || Object.keys(D.GEAR).some(k => S.gearLv[k] < S.level + 10 && G.can(S, G.gearCost(S.gearLv[k]))),
     skill: S.res.ticket >= 1 || S.slotLv.some((lv, i) => i < G.openSlots(S) && lv < S.level + 10 && G.can(S, G.slotCost(lv))) || S.pasLv.some((lv, i) => i < G.openPas(S) && lv < S.level + 10 && G.can(S, G.slotCost(lv))), jelajah: Object.keys(D.TRIALS).some(k => S.level >= D.TRIALS[k].level && G.trialLeft(S, k) > 0), hewan: S.level >= D.PET_LEVEL && S.res.egg > 0 });
   const PANEL = {
@@ -164,7 +164,7 @@
     autoSkills() { G.autoSkills(S); toast('Skill disusun ulang'); }, equipSkill(v) { const [i, id] = v.split(':'); G.equipSkill(S, +i, id); shut(); beep(TAP); },
     pull(v) { const out = G.pull(S, +v); if (!out) return; beep(out.some(o => o.fresh) ? WOW : GOOD); open({ html: () => `<h2>Skill didapat</h2><div class="grid" style="margin-top:12px">${out.map(o => { const k = D.SKILLS[o.id]; return `<div class="tile" style="--r:${k.col}">${sic(k)}${k.name}<small class="${o.fresh ? 'up' : ''}">${o.fresh ? 'Baru' : stars(S.skills[o.id].star)}</small></div>`; }).join('')}</div><div class="acts two">${act('pull', v, `${v} kali lagi ${cost(G.pullCost(S, +v))}`, S.res.gem >= G.pullCost(S, +v).gem ? '' : 'disabled')}${close}</div>` }); },
     hatch(v) { const out = G.hatch(S, +v); if (!out) return; beep(WOW); open({ html: () => `<h2>Telur menetas</h2><div class="grid slots" style="margin-top:12px">${out.map(o => { const p = D.PETS[o.id]; return `<div class="tile" style="--r:${D.RARITY[p.r].col}"><img style="width:auto;height:36px" src="${Sprites.url(Sprites.pet(o.id))}" alt="">${p.name}<small class="${o.fresh ? 'up' : ''}">${o.fresh ? 'Baru' : stars(S.pets[o.id].star)}</small></div>`; }).join('')}</div><div class="acts">${close}</div>` }); }, pet(v) { S.pet = v; toast(D.PETS[v].name + ' ikut bertarung'); },
-    trial(v) { if (G.trialLeft(S, v) > 0) { startBattle({ type: 'trial', key: v, lv: G.trial(S, v).best + 1 }); toast(D.TRIALS[v].name + ' dimulai'); } }, sweep(v) { const lv = G.trial(S, v).best; if (lv) reward(D.TRIALS[v].name + ' tingkat ' + lv, G.payTrial(S, v, lv)); }, entry(v) { G.buyEntry(S, v); }, tower() { startBattle({ type: 'tower', f: S.tower + 1 }); toast('Menara lantai ' + (S.tower + 1) + ' dimulai'); },
+    trial(v) { if (G.trialLeft(S, v) > 0) { startBattle({ type: 'trial', key: v, lv: G.trial(S, v).best + 1 }); DO.tab('arena'); toast(D.TRIALS[v].name + ' dimulai'); } }, sweep(v) { const lv = G.trial(S, v).best; if (lv) reward(D.TRIALS[v].name + ' tingkat ' + lv, G.payTrial(S, v, lv)); }, entry(v) { G.buyEntry(S, v); }, tower() { startBattle({ type: 'tower', f: S.tower + 1 }); DO.tab('arena'); toast('Menara lantai ' + (S.tower + 1) + ' dimulai'); },
     push() { if (B.mode.type !== 'stage') { backToStage(); return; } S.push = true; S.stage = S.best + 1; backToStage(); },
     class(v) { if (G.setClass(S, v)) { beep(WOW); shut(); toast('Sekarang kamu ' + D.CLASSES[v].name); B.cls = v; } }, daily(v) { if (G.takeDaily(S, v)) beep(GOOD); },
     guide() { const g = G.guide(S); if (g.done) { G.takeGuide(S); beep(GOOD); toast('Hadiah misi: ' + Object.keys(g.r).map(k => fmt(g.r[k]) + ' ' + D.RES[k].toLowerCase()).join(', ')); } else DO.tab(g.tab); },
@@ -178,7 +178,7 @@
   addEventListener('pointerdown', () => { pressing = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { pressing = false; }, 60));
   $('push').dataset.do = 'push';
   // Tombol kembali Android: tutup lembar dulu, baru keluar.
-  window.goBack = () => { if (sheet && !sheet.must) { shut(); return true; } return false; };
+  window.goBack = () => { if (sheet && !sheet.must) { shut(); return true; } if (S && tab !== 'arena') { DO.tab('arena'); render(); return true; } return false; };
 
   function choose() { open({ must: true, html: () => `<h2>Jejak Lentera</h2><p>Siapa yang membawa lentera? Kelas ini bercabang mulai level 18.</p><div class="pick">${['warrior', 'mage'].map(c => `<button data-do="start" data-v="${c}"><img src="${Sprites.portrait(c)}" alt=""><b>${D.CLASSES[c].name}</b>${D.CLASSES[c].role}</button>`).join('')}</div>` }); }
 
@@ -192,16 +192,24 @@
     $('dailydot').hidden = !D.DAILY.some(m => !S.dailyDone[m.id] && G.dailyProgress(S, m) >= m.n);
     const g = G.guide(S), ge = $('guide'); ge.className = g.done ? 'done' : ''; ge.children[1].textContent = g.t; ge.children[2].textContent = g.done ? 'Ambil hadiah' : `${fmt(g.v)}/${g.n}`;
     const d = dots(), nav = Object.keys(TABS).map(k => `<button data-do="tab" data-v="${k}" aria-current="${k === tab}">${ic(TABS[k][1])}${TABS[k][0]}${d[k] ? '<em></em>' : ''}</button>`).join(''); if ($('nav').last !== nav) { $('nav').last = nav; $('nav').innerHTML = nav; }
-    const page = PANEL[tab](); if (page !== frame) { frame = page; const y = $('panel').scrollTop; $('panel').innerHTML = page; $('panel').scrollTop = y; }
+    $('app').dataset.tab = tab; const page = PANEL[tab] ? PANEL[tab]() : ''; if (page !== frame) { frame = page; const y = $('panel').scrollTop; $('panel').innerHTML = page; $('panel').scrollTop = y; }
   }
-  let skKey = '', ordKey = '';
+  let skKey = '', ordKey = ''; const LAYER = ['#8a6ae0', '#f2647c', '#f0a04a'], text2 = (e, v) => { if (e.textContent !== v) e.textContent = v; };
+  // Garis waktu: makin ke kanan makin dekat gilirannya. Satu potret untuk tiap petarung.
+  function timeline() {
+    const list = B.phase === 'fight' ? [B.hero, ...B.foes.filter(f => f.hp > 0)] : [], box = $('order'), key = list.map(u => u.id).join() + B.n + S.cls + B.mode.type; box.hidden = !list.length; if (!list.length) return;
+    if (key !== ordKey) { ordKey = key; const old = {}; for (const e of [...box.children]) old[e.dataset.id + e.dataset.k] = e; box.replaceChildren(...list.map(u => { const k = u.id ? u.k + u.boss + B.region.hue : S.cls, e = old[u.id + k] || document.createElement('i'); e.dataset.id = u.id; e.dataset.k = k; e.className = u.id ? '' : 'me'; e.style.backgroundImage = `url(${u.id ? Sprites.url(Sprites.foe(u.k, B.region.hue, u.boss).img) : Sprites.portrait(S.cls)})`; return e; })); }
+    const t = list.map(u => u.next - B.now), first = Math.min(...t), span = Math.max(...t.map((x, i) => Math.max(x, Battle.delay(list[i])))) - first || 1;
+    list.forEach((u, i) => { const e = box.children[i], p = Math.round((1 - (t[i] - first) / span) * 100); if (e.p !== p) { e.p = p; e.style.left = p + '%'; e.style.zIndex = p + (u.id ? 0 : 1); } e.classList.toggle('now', t[i] === first); });
+  }
   const html = (id, v) => { const e = $(id); if (e.last !== v) { e.last = v; e.innerHTML = v; } };
   function hud() {
     const m = B.mode, v = Scene.hero; text('stage', m.type === 'stage' ? `${B.region.name} ${m.n}` : m.type === 'tower' ? `Menara lantai ${m.f}` : `${D.TRIALS[m.key].name} tingkat ${m.lv}`);
     html('waves', B.waves.map((w, i) => `<i class="${i <= B.wave ? 'on' : ''} ${w.some(x => x.boss) ? 'boss' : ''}"></i>`).join(''));
     text('clock', `Ronde ${Math.min(B.round, B.max)}/${B.max}`); $('clock').className = B.max - B.round < 5 ? 'soon' : ''; text('speed', (S.opt.speed || 1) + 'x');
     const farm = m.type === 'stage' && !S.push; $('push').hidden = !(farm || m.type !== 'stage'); text('push', farm ? `Tantang tahap ${S.best + 1}` : 'Keluar');
-    const next = B.phase === 'fight' ? Battle.order(B, 6) : [], key = next.map(u => u.id).join() + B.n + S.cls; if (key !== ordKey) { ordKey = key; $('order').innerHTML = next.map(u => `<i class="${u.id ? '' : 'me'}" style="background-image:url(${u.id ? Sprites.url(Sprites.foe(u.k, B.region.hue, u.boss).img) : Sprites.portrait(S.cls)})"></i>`).join(''); }
+    timeline(); const big = B.phase === 'fight' && B.foes.find(f => f.boss === 2), bv = big && Scene.view(big.id); $('boss').hidden = !bv;
+    if (bv) { const N = 10, k = Math.max(0, bv.hp / bv.max) * N, n = Math.ceil(k), e = $('boss').children; text2(e[0], B.region.bossName); text2(e[1], n > 1 ? '×' + n : ''); e[2].style.width = (n ? (k - n + 1) * 100 : 0) + '%'; $('boss').style.setProperty('--a', LAYER[n % 3]); $('boss').style.setProperty('--b', n > 1 ? LAYER[(n + 2) % 3] : 'var(--ink)'); }
     if (v) { const max = B.hero.a.hp; $('hpf').style.width = Math.max(0, v.hp / max * 100) + '%'; $('hpf').style.maxWidth = 'calc(100% - 4px)'; $('sh').style.width = Math.min(96, v.sh / max * 100) + '%'; text('hpt', fmt(Math.max(0, v.hp))); }
     const sk = S.slots.join() + G.openSlots(S); if (sk !== skKey) { skKey = sk; $('skills').innerHTML = S.slots.map((id, i) => i >= G.openSlots(S) ? `<div class="sk lock">${ic('lock')}</div>` : id ? `<div class="sk" style="box-shadow:inset 0 -3px 0 ${D.SKILLS[id].col}">${sic(D.SKILLS[id])}<i></i></div>` : '<div class="sk"></div>').join(''); }
     for (const s of B.skills) { const e = $('skills').children[s.slot], i = e && e.querySelector('i'); if (i) { i.hidden = s.cd <= 0; if (i.textContent !== String(s.cd)) i.textContent = s.cd; } }
@@ -209,7 +217,7 @@
   function tick(t) {
     requestAnimationFrame(tick); const real = Math.min(5, (t - last) / 1000 || 0); last = t; if (!S || !B || document.hidden) return;
     let left = Math.min(real, .25), up = 0; S.playSec += left;
-    const rate = speed * (S.opt.speed || 1); while (left > 0) { const dt = Math.min(1 / 30, left); left -= dt; Battle.step(B, dt * rate); Scene.events(B); for (const e of B.ev) if (e.e === 'kill' && B.mode.type === 'stage') up += G.onKill(S, B.n, e.boss); B.ev.length = 0; }
+    const rate = speed * (S.opt.speed || 1); while (left > 0) { const dt = Math.min(1 / 30, left); left -= dt; Battle.step(B, dt * rate); Scene.events(B); for (const e of B.ev) if (e.e === 'kill' && B.mode.type === 'stage') up += G.onKill(S, B.n, e.boss, e.part); B.ev.length = 0; }
     levelUp(up);
     Scene.draw(B, S, real, fmt, rate); hud();
     if (B.phase === 'won' || B.phase === 'lost') { wait += real; if (wait > (B.phase === 'won' ? .9 / rate : 1.4)) ended(); }
@@ -221,7 +229,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else { last = performance.now(); back(); } });
   addEventListener('pagehide', save); window.saveNow = save;
 
-  Sprites.ready().then(() => {
+  Promise.all([Sprites.ready(), typeof Tokoh !== 'undefined' && Tokoh.ready()]).then(() => {
+    document.body.classList.toggle('halus', Sprites.smooth);
     document.querySelectorAll('[data-icon]').forEach(e => { e.src = Sprites.icon(e.dataset.icon); });
     Scene.init($('field')); S = read(); if (S) { if (app && app.awake) app.awake(S.opt.awake); backToStage(); render(); back(); } else choose();
     requestAnimationFrame(tick);

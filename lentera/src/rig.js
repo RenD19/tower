@@ -122,7 +122,7 @@ const Rig = (() => {
     nagaroh: clip(1.05, [.2, { a: -40, w: -90, l: -10, q: .08 }], [.32, { a: -66, w: 180, h: -12, y: -4 }], [.44, { a: -4, w: 405, l: 20, x: 9, ...stance }], [.78, { a: -4, w: 402, l: 16, x: 8, ...stance }], [1.04, { w: 360 }]),
     musim: clip(1.1, [.2, { a: -50, w: -40, q: .06 }], [.65, { a: -30, w: 30, s: 2, y: -6, h: -8 }], [.85, { a: 20, w: 50, s: 2, l: 14, x: 3 }]),
   };
-  const KEYS = 'awlhfboxyqs'.split(''), zero = () => Object.fromEntries(KEYS.map(k => [k, 0]));
+  const KEYS = 'awlhfboxyqsvd'.split(''), zero = () => Object.fromEntries(KEYS.map(k => [k, 0]));
   function pose(name, t) {
     const c = CLIPS[name], out = zero(); if (!c || t >= c.d) return out; let i = 1; while (c.keys[i][0] < t) i++;
     const [t0, p] = c.keys[i - 1], [t1, q] = c.keys[i], k = Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1))), e = k * k * (3 - 2 * k); for (const f of KEYS) { const a = p[f] || 0, b = q[f] || 0; out[f] = a + (b - a) * e; }
@@ -134,6 +134,7 @@ const Rig = (() => {
   // Menggambar rangka di (0, 0) = tanah di antara kaki, menghadap kanan. g sudah digeser ke posisinya; satu piksel gambar = .5 satuan lapangan.
   const turnX = s => { const c = Math.cos(s * 2 * Math.PI); return s % 1 ? (c < 0 ? -1 : 1) * Math.max(.3, Math.abs(c)) : 1; }; // berputar tanpa pernah setipis garis
   function draw(g, r, p, hurt) {
+    if (r.draw) return r.draw(g, p, hurt); // tokoh kartun (src/tokoh.js) punya sendi sendiri
     const P = r.part, turn = (x, y, d) => { g.translate(x, y); g.rotate(rad(d)); g.translate(-x, -y); };
     const put = q => { if (!q) return; const im = hurt ? q.white : q.img; if (q.rot) { g.save(); turn(q.ox, q.oy, q.rot); } g.drawImage(im, q.x, q.y, im.width * q.s, im.height * q.s); if (q.rot) g.restore(); };
     g.save(); g.scale(.5 * turnX(p.s), .5); g.translate(-r.mid + p.x * 2, -r.h + p.y * 2);
@@ -141,12 +142,13 @@ const Rig = (() => {
     for (const [k, d] of [['legB', p.b], ['legF', p.f]]) { g.save(); g.translate(0, r.h); g.scale(1, 1 - p.q * 1.6); g.translate(0, -r.h); turn(r.hip[0] + (k === 'legB' ? -3 : 3), r.hip[1], d); put(P[k]); g.restore(); }
     g.translate(0, drop); turn(r.hip[0], r.hip[1], p.l);
     if (P.cape) { g.save(); turn(P.cape.ox, P.cape.oy, Math.max(-6, p.x * 1.6 + p.l * .5 + (p.flow || 0))); put(P.cape); g.restore(); }
+    const headTurn = p.h - p.l * .5;
     put(P.body); if (!P.arm) { g.fillStyle = Sprites.INK; g.fillRect(r.neck[0] - 5, r.neck[1] - 2, 9, 4); }
-    g.save(); turn(r.neck[0], r.neck[1], p.h - p.l * .5); put(P.head); g.restore();
+    g.save(); turn(r.neck[0], r.neck[1], headTurn); put(P.head); g.restore();
     if (P.off) { g.save(); g.translate(p.o * 1.3, 0); put(P.off); g.restore(); }
     // Lengan: gambar sendiri bila ada; kalau tidak, lengan kotak-kotak dari bahu ke genggaman.
     const a = rad(p.a), dx = r.hand[0] - r.sh[0], dy = r.hand[1] - r.sh[1], hx = r.sh[0] + dx * Math.cos(a) - dy * Math.sin(a), hy = r.sh[1] + dx * Math.sin(a) + dy * Math.cos(a);
-    if (P.arm) { g.save(); turn(r.sh[0], r.sh[1], p.a); put(P.arm); g.restore(); }
+    const arm = () => { if (P.arm) { g.save(); turn(r.sh[0], r.sh[1], p.a); put(P.arm); g.restore(); } }; if (P.arm) arm();
     else if (Math.abs(p.a) > 6) for (const [col, w] of [[Sprites.INK, 6], [hurt ? '#fff' : r.sleeve, 4]]) { g.fillStyle = col; for (let i = 0; i <= 8; i++) g.fillRect(Math.round(r.sh[0] + (hx - r.sh[0]) * i / 8 - w / 2), Math.round(r.sh[1] + (hy - r.sh[1]) * i / 8 - w / 2), w, w); }
     g.save(); g.translate(hx - r.hand[0], hy - r.hand[1]); turn(r.hand[0], r.hand[1], p.a * .5 + p.w); put(P.wpn); g.restore();
     g.restore();

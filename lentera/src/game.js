@@ -261,7 +261,7 @@ const Game = (() => {
 
   // ---- Hasil pertarungan
   const killGold = n => 2.2 * Math.pow(1.047, n), killExp = n => 3 * Math.pow(1.05, n);
-  function onKill(S, n, boss) { const m = boss ? 6 : 1; S.res.gold += killGold(n) * m; S.n.kills++; daily(S, 'kill', 1); return addExp(S, killExp(n) * m); }
+  function onKill(S, n, boss, part = 1) { const m = boss ? 6 : part; S.res.gold += killGold(n) * m; S.n.kills++; daily(S, 'kill', 1); return addExp(S, killExp(n) * m); }
   function winStage(S, n) {
     const out = { first: n > S.best };
     if (out.first) { S.best = n; const big = n % 15 === 0, mid = n % 5 === 0; out.r = { gem: big ? 200 : mid ? 60 : 15, ...(big ? { ticket: 5, egg: 1 } : mid ? { ticket: 1 } : {}), ore: Math.round(9 * Math.pow(1.034, n)), ess: Math.round(7 * Math.pow(1.034, n)) }; }

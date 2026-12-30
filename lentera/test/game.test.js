@@ -101,3 +101,8 @@ test('setiap skill aktif punya letak VFX', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/scene.js'), 'utf8'), body = src.slice(src.indexOf('const VFX ='), src.indexOf('AIM = new Set')), ids = [...body.matchAll(/\w+[01]: '([^']+)'/g)].flatMap(m => m[1].split(' '));
   assert.deepEqual(ids.sort(), Object.keys(D.SKILLS).filter(k => !D.SKILLS[k].pas).sort());
 });
+test('arena tegak: jalur skill dan dorongan mengikuti arah sasaran', () => {
+  const { b, f } = duel({ hp: 1e9, move: 0 }), h = b.hero; h.hp = 1e9; h.c = 3; h.r = 6; f.c = 3; f.r = 5; f.next = 1e9; f.a.move = 0;
+  const other = (id, c, r) => ({ ...f, a: { ...f.a }, st: {}, id, c, r }), jalur = other(90, 3, 2), samping = other(91, 5, 6); b.foes = [f, jalur, samping]; b.skills = [{ id: 'tombak', slot: 0, def: { ...D.SKILLS.tombak, area: 'baris', dmg: 1, knock: 1, hits: 0 }, mult: 1, cd: 0 }];
+  b.ev.length = 0; B.step(b, 9); const e = b.ev.find(x => x.e === 'skill'); assert.deepEqual(e.to.sort(), [f.id, 90]); assert.deepEqual([f.c, f.r], [3, 4]); assert.deepEqual([jalur.c, jalur.r], [3, 1]); assert.equal(samping.c, 5); B.setRng(Math.random);
+});

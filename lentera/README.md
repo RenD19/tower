@@ -8,9 +8,12 @@ Buka `index.html` di browser, tanpa langkah build.
 |---|---|
 | `src/data.js` | Kelas, skill, perlengkapan, musuh, daerah, misi, dan angka penyeimbang (`T`) |
 | `src/game.js` | Simpanan, ekonomi, AFK (`accrue`, `rates`, `claim`), gacha, ujian harian |
-| `src/battle.js` | Pertarungan otomatis bergiliran di petak 8 x 4. Aturan (`turn`) terpisah dari tempo (`step`) dan tampilan (`B.ev`) |
+| `src/battle.js` | Pertarungan otomatis bergiliran di arena tegak 8 x 10 petak. Aturan (`turn`) terpisah dari tempo (`step`) dan tampilan (`B.ev`) |
 | `src/rig.js` | Rangka tokoh dan gerakan tiap skill (`CLIPS`) |
 | `src/sprites.js`, `src/scene.js` | Gambar dan lapangan top-down |
+| `src/tokoh.js` | Tokoh modular gaya kartun: tubuh pria/wanita, rambut, pakaian per kelas, dan senjata. Tampak depan dan belakang (kunci gerakan `v: 1` = membelakangi layar dengan senjata tetap di kiri layar, tambah `d: 1` supaya senjata pindah ke kanan; separuh putaran `s` memperlihatkan punggung dengan senjata di kanan). Belum dipakai game, menunggu lembar pakaian |
+| `tools/gambar_belakang.js` | Menggambar lembar tampak belakang `1e` dari lembar manekin `1d`. Lembar lain dengan kotak yang sama boleh menggantikannya |
+| `src/art-kartun.js` | Dibuat otomatis oleh `tools/slice_kartun.py` |
 | `src/art.js` | Dibuat otomatis dari lembar aset oleh `tools/slice.py` |
 | `sw.js`, `manifest.json` | Versi web tetap jalan offline dan bisa dipasang ke layar utama |
 | `src/main.js` | Tampilan dan tombol |
