@@ -30,6 +30,7 @@ SHEETS = {  # berkas: (kolom, baris, nama tiap sel)
     # Tampak belakang pakaian. Lembar Mage berisi pasangan depan dan belakang; hanya yang belakang dipakai. Lengan dan senjata memakai gambar depan.
     '7b-pakaian-belakang-warrior.png': (7, 6, [f'back.{c}.{p}' if p in BACK else None for p in PIECE for c in W]),
     '7b-pakaian-belakang-mage.png': (14, 6, [n for p in PIECE for c in M for n in (None, f'back.{c}.{p}' if p in BACK else None)]),
+    '11-bos.png': (4, 2, ['boss.' + k for k in 'slime jamur kadal hantu golem babi tengkorak mata'.split()]),
 }
 MID = {'belakang-mage': [65, 165, 279, 373, 480, 578, 690, 790, 903, 1005, 1125, 1230, 1358, 1470]}  # tengah kolom yang jaraknya tidak rata, untuk lebar lembar 1536
 
@@ -87,7 +88,8 @@ def sleeveless(img, spec):
 def matte(img):
     """Latar magenta menjadi alpha halus. Hanya piksel yang tersambung ke latar yang disentuh, jadi ungu di dalam garis tepi aman."""
     r, g, b = (img[..., i].astype(float) for i in range(3)); key = np.clip((np.minimum(r, b) - g) / 255, 0, 1)
-    lab, _ = ndimage.label(key > .12, np.ones((3, 3))); pure = np.unique(lab[key > .9]); bg = np.isin(lab, pure[pure > 0])
+    # Kain ungu dan merah tua ikut sedikit magenta, jadi alpha halus hanya berlaku di pita tipis di sekitar latar yang benar-benar magenta.
+    pure = key > .72; near = ndimage.binary_dilation(pure, np.ones((3, 3)), iterations=3); lab, _ = ndimage.label((key > .12) & near, np.ones((3, 3))); ids = np.unique(lab[pure]); bg = np.isin(lab, ids[ids > 0])
     a = np.where(bg, 1 - key, 1.); a[a < .06] = 0; safe = np.maximum(a, .06)[..., None]
     out = np.clip((img - (1 - a[..., None]) * np.array([255, 0, 255])) / safe, 0, 255); out[a == 0] = 0; return np.dstack([out, a * 255]).round().astype(np.uint8)
 
@@ -124,6 +126,7 @@ def sheet(path, cols, rows, names):
             a[low, :3] = med; a[light, :3] *= np.array(BODY) / med; out[f'back.{s}.body'] = Image.fromarray(np.clip(a, 0, 255).round().astype(np.uint8), 'RGBA')
     if 'cart' in out:  # sisa latar yang bercampur cahaya lentera
         a = np.array(out['cart']); c = a.astype(int); a[np.minimum(c[..., 0], c[..., 2]) - c[..., 1] > 70, 3] = 0; out['cart'] = Image.fromarray(a, 'RGBA')
+    if '11-bos' in path: out = {k: v.resize([round(n * .74) for n in v.size], Image.LANCZOS) for k, v in out.items()}
     if '5-status' in path or '3-ikon' in path: out = {k: v.resize([max(1, round(n * 96 / max(v.size))) for n in v.size], Image.LANCZOS) for k, v in out.items()}  # ikon kecil tidak perlu sebesar aslinya
     for c in [n[:-5] for n in names if n and n.endswith('.body') and n[:-5] in SLEEVE]:
         out[c + '.body'], pad = sleeveless(out[c + '.body'], SLEEVE[c])

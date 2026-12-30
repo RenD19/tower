@@ -116,6 +116,7 @@ const Sprites = (() => {
   const TINT = ['#ffe0c0', '#b0e8b0', '#ffc890', '#9fc8e8', '#c0b0dc', '#a0d8ff', '#ff8a60', '#c890ff'];
   function foe(k, hue, boss) {
     return memo('foe' + k + hue + boss, () => {
+      const big = boss === 2 && toon('boss.' + k); if (big) return { img: fit(big, 72), hurt: fit(white(big), 72) };
       const own = toon('foe.' + k); if (own) { const c = HOME[k].includes(hue) || boss === 2 ? own : tint(own, TINT[hue], .5), n = boss === 2 ? 62 : boss ? 38 : 27; return { img: fit(c, n), hurt: fit(white(c), n) }; }
       const art = cut('foe', k); if (art) { const c = HOME[k].includes(hue) ? art : tint(art, TINT[hue], .75), z = boss === 2 ? 1.15 : boss ? .75 : .5; let img = sized(c, z); if (boss === 2) { const cr = make(CROWN, { f: '#ffd24a' }, { big: 2 }), t = canvas(c.width, c.height + 9), g = t.getContext('2d'), at = CROWN_AT[k]; g.drawImage(c, 0, 9); g.drawImage(cr, 0, 0, cr.width, cr.height, Math.round(c.width * at[0] - 8), Math.round(c.height * at[1]), 16, 8); img = sized(t, z); } return { img, hurt: sized(white(img), z) }; }
       const F = FOE[k], a = F.c[hue], pal = { a, s: F.s || shade(a, .4), i: F.i, f: F.f || '#ffd24a', w: '#fff', k: INK, d: shade(a, -.45) };
@@ -167,7 +168,7 @@ const Sprites = (() => {
   // Ikon skill yang efeknya dibuat dari kode: satu bingkai efeknya, tepat setelah pukulan.
   const SHOT = { pusaran: .46, napas: .4, embun: .38, angin: .5, bara: .84, fokus: .5, amuk: .5, rantai: .4, gempa: .5, titah: .62, cahaya: .62, seribu: .6, surya: .6, tikam: .6 }; // saat terbaiknya, bila bukan .42
   const shot = name => {
-    if (!toon('pria.head') || typeof VFX === 'undefined' || !VFX.FX[name]) return null; const N = 400, c = canvas(N, N), g = c.getContext('2d'), side = ['ledak', 'percik', 'gelap', 'angka', 'kena', 'asap'], aim = VFX.FX[name].L.some(l => l[3].at === 'sasaran' && !side.includes(l[2]));
+    if (!toon('pria.head') || typeof VFX === 'undefined' || !VFX.FX[name]) return null; if (VFX.benda[name]) return square(sized(VFX.benda[name].a, 1)); const N = 400, c = canvas(N, N), g = c.getContext('2d'), side = ['ledak', 'percik', 'gelap', 'angka', 'kena', 'asap'], aim = VFX.FX[name].L.some(l => l[3].at === 'sasaran' && !side.includes(l[2]));
     g.translate(N / 2, N / 2); g.scale(.25, .25); for (const z of [-1, 1]) VFX.draw(g, name, SHOT[name] || .42, { x: aim ? -330 : 0, y: aim ? 250 : 0, tx: 0, ty: 0 }, z, { skip: (k, o) => k === 'angka' || k === 'gelap' || k === 'kena' || ((o.at || 'diri') === 'sasaran') !== aim });
     const d = g.getImageData(0, 0, N, N).data; let l = N, r = 0, t = N, b = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[(y * N + x) * 4 + 3] > 110) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
     const n = Math.max(r - l, b - t, 40) * 1.06, o = canvas(96, 96), q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, (l + r - n) / 2, (t + b - n) / 2, n, n, 0, 0, 96, 96); return o; };

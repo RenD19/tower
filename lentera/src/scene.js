@@ -55,7 +55,7 @@ const Scene = (() => {
   const drawCode = (f, z) => {
     const k = CW / VFX.T * f.z, S = { x: (f.from.x - f.x) / k, y: (f.from.y - f.y) / k, tx: 0, ty: 0 }, o = { skip: (kind, l) => kind === 'angka' || (l.at || 'diri') !== f.at }; if (f.at === 'diri') S.x = S.y = 0;
     if (f.g) { const R = CW * 2.6 * f.z, n = Math.ceil(R * 2 * scale), b = f.g[z] || (f.g[z] = { c: canvas(n, n), t: -1 }); if (b.t !== f.t) { b.t = f.t; const q = b.c.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, n, n); q.setTransform(k * scale, 0, 0, k * scale, n / 2, n / 2); VFX.draw(q, f.code, f.t, S, z, o); } lx.drawImage(b.c, f.x - n / scale / 2, f.y - n / scale / 2, n / scale, n / scale); return; }
-    lx.save(); lx.translate(f.x, f.y); lx.scale(k, k); VFX.draw(lx, f.code, f.t, S, z, o); lx.restore();
+    lx.save(); lx.translate(f.x, f.y); lx.scale(f.flip ? -k : k, k); VFX.draw(lx, f.code, f.t, S, z, o); lx.restore();
   };
   const act = (v, name) => { v.act = name; v.at = 0; };
   const color = (e) => e.kind === 'foe' || e.id === 0 ? '#ff7f8c' : e.k === 'racun' ? '#b9e65a' : Data.ELEM[e.el] ? Data.ELEM[e.el].col : '#fff';
@@ -70,7 +70,7 @@ const Scene = (() => {
       H0.swing = 1; const list = e.to.map(id => V.get(id)).filter(Boolean); H0.ty = 0; if (list[0]) aim(H0, list[0]); else H0.dir = H0.face || 1; say(H0.x, H0.y + 17, Data.SKILLS[e.sk].name, e.col, true);
       act(H0, e.sk); const own = Sprites.vfx(e.sk), self = !list.length, [how, base] = CARA[e.sk], wide = { satu: 1.1, dekat: 1.15, baris: 1.1, semua: 1 }[e.area], flip = H0.dir < 0;
       // Gambar awal terbang, jatuh, atau tumbuh di sasaran; gambar benturan muncul bersama angka damage. Efek milik tokoh sendiri digambar di belakangnya.
-      const code = coded(e.sk); if (code) { fx.push({ code: e.sk, at: 'diri', x: H0.x, y: H0.y, from: H0, z: 1, t: 0, d: code.d }); const g = list.length > 2 && list.every(o => o.u.s === list[0].u.s) && !code.L.some(l => l[3].dari || l[2] === 'peluru') ? {} : null; for (const o of list) { tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); fx.push({ code: e.sk, at: 'sasaran', x: o.x, y: o.y - (o.u.s > 1 ? 16 : 7), from: H0, g, z: o.u.s > 1 ? 1.8 : list.length > 4 ? .85 : 1, t: 0, d: code.d }); } }
+      const code = coded(e.sk); if (code) { fx.push({ code: e.sk, at: 'diri', x: H0.x, y: H0.y, from: H0, z: 1, flip: H0.dir < 0, t: 0, d: code.d }); const g = list.length > 2 && list.every(o => o.u.s === list[0].u.s) && !code.L.some(l => l[3].dari || l[2] === 'peluru') ? {} : null; for (const o of list) { tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); fx.push({ code: e.sk, at: 'sasaran', x: o.x, y: o.y - (o.u.s > 1 ? 16 : 7), from: H0, g, z: o.u.s > 1 ? 1.8 : list.length > 4 ? .85 : 1, t: 0, d: code.d }); } }
       for (const o of code ? [] : self ? [H0] : list) {
         tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); if (!own) { fx.push({ k: e.icon, x: o.x, y: o.y, col: e.col, t: .1 - Rig.HIT, d: .5 }); continue; }
         const [im, im2] = own, z = wide * (o.u.s > 1 ? 1.9 : 1), x = o.x + (how === 'panggil' ? 13 * H0.dir : 0), y = i => base ? o.y + 3 - i.h * z / 2 : o.y - 10, fly = how === 'terbang' && !self, from = fly ? [H0.x + H0.dir * 12, H0.y - 11] : how === 'jatuh' ? [x - 14 * H0.dir, y(im) - 34] : [x, y(im)];
