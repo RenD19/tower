@@ -39,7 +39,8 @@ const Tokoh = (() => {
   // Celana dasar di lembar 1 hanya berupa manset pendek. Di gambar acuan celananya lebih panjang dan lebar, jadi manset itu ditarik ke bawah.
   const HEM = { pria: 74, wanita: 67 }; function shorts(sex, img) {
     const key = sex + '.shorts'; if (pieces[key]) return pieces[key]; const w = img.width, m = 14, cuff = HEM[sex], c = Sprites.canvas(w + m * 2, img.height), g = c.getContext('2d'), mid = w * .38; g.imageSmoothingQuality = 'high';
-    g.drawImage(img, 0, cuff, w, img.height - cuff, m, cuff, w, img.height - cuff); const q = Sprites.canvas(c.width, 108), z = q.getContext('2d'); z.imageSmoothingQuality = 'high'; z.drawImage(img, 0, 0, w, cuff, m + mid - mid * 1.1, 0, w * 1.1, 108);
+    g.drawImage(img, 0, cuff, w, img.height - cuff, m, cuff, w, img.height - cuff); const q = Sprites.canvas(c.width, 108), z = q.getContext('2d'); z.imageSmoothingQuality = 'high'; for (let y = 0; y < 108; y++) { const s = .5 + .6 * Math.sin(Math.min(1, y / 84) * Math.PI / 2); z.drawImage(img, 0, y * cuff / 108, w, 1, m + mid - mid * s, y, w * s, 1.5); } // pinggulnya meruncing supaya tidak keluar dari baju
+   
     z.globalCompositeOperation = 'source-atop'; z.fillStyle = '#17122f'; z.fillRect(0, 102, c.width, 6); g.drawImage(q, 0, 0); return pieces[key] = c;
   }
   function limb(img, o) {
@@ -86,7 +87,7 @@ const Tokoh = (() => {
     const leg = v => [v - sq * .52, (v < 0 ? -v * .95 : v * .3) + sq + 5]; [J.near, J.nearK] = leg(p.b + 5); [J.far, J.farK] = leg(p.f - 5);
 // Lengan dekat punya tiga sikap: diam menggenggam, merapal (tangan diulurkan ke depan wajah), dan ancang-ancang (tangan di belakang kepala).
     const u = armed ? 1 : clamp(Math.abs(p.a) / 25, 0, 1), up = clamp((-p.a - 92) / 20, 0, 1), cast = clamp((-p.a - 8) / 34, 0, 1) * (1 - up), rot = -62 + (p.a > 0 ? p.a * .1 - Math.max(0, p.l) * .8 : p.a) - up * 22, flex = mix(mix(74, 62, up), 12, Math.max(lunge * (1 - up), clamp(p.a / 45, 0, 1)));
-    J.arm = mix(mix(24, rot + flex * .6, u), -84 + p.a * .3, cast); J.elbow = mix(mix(-16, -flex, u), -14, cast); J.sx = up * 4 + cast * 24 + clamp(p.a / 45, 0, 1) * 14; J.sy = -up * 3 + cast * 4; J.armF = -20 + p.a * .42 + lunge * 42; J.elbowF = -12 - Math.abs(p.a) * .32; J.hip = 1; J.lean = 0; J.hop = 0; return J;
+    J.arm = mix(mix(24, rot + flex * .6, u), -66 + p.a * .15, cast); J.elbow = mix(mix(-16, -flex, u), -14, cast); J.sx = up * 4 + cast * 9 + clamp(p.a / 45, 0, 1) * 14; J.sy = -up * 3 + cast * 4; J.armF = -20 + p.a * .42 + lunge * 42; J.elbowF = -12 - Math.abs(p.a) * .32; J.hip = 1; J.lean = 0; J.hop = 0; return J;
   }
   const turnX = s => { const c = Math.cos(s * 2 * Math.PI); return s % 1 ? (c < 0 ? -1 : 1) * Math.max(.3, Math.abs(c)) : 1; };
   // Digambar dalam piksel acuan; (0, 0) di g = tanah di antara kaki.
