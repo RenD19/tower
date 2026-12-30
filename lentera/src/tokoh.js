@@ -118,6 +118,7 @@ cape: { ax: .5, ay: 0, x: 176, y: 122, s: .9 }, off: { ax: .5, ay: .5, s: .72 },
   }
   const turnX = s => { const c = Math.cos(s * 2 * Math.PI); return s % 1 ? (c < 0 ? -1 : 1) * Math.max(.3, Math.abs(c)) : 1; };
   // p.v lebih dari setengah = membelakangi layar. Saat berputar (p.s), separuh putaran juga memperlihatkan punggung.
+  // Dari belakang seluruh pose tercermin seperti orang yang berbalik 180 derajat: senjata di kanan layar, tangan bebas di kiri, kaki dan condong badan ikut. p.x dan p.y tetap arah layar.
   // Digambar dalam piksel acuan; (0, 0) di g = tanah di antara kaki.
   function draw(g, r, p, hurt) {
     const P = r.part, J = joints(p, !!P.wpn), spin = d => g.rotate(rad(d)), pv = (x, y, d) => { g.translate(x, y); spin(d); g.translate(-x, -y); };
@@ -125,17 +126,19 @@ cape: { ax: .5, ay: 0, x: 176, y: 122, s: .9 }, off: { ax: .5, ay: .5, s: .72 },
     const part = m => m && put.call(null, m), bone = (m, x, y, rot, deg) => { const im = bend(m, deg, hurt), s = m.s * K; g.save(); g.translate(X(x), Y(y)); spin(rot); g.drawImage(im, -m.pad * s, -m.pad * s, im.width * s, im.height * s); g.restore(); };
     // Badan turun atau naik supaya telapak yang paling rendah selalu menapak.
     const low = (m, rot, deg) => Math.max(end(m, rot, deg, -22 * RES)[1], end(m, rot, deg, 19 * RES)[1]), drop = SOLE - HIPY - Math.max(low(r.leg, J.near, J.nearK), low(r.legFar, J.far, J.farK)) + J.hop;
-    const hx = i => mix(177, HIPS[i], J.hip), lean = p.l + J.lean, head = p.h - lean * .6, hang = clamp(-(lean + head) * .7 + (p.flow || 0) * 1.1 + p.x * 1.2, -30, 36), wide = turnX(p.s), back = (p.v > .5) !== (wide < 0), side = back && (wide < 0 || p.d > .5); // side: tokoh benar-benar berbalik, jadi senjatanya di kanan layar
+    const wide = turnX(p.s), back = (p.v > .5) !== (wide < 0), m = back ? -1 : 1, bow = p.l + J.lean, nod = p.h - bow * .6, lean = m * bow, head = m * nod;
+    const hx = i => mix(177, HIPS[i], J.hip), hang = m * clamp(-(bow + nod) * .7 + (p.flow || 0) * 1.1 + m * p.x * 1.2, -30, 36), mirror = x => { if (back) { g.translate(X(x) * 2, 0); g.scale(-1, 1); } };
     g.save(); g.scale(.5 * Math.abs(wide), .5); g.translate(-MID + p.x * 2, -H + p.y * 2 + drop * K);
     const top = () => pv(MID, Y(234), lean), up = () => { top(); pv(X(NECK[0]), Y(NECK[1]), head); };
-    const hands = () => { top(); if (side) { g.translate(X(174) * 2, 0); g.scale(-1, 1); } };
-    const cape = () => { const c = back ? r.back.cape : P.cape; if (c) { g.save(); top(); pv(c.ox, c.oy, Math.max(-6, p.x * 1.6 + lean * .5 + (p.flow || 0))); part(c); g.restore(); } };
+    const hands = () => { top(); mirror(174); };
+    const cape = () => { const c = back ? r.back.cape : P.cape; if (c) { g.save(); top(); pv(c.ox, c.oy, m * Math.max(-6, m * p.x * 1.6 + bow * .5 + (p.flow || 0))); part(c); g.restore(); } };
     const off = () => { if (P.off) { const [ex, ey] = end(r.armFar, J.armF, J.elbowF); g.save(); hands(); g.translate(X(FAR[0] + ex) - MID + p.o * .6, Y(FAR[1] + ey) - H); part(back ? r.back.off : P.off); g.restore(); } }, sx = NEAR[0] + (J.sx || 0) - (back ? 9 : 0), sy = NEAR[1] + (J.sy || 0);
     const wpn = () => { if (P.wpn) { const [ex, ey] = end(r.arm, J.arm, J.elbow); g.save(); hands(); g.translate(X(sx + ex) - MID, Y(sy + ey) - H); pv(MID, H, mix(r.tilt, r.tilt < 40 ? -24 : 105, (J.calm || 0) * (1 - clamp(Math.abs(p.w) / 30, 0, 1))) + p.a * .5 + p.w + (J.out || 0)); part(P.wpn); g.restore(); } };
     if (back) { // urutan terbalik: senjata, perisai, dan lengan di depan badan tokoh, jadi tertutup badannya; jubah dan rambut paling dekat ke layar
       const B = r.back; wpn(); g.save(); hands(); bone(r.armFar, ...FAR, J.armF, J.elbowF); bone(r.arm, sx, sy, J.arm, J.elbow); g.restore(); off();
-      bone(B.legFar || r.legFar, hx(1), HIPY, J.far, J.farK); bone(B.leg || r.leg, hx(0), HIPY, J.near, J.nearK); g.save(); top(); part(B.body); part(B.scarf); g.restore();
-      if (r.skin) { bone(r.skin.leg, hx(1), HIPY, J.far, J.farK); bone(r.skin.leg, hx(0), HIPY, J.near, J.nearK); g.save(); top(); part(B.skin); g.restore(); }
+      const legs = (far, near) => { g.save(); mirror(177); bone(far, hx(1), HIPY, J.far, J.farK); bone(near, hx(0), HIPY, J.near, J.nearK); g.restore(); };
+      legs(B.legFar || r.legFar, B.leg || r.leg); g.save(); top(); part(B.body); part(B.scarf); g.restore();
+      if (r.skin) { legs(r.skin.leg, r.skin.leg); g.save(); top(); part(B.skin); g.restore(); }
       cape(); g.save(); up(); part(B.head); if (B.hairB) bone(B.hairB, NECK[0], B.hairB.y, 0, hang); part(B.hair); part(B.hat); g.restore(); g.restore(); return;
     }
     bone(r.legFar, hx(1), HIPY, J.far, J.farK); cape();
