@@ -18,6 +18,7 @@ SHEETS = {  # berkas: (kolom, baris, nama tiap sel)
     '1-tokoh.png': (4, 4, [None, None, 'cart', 'golem'] + [None] * 12),  # tubuh dan rambutnya sudah diganti lembar 1d
     '1d-manekin-pose.png': (5, 3, [f'{s}.{p}' for s in ('pria', 'wanita') for p in 'full head body arm leg'.split()] + ['hair.' + k for k in 'pendek panjang kuncir kepang bob'.split()]),
     '2-monster.png': (5, 4, ['foe.' + k for k in 'slime jamur babi kelelawar kaktus kadal mata hantu tengkorak golem kucing katak burung kura rubah kunang serigala naga rimba nagaroh'.split()]),
+    '5-status.png': (8, 5, 'fisik api air angin cahaya gelap st_atk st_spd st_def st_bakar st_racun st_lambat st_lemah st_pecah st_rapuh st_buta st_basah st_dingin st_beku st_pingsan p_otot p_insting p_sirkuit p_selubung p_tapak p_celah p_tameng p_balas p_membara p_gema p_akar p_spora p_didih p_doa p_hawa p_panen p_takluk p_kokoh p_sisa p_ikatan'.split()),
     '6-pakaian-warrior.png': (7, 6, wardrobe(W)),
     '7-pakaian-mage.png': (7, 6, wardrobe(M)),
 }
@@ -44,6 +45,7 @@ def sheet(path, cols, rows, names):
         m = ndimage.binary_dilation(m, iterations=2) & ((lab == 0) | m); ys, xs = np.where(m); s = np.where(m[..., None], img, 0)[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; out[name] = Image.fromarray(s, 'RGBA')
     if 'cart' in out:  # sisa latar yang bercampur cahaya lentera
         a = np.array(out['cart']); c = a.astype(int); a[np.minimum(c[..., 0], c[..., 2]) - c[..., 1] > 70, 3] = 0; out['cart'] = Image.fromarray(a, 'RGBA')
+    if '5-status' in path: out = {k: v.resize([max(1, round(n * 96 / max(v.size))) for n in v.size], Image.LANCZOS) for k, v in out.items()}  # ikon kecil tidak perlu sebesar aslinya
     print(os.path.basename(path), {k: v.size for k, v in out.items()}); return out
 
 

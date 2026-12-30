@@ -161,10 +161,11 @@ const Sprites = (() => {
   const DIM = '#6b5fa0'; // ikon untuk slot kosong
   // Lembar 8 dan 9: dua gambar tiap skill, awal lalu benturan. Lembar 5: ikon elemen, status, dan skill pasif.
   const vfx = id => memo('vfx' + id, () => { const f = [1, 2].map(i => cut('vfx1', id + i) || cut('vfx2', id + i)); return f[0] && f[1] ? f.map(c => sized(c, .62)) : null; });
-  const pip = k => memo('pip' + k, () => cut('extra', 'st_' + k) || (() => { const c = canvas(13, 13), g = c.getContext('2d'), st = Data.STATUS[k]; g.fillStyle = INK; g.fillRect(1, 0, 11, 13); g.fillRect(0, 1, 13, 11); g.fillStyle = st.col; g.fillRect(1, 1, 11, 11); const a = cut('icon', st.icon); g.fillStyle = INK; if (a) { g.imageSmoothingEnabled = true; g.drawImage(a, 1, 1, 11, 11); } else g.fillRect(4, 4, 5, 5); return c; })());
-  const has = name => !!(cut('extra', name) || cut('vfx1', name) || cut('vfx2', name));
+  const square = a => { const n = Math.max(a.width, a.height), c = canvas(n, n); c.getContext('2d').drawImage(a, (n - a.width) >> 1, (n - a.height) >> 1); return c; };
+  const pip = k => memo('pip' + k, () => toon('st_' + k) ? square(toon('st_' + k)) : cut('extra', 'st_' + k) || (() => { const c = canvas(13, 13), g = c.getContext('2d'), st = Data.STATUS[k]; g.fillStyle = INK; g.fillRect(1, 0, 11, 13); g.fillRect(0, 1, 13, 11); g.fillStyle = st.col; g.fillRect(1, 1, 11, 11); const a = cut('icon', st.icon); g.fillStyle = INK; if (a) { g.imageSmoothingEnabled = true; g.drawImage(a, 1, 1, 11, 11); } else g.fillRect(4, 4, 5, 5); return c; })());
+  const has = name => !!(toon(name) || cut('extra', name) || cut('vfx1', name) || cut('vfx2', name));
   const icon = (name, col) => memo('i' + name + (col || ''), () => {
-    const a = cut('extra', name) || cut('icon', name) || cut('vfx1', name) || cut('vfx2', name); if (a) { const n = Math.max(a.width, a.height), c = canvas(n, n), g = c.getContext('2d'); if (col === DIM) g.globalAlpha = .3; g.drawImage(a, (n - a.width) >> 1, (n - a.height) >> 1); return c.toDataURL(); }
+    const a = toon(name) || cut('extra', name) || cut('icon', name) || cut('vfx1', name) || cut('vfx2', name); if (a) { const n = Math.max(a.width, a.height), c = canvas(n, n), g = c.getContext('2d'); if (col === DIM) g.globalAlpha = .3; g.drawImage(a, (n - a.width) >> 1, (n - a.height) >> 1); return c.toDataURL(); }
     if (name === 'staff') return make(WEAPONS.staff.replace(/^/, '...').replace(/ /g, '... ...') + '...', { a: '#b98cff', h: '#a8693f' }).toDataURL();
     name = { cross: 'sword', quake: 'axe', spirit: 'leaf', flask: 'skull', meteor: 'star', dragon: 'golem' }[name] || name; const [r, c, p] = ICON[name], base = col || c || '#cfc8e6'; return make(r, { a: base, b: shade(base, -.4), h: '#a8693f', w: '#ffffff', k: INK, ...p }).toDataURL(); });
   const url = c => c.url || (c.url = c.toDataURL());
