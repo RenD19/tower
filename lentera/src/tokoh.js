@@ -104,14 +104,15 @@ const Tokoh = (() => {
     const part = m => m && put.call(null, m), bone = (m, x, y, rot, deg) => { const im = bend(m, deg, hurt), s = m.s * K; g.save(); g.translate(X(x), Y(y)); spin(rot); g.drawImage(im, -m.pad * s, -m.pad * s, im.width * s, im.height * s); g.restore(); };
     // Badan turun atau naik supaya telapak yang paling rendah selalu menapak.
     const low = (m, rot, deg) => Math.max(end(m, rot, deg, -22 * RES)[1], end(m, rot, deg, 19 * RES)[1]), drop = SOLE - HIPY - Math.max(low(r.leg, J.near, J.nearK), low(r.legFar, J.far, J.farK)) + J.hop;
-    const hx = i => mix(177, HIPS[i], J.hip), lean = p.l + J.lean, head = p.h - lean * .6, hang = clamp(-(lean + head) * .7 + (p.flow || 0) * 1.1 + p.x * 1.2, -30, 36), wide = turnX(p.s), back = (p.v > .5) !== (wide < 0);
+    const hx = i => mix(177, HIPS[i], J.hip), lean = p.l + J.lean, head = p.h - lean * .6, hang = clamp(-(lean + head) * .7 + (p.flow || 0) * 1.1 + p.x * 1.2, -30, 36), wide = turnX(p.s), back = (p.v > .5) !== (wide < 0), side = back && (wide < 0 || p.d > .5); // side: tokoh benar-benar berbalik, jadi senjatanya di kanan layar
     g.save(); g.scale(.5 * Math.abs(wide), .5); g.translate(-MID + p.x * 2, -H + p.y * 2 + drop * K);
     const top = () => pv(MID, Y(234), lean), up = () => { top(); pv(X(NECK[0]), Y(NECK[1]), head); };
+    const hands = () => { top(); if (side) { g.translate(X(174) * 2, 0); g.scale(-1, 1); } };
     const cape = () => { if (P.cape) { g.save(); top(); pv(P.cape.ox, P.cape.oy, Math.max(-6, p.x * 1.6 + lean * .5 + (p.flow || 0))); part(P.cape); g.restore(); } };
-    const off = () => { if (P.off) { g.save(); top(); g.translate(p.o * 1.3, 0); part(P.off); g.restore(); } }, sx = NEAR[0] + (J.sx || 0) - (back ? 9 : 0), sy = NEAR[1] + (J.sy || 0);
-    const wpn = () => { if (P.wpn) { const [ex, ey] = end(r.arm, J.arm, J.elbow); g.save(); top(); g.translate(X(sx + ex) - MID, Y(sy + ey) - H); pv(MID, H, mix(r.tilt, r.tilt < 40 ? 12 : 105, (J.calm || 0) * (1 - clamp(Math.abs(p.w) / 30, 0, 1))) + p.a * .5 + p.w); part(P.wpn); g.restore(); } };
+    const off = () => { if (P.off) { g.save(); hands(); g.translate(p.o * 1.3, 0); part(P.off); g.restore(); } }, sx = NEAR[0] + (J.sx || 0) - (back ? 9 : 0), sy = NEAR[1] + (J.sy || 0);
+    const wpn = () => { if (P.wpn) { const [ex, ey] = end(r.arm, J.arm, J.elbow); g.save(); hands(); g.translate(X(sx + ex) - MID, Y(sy + ey) - H); pv(MID, H, mix(r.tilt, r.tilt < 40 ? 12 : 105, (J.calm || 0) * (1 - clamp(Math.abs(p.w) / 30, 0, 1))) + p.a * .5 + p.w); part(P.wpn); g.restore(); } };
     if (back) { // urutan terbalik: senjata, perisai, dan lengan di depan badan tokoh, jadi tertutup badannya; jubah dan rambut paling dekat ke layar
-      const B = r.back; wpn(); g.save(); top(); bone(r.armFar, ...FAR, J.armF, J.elbowF); bone(r.arm, sx, sy, J.arm, J.elbow); g.restore(); off();
+      const B = r.back; wpn(); g.save(); hands(); bone(r.armFar, ...FAR, J.armF, J.elbowF); bone(r.arm, sx, sy, J.arm, J.elbow); g.restore(); off();
       bone(r.legFar, hx(1), HIPY, J.far, J.farK); bone(r.leg, hx(0), HIPY, J.near, J.nearK); g.save(); top(); part(B.body); g.restore();
       if (r.skin) { bone(r.skin.leg, hx(1), HIPY, J.far, J.farK); bone(r.skin.leg, hx(0), HIPY, J.near, J.nearK); g.save(); top(); part(B.skin); g.restore(); }
       cape(); g.save(); up(); part(B.head); if (B.hairB) bone(B.hairB, NECK[0], B.hairB.y, 0, hang); part(B.hair); part(B.hat); g.restore(); g.restore(); return;
