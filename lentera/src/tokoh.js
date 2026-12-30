@@ -114,7 +114,9 @@ cape: { ax: .5, ay: 0, x: 176, y: 122, s: .9 }, off: { ax: .5, ay: .5, s: .72 },
     const calm = v => 1 - clamp(Math.abs(v) / 24, 0, 1), cb = calm(p.b), cf = calm(p.f), leg = (v, c, o, k) => [v - sq * .52 + o * c, (v < 0 ? -v * .95 : v * .3) + sq + k * c]; [J.near, J.nearK] = leg(p.b, cb, 26, -14); [J.far, J.farK] = leg(p.f, cf, -10, 5);
 // Lengan dekat punya tiga sikap: diam menggenggam, merapal (tangan diulurkan ke depan wajah), dan ancang-ancang (tangan di belakang kepala).
     const u = clamp(Math.abs(p.a) / 25, 0, 1), up = clamp((-p.a - 92) / 20, 0, 1), cast = clamp((-p.a - 8) / 34, 0, 1) * (1 - up), rot = -62 + (p.a > 0 ? p.a * .1 - Math.max(0, p.l) * .8 : p.a) - up * 22, flex = mix(mix(74, 62, up), 12, Math.max(lunge * (1 - up), clamp(p.a / 45, 0, 1)));
-    J.arm = mix(mix(20, rot + flex * .6, u), -66 + p.a * .15, cast); J.elbow = mix(mix(-16, -flex, u), -14, cast); J.sx = up * 4 + cast * 9 + clamp(p.a / 45, 0, 1) * 14; J.sy = -up * 3 + cast * 4; J.armF = mix(-36, -20 + p.a * .42 + lunge * 42, u); J.elbowF = mix(-84 - p.a * .2, -12 - Math.abs(p.a) * .32, u); J.calm = 1 - u; J.out = cast * 62; J.hip = 1; J.lean = 0; J.hop = 0; return J;
+    J.arm = mix(mix(20, rot + flex * .6, u), -66 + p.a * .15, cast); J.elbow = mix(mix(-16, -flex, u), -14, cast); J.sx = up * 4 + cast * 9 + clamp(p.a / 45, 0, 1) * 14; J.sy = -up * 3 + cast * 4; J.armF = mix(-36, -20 + p.a * .42 + lunge * 42, u); J.elbowF = mix(-84 - p.a * .2, -12 - Math.abs(p.a) * .32, u); J.calm = 1 - u; J.out = cast * 62; J.hip = 1; J.lean = 0; J.hop = 0;
+    // p.j (0..1): sikap dasar dengan sudut layar yang ditulis langsung (Rig.DASAR). 0 = lurus ke bawah, negatif = ke depan, 180 = ke atas.
+    if (p.j) { const to = (k, v) => J[k] = mix(J[k], v, p.j); to('arm', p.aN - p.l); to('elbow', p.eN - p.aN); to('armF', p.aF - p.l); to('elbowF', p.eF - p.aF); to('near', p.tN); to('nearK', p.kN - p.tN); to('far', p.tF); to('farK', p.kF - p.tF); to('sx', 4); to('sy', 0); } return J;
   }
   const turnX = s => { const c = Math.cos(s * 2 * Math.PI); return s % 1 ? (c < 0 ? -1 : 1) * Math.max(.3, Math.abs(c)) : 1; };
   // p.v lebih dari setengah = membelakangi layar. Saat berputar (p.s), separuh putaran juga memperlihatkan punggung.
@@ -133,7 +135,7 @@ cape: { ax: .5, ay: 0, x: 176, y: 122, s: .9 }, off: { ax: .5, ay: .5, s: .72 },
     const hands = () => { top(); mirror(174); };
     const cape = () => { const c = back ? r.back.cape : P.cape; if (c) { g.save(); top(); pv(c.ox, c.oy, m * Math.max(-6, m * p.x * 1.6 + bow * .5 + (p.flow || 0))); part(c); g.restore(); } };
     const off = () => { if (P.off) { const [ex, ey] = end(r.armFar, J.armF, J.elbowF); g.save(); hands(); g.translate(X(FAR[0] + ex) - MID + p.o * .6, Y(FAR[1] + ey) - H); part(back ? r.back.off : P.off); g.restore(); } }, sx = NEAR[0] + (J.sx || 0) - (back ? 9 : 0), sy = NEAR[1] + (J.sy || 0);
-    const wpn = () => { if (P.wpn) { const [ex, ey] = end(r.arm, J.arm, J.elbow); g.save(); hands(); g.translate(X(sx + ex) - MID, Y(sy + ey) - H); pv(MID, H, mix(r.tilt, r.tilt < 40 ? -24 : 105, (J.calm || 0) * (1 - clamp(Math.abs(p.w) / 30, 0, 1))) + p.a * .5 + p.w + (J.out || 0)); part(P.wpn); g.restore(); } };
+    const wpn = () => { if (P.wpn) { const [ex, ey] = end(r.arm, J.arm, J.elbow); g.save(); hands(); g.translate(X(sx + ex) - MID, Y(sy + ey) - H); pv(MID, H, mix(mix(r.tilt, r.tilt < 40 ? -24 : 105, (J.calm || 0) * (1 - clamp(Math.abs(p.w) / 30, 0, 1))) + p.a * .5 + p.w + (J.out || 0), p.W - p.l, p.j || 0)); part(P.wpn); g.restore(); } };
     if (back) { // urutan terbalik: senjata, perisai, dan lengan di depan badan tokoh, jadi tertutup badannya; jubah dan rambut paling dekat ke layar
       const B = r.back; wpn(); g.save(); hands(); bone(r.armFar, ...FAR, J.armF, J.elbowF); bone(r.arm, sx, sy, J.arm, J.elbow); g.restore(); off();
       const legs = (far, near) => { g.save(); mirror(177); bone(far, hx(1), HIPY, J.far, J.farK); bone(near, hx(0), HIPY, J.near, J.nearK); g.restore(); };
@@ -152,5 +154,6 @@ cape: { ax: .5, ay: 0, x: 176, y: 122, s: .9 }, off: { ax: .5, ay: .5, s: .72 },
     part(P.pad);
     g.restore(); g.restore();
   }
+  if (typeof Rig !== 'undefined') Rig.kartun();
   return { ready, get, cut, names, SLOT, WEAR, HATS, HAIR, HAIR_BACK, ADJUST };
 })();
