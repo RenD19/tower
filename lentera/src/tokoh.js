@@ -3,10 +3,12 @@
 const Tokoh = (() => {
   // Letak dalam piksel gambar acuan (tubuh penuh di lembar 1, tinggi 300, telapak kaki di y = 312, tengah badan di x = 177).
   const K = .18, MID = 24, H = 54, X = x => MID + (x - 177) * K, Y = y => H + (y - 312) * K;
-  const NECK = [190, 161], NEAR = [153, 177], FAR = [205, 178], REACH = 66, TILT = 62, BEND = 11; // BEND: kemiringan lengan di gambarnya sendiri
+  const NECK = [190, 161], NEAR = [153, 177], FAR = [203, 178], HIPS = [153, 199], HIPY = 230, SOLE = 313, BEND = 11; // BEND: kemiringan lengan di gambarnya sendiri
   // ax, ay = titik pegang di gambar (bagian lebar dan tinggi); x, y = letaknya di acuan; s = skala.
   const SLOT = {
-    head: { ax: .5, ay: 1, x: 170, y: 165, s: .605 }, body: { ax: .5, ay: 0, x: 178, y: 158, s: .445 }, arm: { ax: .68, ay: .13, s: .42 }, legB: { ax: .4, ay: 1, x: 147, y: 314, s: .42 }, legF: { ax: .4, ay: 1, x: 202, y: 314, s: .42 },
+    head: { ax: .5, ay: 1, x: 170, y: 165, s: .605 }, body: { ax: .5, ay: 0, x: 178, y: 158, s: .445 }, 
+    // Anggota gerak: ax, ay = pangkal; joint = siku atau lutut; tip = genggaman atau telapak (bagian tinggi gambar).
+    arm: { ax: .68, ay: .13, joint: .47, tip: .84, tilt: -BEND, s: .42 }, leg: { ax: .4, ay: .1, joint: .5, tip: .99, tilt: 0, s: .42 },
     hat: { ax: .5, ay: 1, x: 172, y: 94, s: .62 }, cape: { ax: .6, ay: 0, x: 176, y: 166, s: .5 }, off: { ax: .5, ay: .5, x: 138, y: 228, s: .5 }, wpn: { ax: .5, ay: .86, s: .6 },
   };
   // Rambut: sudut kiri atas dan skala supaya pas di kepala polos.
@@ -23,13 +25,84 @@ const Tokoh = (() => {
   function get(look) {
     const key = [look.sex, look.hair, look.set, look.wpn].join(); if (cache[key]) return cache[key];
     const base = k => cut(look.sex + '.' + k), wear = k => look.set && cut(look.set + '.' + k), slot = (k, n = look.set) => ({ ...SLOT[k], ...(ADJUST[n + '.' + k] || {}) }), P = {}; if (!base('head')) return null;
-    const rad = Math.PI / 180, hand = [NEAR[0] + REACH * Math.sin(TILT * rad), NEAR[1] + REACH * Math.cos(TILT * rad)], arm = wear('arm') || base('arm'), leg = wear('leg') || base('leg');
-    P.head = place(base('head'), slot('head')); P.body = place(wear('body') || base('body'), slot('body')); P.legB = place(leg, slot('legB')); P.legF = place(leg, slot('legF'));
-    P.arm = place(arm, slot('arm'), -TILT - BEND, ...NEAR); P.armB = place(arm, slot('arm'), -18 - BEND, ...FAR);
-    const hr = cut('hair.' + look.hair); if (hr) { const o = { ax: 0, ay: 0, ...(HAIR[look.hair] || HAIR_ANY) }, cutY = Math.round((NECK[1] - 1 - o.y) / o.s), top = Sprites.canvas(hr.width, Math.min(hr.height, cutY)); top.getContext('2d').drawImage(hr, 0, 0); P.hair = place(top, o); P.hairB = place(hr, o); }
+    P.head = place(base('head'), slot('head')); P.body = place(wear('body') || base('body'), slot('body'));
+    const arm = limb(wear('arm') || base('arm'), slot('arm')), leg = limb(wear('leg') || base('leg'), slot('leg')), armFar = limb(shaded(wear('arm') || base('arm')), slot('arm')), legFar = limb(shaded(wear('leg') || base('leg')), slot('leg'));
+    const hr = cut('hair.' + look.hair); if (hr) { const o = { ax: 0, ay: 0, ...(HAIR[look.hair] || HAIR_ANY) }, cutY = Math.round((NECK[1] - 1 - o.y) / o.s), top = Sprites.canvas(hr.width, Math.min(hr.height, cutY)); top.getContext('2d').drawImage(hr, 0, 0); P.hair = place(top, o); P.hairB = limb(hr, { ...o, ax: (NECK[0] - o.x) / o.s / hr.width, ay: 0, tilt: 0, joint: cutY / hr.height, tip: 1, sway: true }); P.hairB.y = o.y; }
     const hat = wear('hat'); if (hat) P.hat = place(hat, slot('hat')); const off = wear('off'); if (off) { const k = SHIELD.includes(look.set) ? 'off' : 'cape'; P[k] = place(off, slot(k)); }
-    const w = cut('wpn.' + look.wpn), far = STAFF.includes(look.wpn); if (w) P.wpn = place(w, { ...slot('wpn', look.wpn), ...(far ? { ay: .7 } : {}) }, far ? 28 : 45, ...hand);
-    return cache[key] = { w: 48, h: H, mid: MID, neck: [X(NECK[0]), Y(NECK[1])], hip: [MID, Y(234)], sh: [X(NEAR[0]), Y(NEAR[1])], hand: [X(hand[0]), Y(hand[1])], grip: true, part: P };
+    const w = cut('wpn.' + look.wpn), far = STAFF.includes(look.wpn); if (w) P.wpn = place(w, { ...slot('wpn', look.wpn), ...(far ? { ay: .7 } : {}) }, 0, 177, 312); // digambar di genggaman
+    const r = { h: H, part: P, arm, leg, armFar, legFar, tilt: far ? 28 : 45, grip: true }; r.draw = (g, p, hurt) => draw(g, r, p, hurt); return cache[key] = r;
+  }
+
+  // ---- Sendi. Gambar lengan dan kaki dilengkungkan di siku dan lutut, jadi satu gambar utuh tetap tersambung mulus.
+  const RES = .6, STEP = 3, rad = d => d * Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
+  const shaded = img => { const c = Sprites.canvas(img.width, img.height), g = c.getContext('2d'); g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#3a1f5a30'; g.fillRect(0, 0, c.width, c.height); return c; }; // sisi jauh sedikit lebih gelap
+  function limb(img, o) {
+    const w = img.width * RES, h = img.height * RES, pad = Math.ceil(Math.max(w, h) * 1.05), c = Sprites.canvas(pad * 2, pad * 2), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.translate(pad, pad); g.rotate(rad(o.tilt)); g.drawImage(img, -w * o.ax, -h * o.ay, w, h); // pangkal di tengah kanvas, arah lurus ke bawah
+    const cos = Math.cos(rad(o.tilt)); return { src: c, d: null, pad, joint: (o.joint - o.ay) * h / cos, tip: (o.tip - o.ay) * h / cos, soft: (o.soft || 34) * RES, s: o.s / RES, sway: o.sway, bent: {} };
+  }
+  // Melengkungkan gambar sebesar deg (positif = searah jarum jam) di sekitar sendi, dengan busur halus sepanjang 2 * soft.
+  function bend(m, deg, hurt) {
+    const n = Math.round(deg / STEP), k = n + (hurt ? 'w' : ''); if (m.bent[k]) return m.bent[k]; if (hurt) return m.bent[k] = Sprites.white(bend(m, deg)); if (!n) return m.bent[k] = m.src;
+    const S = m.pad * 2, P = m.pad, c = Sprites.canvas(S, S), g = c.getContext('2d'), out = g.createImageData(S, S), D = m.d || (m.d = m.src.getContext('2d').getImageData(0, 0, S, S).data), O = out.data;
+    const th = rad(Math.abs(n * STEP)), sg = n > 0 ? -1 : 1, y0 = m.joint - m.soft, R = 2 * m.soft / th, ct = Math.cos(th), st = Math.sin(th);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      let x = (i - P) * sg, y = j - P; // dalam cermin ini selalu melengkung ke arah x positif, pusat busur di (R, y0)
+      if (m.sway) { const v = y - m.joint; if (v > 0) x -= Math.tan(th) * v * v / (v + 40 * RES); } // rambut: ujungnya melambai, pangkalnya diam
+      else if (y > y0 || x > R) {
+        const dx = R - x, dy = y - y0, f = Math.atan2(dy, dx);
+        if (f >= 0 && f <= th) { x = R - Math.hypot(dx, dy); y = y0 + f * R; }
+        else if (f > th || f < -1.6) { const u = dx * ct + dy * st, v = dy * ct - dx * st; if (v < 0) continue; x = R - u; y = y0 + th * R + v; }
+        else if (y > y0) continue;
+      }
+      x = x * sg + P; y += P; const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= S - 1 || yi >= S - 1) continue; const fx = x - xi, fy = y - yi, q = (yi * S + xi) * 4, w = [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy], e = [q, q + 4, q + S * 4, q + S * 4 + 4];
+      let A = 0, r = 0, gg = 0, b = 0; for (let z = 0; z < 4; z++) { const a = D[e[z] + 3] * w[z]; A += a; r += D[e[z]] * a; gg += D[e[z] + 1] * a; b += D[e[z] + 2] * a; }
+      if (A > 0) { const t = (j * S + i) * 4; O[t] = r / A; O[t + 1] = gg / A; O[t + 2] = b / A; O[t + 3] = A; }
+    }
+    g.putImageData(out, 0, 0); return m.bent[k] = c;
+  }
+  // Letak ujung anggota gerak (acuan, relatif ke pangkal) setelah diputar rot dan ditekuk deg.
+  function end(m, rot, deg, x = 0, y = m.tip) {
+    const n = Math.round(deg / STEP) * STEP, th = rad(Math.abs(n)), sg = n > 0 ? -1 : 1, y0 = m.joint - m.soft; let X1 = x, Y1 = y;
+    if (n) { const R = 2 * m.soft / th, u = R - x * sg, v = y - y0 - 2 * m.soft; X1 = sg * (R - (u * Math.cos(th) - v * Math.sin(th))); Y1 = y0 + u * Math.sin(th) + v * Math.cos(th); }
+    const c = Math.cos(rad(rot)), s = Math.sin(rad(rot)); return [(X1 * c - Y1 * s) * m.s, (X1 * s + Y1 * c) * m.s];
+  }
+
+  // Sikap: menerjemahkan kunci gerakan di rig.js menjadi sudut bahu, siku, paha, dan lutut. p.run = fase langkah saat berlari.
+  function joints(p, armed) {
+    const J = {}, run = p.run !== undefined, lunge = clamp(p.x / 9, 0, 1), sq = clamp(p.q, 0, .3) * 250;
+    if (run) {
+      const leg = f => { const fwd = Math.cos(f), lift = Math.max(0, -Math.sin(f + .35)); return [-fwd * 40 - 10 - lift * 12, 12 + lift * 82]; };
+      [J.near, J.nearK] = leg(p.run); [J.far, J.farK] = leg(p.run + Math.PI); const s = Math.cos(p.run);
+      J.arm = armed ? 24 + s * 14 : s * 44 + 6; J.elbow = armed ? -70 : -78 + s * 14; J.armF = -s * 44 + 6; J.elbowF = -78 - s * 14; J.hip = .55; J.lean = 9; J.hop = -Math.abs(Math.sin(p.run)) * 7; return J;
+    }
+    // b = kaki dekat (kiri di gambar), f = kaki jauh; ke depan = negatif. Lutut depan menekuk supaya tulang kering tegak.
+    const leg = v => [v - sq * .52, (v < 0 ? -v * .95 : v * .3) + sq + 5]; [J.near, J.nearK] = leg(p.b - 1); [J.far, J.farK] = leg(p.f - 4);
+// Lengan dekat punya tiga sikap: diam menggenggam, merapal (tangan diulurkan ke depan wajah), dan ancang-ancang (tangan di belakang kepala).
+    const u = armed ? 1 : clamp(Math.abs(p.a) / 25, 0, 1), up = clamp((-p.a - 92) / 20, 0, 1), cast = clamp((-p.a - 8) / 34, 0, 1) * (1 - up), rot = -62 + (p.a > 0 ? p.a * .1 - Math.max(0, p.l) * .8 : p.a) - up * 22, flex = mix(mix(74, 62, up), 12, Math.max(lunge * (1 - up), clamp(p.a / 45, 0, 1)));
+    J.arm = mix(mix(10, rot + flex * .6, u), -84 + p.a * .3, cast); J.elbow = mix(mix(-22, -flex, u), -14, cast); J.sx = up * 4 + cast * 24 + clamp(p.a / 45, 0, 1) * 14; J.sy = -up * 3 + cast * 4; J.armF = -6 + p.a * .42 + lunge * 14; J.elbowF = -26 - Math.abs(p.a) * .32; J.hip = 1; J.lean = 0; J.hop = 0; return J;
+  }
+  const turnX = s => { const c = Math.cos(s * 2 * Math.PI); return s % 1 ? (c < 0 ? -1 : 1) * Math.max(.3, Math.abs(c)) : 1; };
+  // Digambar dalam piksel acuan; (0, 0) di g = tanah di antara kaki.
+  function draw(g, r, p, hurt) {
+    const P = r.part, J = joints(p, !!P.wpn), spin = d => g.rotate(rad(d)), pv = (x, y, d) => { g.translate(x, y); spin(d); g.translate(-x, -y); };
+    const put = q => { if (!q) return; const im = hurt ? q.white : q.img; if (q.rot) { g.save(); pv(q.ox, q.oy, q.rot); } g.drawImage(im, q.x, q.y, im.width * q.s, im.height * q.s); if (q.rot) g.restore(); };
+    const part = m => m && put.call(null, m), bone = (m, x, y, rot, deg) => { const im = bend(m, deg, hurt), s = m.s * K; g.save(); g.translate(X(x), Y(y)); spin(rot); g.drawImage(im, -m.pad * s, -m.pad * s, im.width * s, im.height * s); g.restore(); };
+    // Badan turun atau naik supaya telapak yang paling rendah selalu menapak.
+    const low = (m, rot, deg) => Math.max(end(m, rot, deg, -26 * RES)[1], end(m, rot, deg, 62 * RES)[1]), drop = SOLE - HIPY - Math.max(low(r.leg, J.near, J.nearK), low(r.legFar, J.far, J.farK)) + J.hop;
+    const hx = i => mix(177, HIPS[i], J.hip), lean = p.l + J.lean, head = p.h - lean * .6, hang = clamp(-(lean + head) * .7 + (p.flow || 0) * 1.1 + p.x * 1.2, -30, 36);
+    g.save(); g.scale(.5 * turnX(p.s), .5); g.translate(-MID + p.x * 2, -H + p.y * 2 + drop * K);
+    bone(r.legFar, hx(1), HIPY, J.far, J.farK);
+    const top = () => pv(MID, Y(234), lean), up = () => { top(); pv(X(NECK[0]), Y(NECK[1]), head); };
+    g.save(); top(); if (P.cape) { g.save(); pv(P.cape.ox, P.cape.oy, Math.max(-6, p.x * 1.6 + lean * .5 + (p.flow || 0))); part(P.cape); g.restore(); } g.restore();
+    if (P.hairB) { g.save(); up(); bone(P.hairB, NECK[0], P.hairB.y, 0, hang); g.restore(); }
+    g.save(); top(); bone(r.armFar, ...FAR, J.armF, J.elbowF); g.restore();
+    bone(r.leg, hx(0), HIPY, J.near, J.nearK);
+    g.save(); top(); part(P.body); g.restore(); g.save(); up(); part(P.head); part(P.hair); part(P.hat); g.restore();
+    g.save(); top(); if (P.off) { g.save(); g.translate(p.o * 1.3, 0); part(P.off); g.restore(); }
+    const sx = NEAR[0] + (J.sx || 0), sy = NEAR[1] + (J.sy || 0);
+    if (P.wpn) { const [ex, ey] = end(r.arm, J.arm, J.elbow); g.save(); g.translate(X(sx + ex) - MID, Y(sy + ey) - H); pv(MID, H, r.tilt + p.a * .5 + p.w); part(P.wpn); g.restore(); }
+    bone(r.arm, sx, sy, J.arm, J.elbow); g.restore(); g.restore();
   }
   return { ready, get, cut, names, SLOT, HAIR, ADJUST };
 })();

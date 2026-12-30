@@ -16,6 +16,7 @@ W, M = 'warrior duelist berserker conqueror knight paladin guardian'.split(), 'm
 wardrobe = lambda cls: [f'{c}.{p}' if p != 'wpn' else f'wpn.{c}' for p in 'hat body arm leg wpn off'.split() for c in cls]
 SHEETS = {  # berkas: (kolom, baris, nama tiap sel)
     '1-tokoh.png': (4, 4, 'pria.full wanita.full cart golem pria.head pria.body pria.arm pria.leg wanita.head wanita.body wanita.arm wanita.leg hair.pendek hair.panjang hair.kuncir hair.kepang'.split()),
+    '2-monster.png': (5, 4, ['foe.' + k for k in 'slime jamur babi kelelawar kaktus kadal mata hantu tengkorak golem kucing katak burung kura rubah kunang serigala naga rimba nagaroh'.split()]),
     '6-pakaian-warrior.png': (7, 6, wardrobe(W)),
     '7-pakaian-mage.png': (7, 6, wardrobe(M)),
 }

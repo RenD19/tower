@@ -229,7 +229,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else { last = performance.now(); back(); } });
   addEventListener('pagehide', save); window.saveNow = save;
 
-  Sprites.ready().then(() => {
+  Promise.all([Sprites.ready(), typeof Tokoh !== 'undefined' && Tokoh.ready()]).then(() => {
+    document.body.classList.toggle('halus', Sprites.smooth);
     document.querySelectorAll('[data-icon]').forEach(e => { e.src = Sprites.icon(e.dataset.icon); });
     Scene.init($('field')); S = read(); if (S) { if (app && app.awake) app.awake(S.opt.awake); backToStage(); render(); back(); } else choose();
     requestAnimationFrame(tick);

@@ -91,7 +91,7 @@ const Scene = (() => {
     const o = half(off), x0 = (W - img.w) / 2; for (let y = o % img.h - img.h; y < H; y += img.h) lx.drawImage(img, x0, y, img.w, img.h);
     lx.fillStyle = THEME[hue][0]; lx.globalAlpha = .2; const y0 = TOP + o, n = Math.ceil((y0 + CH) / CH), rows = Math.ceil(H / CH) + 1; for (let i = 0; i < rows; i++) { const r = i - n, y = y0 + r * CH; for (let c = -2; c < Battle.COLS + 2; c++) if ((r + c) & 1) lx.fillRect(left() + c * CW, y, CW, CH); } lx.globalAlpha = 1;
   };
-  const shadow = (x, y, w) => { lx.fillStyle = '#1b143055'; lx.fillRect(Math.round(x - w / 2), Math.round(y), w, 2); lx.fillRect(Math.round(x - w / 2) + 1, Math.round(y) - 1, w - 2, 4); };
+  const shadow = (x, y, w) => { lx.fillStyle = '#1b143055'; if (Sprites.smooth) { lx.beginPath(); lx.ellipse(x, y + .5, w * .6, w * .17, 0, 0, 7); return lx.fill(); } lx.fillRect(Math.round(x - w / 2), Math.round(y), w, 2); lx.fillRect(Math.round(x - w / 2) + 1, Math.round(y) - 1, w - 2, 4); };
   const half = v => Math.round(v * 2) / 2; // posisi kelipatan setengah, sama dengan piksel gambar lembar
   const put = (img, x, y) => { const w = img.w || img.width, h = img.h || img.height; lx.drawImage(img, half(x - w / 2), half(y - h), w, h); };
   const cellBox = (c, r, s, col, a) => { lx.globalAlpha = a; lx.fillStyle = col; lx.fillRect(left() + c * CW + 1, TOP + r * CH + 1, s * CW - 2, s * CH - 2); lx.globalAlpha = 1; };
@@ -119,7 +119,7 @@ const Scene = (() => {
     petHop = Math.max(0, petHop - dt * 4); flash = Math.max(0, flash - raw); shake = Math.max(0, shake - raw * 9); tiles = tiles.filter(t => (t.t -= dt) > 0);
     for (const v of V.values()) { v.mt += dt; v.at = (v.at || 0) + dt; v.hurt = Math.max(0, v.hurt - raw); v.swing = Math.max(0, v.swing - dt * 3.4); }
     const oy = 0;
-    lx.imageSmoothingEnabled = false; lx.setTransform(1, 0, 0, 1, 0, 0); lx.fillStyle = THEME[B.region.hue][0]; lx.fillRect(0, 0, cv.width, cv.height); lx.setTransform(scale, 0, 0, scale, 0, oy);
+    lx.imageSmoothingEnabled = Sprites.smooth; lx.imageSmoothingQuality = 'high'; lx.setTransform(1, 0, 0, 1, 0, 0); lx.fillStyle = THEME[B.region.hue][0]; lx.fillRect(0, 0, cv.width, cv.height); lx.setTransform(scale, 0, 0, scale, 0, oy);
     lx.save(); if (shake > .2) lx.translate(Math.round((Math.random() - .5) * shake * 2), Math.round((Math.random() - .5) * shake));
     ground(bg, cam, B.region.hue);
     // Petak merah berdenyut untuk jurus bos yang akan jatuh
@@ -167,7 +167,7 @@ const Scene = (() => {
     lx.save(); lx.translate(sp.rig ? half(p.x) : x, sp.rig ? y + 1 : y + 1 - bob); const busy = v.act && Rig.CLIPS[v.act] && v.at < Rig.CLIPS[v.act].d; if (flip) lx.scale(-1, 1);
     if (sp.rig) { // gerakan dasar (diam atau lari) ditambah gerakan skill yang sedang dipakai
       if (B.phase === 'won' && !busy) act(v, 'menang'); const q = Rig.pose(v.act, v.at || 0), s1 = Math.sin(time * 3), r1 = Math.sin(time * 14);
-      if (run) Rig.add(q, { f: r1 * 32, b: -r1 * 32, a: -r1 * 14, l: 7, h: -r1 * 2, y: -Math.abs(r1) * 1.6, flow: 14 + r1 * 4 }); else Rig.add(q, { h: s1 * 2, a: s1 * 3, y: 0, q: (s1 + 1) * .012, flow: s1 * 3 });
+      if (run && sp.rig.draw) { q.run = time * 13; q.flow = 16 + r1 * 4; } else if (run) Rig.add(q, { f: r1 * 32, b: -r1 * 32, a: -r1 * 14, l: 7, h: -r1 * 2, y: -Math.abs(r1) * 1.6, flow: 14 + r1 * 4 }); else Rig.add(q, { h: s1 * 2, a: s1 * 3, y: 0, q: (s1 + 1) * .012, flow: s1 * 3 });
       Rig.draw(lx, sp.rig, q, v.hurt > 0);
     } else if (sp.art) { // badan condong mengikuti ayunan
       const im = v.hurt > 0 ? sp.hurt : sp.art, sq = run ? 0 : Math.sin(time * 3) * .4 + .4; lx.rotate((far ? Math.sin(sw * 3.14) * -.1 : sw > .6 ? -.16 : Math.sin(sw / .6 * 3.14) * .26) + step * .04); lx.drawImage(im, half(-im.w / 2 + 1), -im.h + sq, im.w, im.h - sq);

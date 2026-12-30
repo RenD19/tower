@@ -82,8 +82,12 @@ const Sprites = (() => {
     staff: '.aaa. aaaaa aaaaa .aaa. ..h.. ..h.. ..h.. ..h.. ..h.. ..h.. ..h.. ..h..',
     orb: 'g.....g g.aaa.g gaawaag gaaaaag .gaaag. ..ggg.. ...h... ...h... ...h... ...h... ...h... ...h...',
   };
+  // Gambar gaya kartun (src/tokoh.js dan src/art-kartun.js) dipakai bila dimuat; yang belum ada memakai gambar lama.
+  const toon = name => typeof Tokoh !== 'undefined' ? Tokoh.cut(name) : null, fit = (img, n) => sized(img, n / Math.max(img.width, img.height));
+  let look = {}; const setLook = v => { if (v.sex !== look.sex || v.hair !== look.hair) { look = v; for (const k in cache) if (/^(hero|p)[a-z]/.test(k) && !k.startsWith('pet') && !k.startsWith('pip')) delete cache[k]; } };
   function hero(cls) {
     return memo('hero' + cls, () => {
+      const T = toon('pria.head') && Tokoh.get({ sex: look.sex || 'pria', hair: look.hair || 'pendek', set: cls, wpn: cls }); if (T) return { art: null, body: canvas(1, 1), rig: T };
       const art = cut('hero', cls); if (art) return { art: sized(art, .5), hurt: sized(white(art), .5), rig: Rig.get(cls) };
       const L = LOOK[cls], hat = HATS[L.hat], base = BODY.trim().split(/\s+/), over = hat.rows.trim().split(/\s+/), rows = Array.from({ length: hat.dy }, () => '............').concat(base);
       over.forEach((r, y) => { rows[y] = [...rows[y]].map((ch, x) => r[x] && r[x] !== '.' ? r[x] : ch).join(''); });
@@ -112,6 +116,7 @@ const Sprites = (() => {
   const TINT = ['#ffe0c0', '#b0e8b0', '#ffc890', '#9fc8e8', '#c0b0dc', '#a0d8ff', '#ff8a60', '#c890ff'];
   function foe(k, hue, boss) {
     return memo('foe' + k + hue + boss, () => {
+      const own = toon('foe.' + k); if (own) { const c = HOME[k].includes(hue) || boss === 2 ? own : tint(own, TINT[hue], .5), n = boss === 2 ? 62 : boss ? 38 : 27; return { img: fit(c, n), hurt: fit(white(c), n) }; }
       const art = cut('foe', k); if (art) { const c = HOME[k].includes(hue) ? art : tint(art, TINT[hue], .75), z = boss === 2 ? 1.15 : boss ? .75 : .5; let img = sized(c, z); if (boss === 2) { const cr = make(CROWN, { f: '#ffd24a' }, { big: 2 }), t = canvas(c.width, c.height + 9), g = t.getContext('2d'), at = CROWN_AT[k]; g.drawImage(c, 0, 9); g.drawImage(cr, 0, 0, cr.width, cr.height, Math.round(c.width * at[0] - 8), Math.round(c.height * at[1]), 16, 8); img = sized(t, z); } return { img, hurt: sized(white(img), z) }; }
       const F = FOE[k], a = F.c[hue], pal = { a, s: F.s || shade(a, .4), i: F.i, f: F.f || '#ffd24a', w: '#fff', k: INK, d: shade(a, -.45) };
       const o = { mirror: !!F.m, big: boss === 2 ? 3 : boss ? 2 : 1 }; let c = make(F.r, pal, o);
@@ -125,10 +130,10 @@ const Sprites = (() => {
     rubah: '......a..a aa....aaaa aaa...akak .aaa..aaaw .aaaaaaaa. ..aaaaaw.. ..aaaaaa.. ..a.a.a.a.', kunang: '.ww....... wwww.aa... .wwwaakaa. ...aaaaaa. .ffffaa... ffff...... .ff.......',
     serigala: '......a.a. .....aaaa. a....akaaa aa...aaaaw .aaaaaaaa. .aaaaaaa.. .aaaaaaa.. .aa.a.aa..', naga: '.dd....aa. dddd..akaa .dddd.aaaa ..aaaaaaf. aaaaaaa... a.aaaaa... ..aa.aa...',
   };
-  const summon = id => memo('sum' + id, () => { const k = { golem: ['hero', 'summon'], rimba: ['foe', 'rimba'], nagaroh: ['foe', 'nagaroh'] }[id], a = cut(...k); return a ? sized(a, .5) : foe('golem', id === 'nagaroh' ? 5 : id === 'rimba' ? 1 : 0, 0).img; });
-  const pet = id => memo('pet' + id, () => { const a = cut('foe', id); if (a) return sized(a, .36); const col = Data.PETS[id].col; return sized(make(PET[id], { a: col, w: '#fff', k: INK, f: '#ffb648', d: shade(col, -.35) }), 1); });
+  const summon = id => memo('sum' + id, () => { const k = { golem: ['hero', 'summon'], rimba: ['foe', 'rimba'], nagaroh: ['foe', 'nagaroh'] }[id], own = toon('foe.' + id) || toon(id); if (own) return fit(own, 28); const a = cut(...k); return a ? sized(a, .5) : foe('golem', id === 'nagaroh' ? 5 : id === 'rimba' ? 1 : 0, 0).img; });
+  const pet = id => memo('pet' + id, () => { const own = toon('foe.' + id); if (own) return fit(own, 17); const a = cut('foe', id); if (a) return sized(a, .36); const col = Data.PETS[id].col; return sized(make(PET[id], { a: col, w: '#fff', k: INK, f: '#ffb648', d: shade(col, -.35) }), 1); });
   // Gerobak lentera yang mengikuti tokoh utama.
-  const cart = lv => memo('cart' + Math.min(3, Math.ceil(lv / 6)), () => { const a = cut('hero', 'cart'); if (a) { a.art = true; return sized(a, .5); } const t = Math.min(3, Math.ceil(lv / 6)); return make([
+  const cart = lv => memo('cart' + Math.min(3, Math.ceil(lv / 6)), () => { const own = toon('cart'); if (own) { const c = fit(own, 34); c.art = true; return c; } const a = cut('hero', 'cart'); if (a) { a.art = true; return sized(a, .5); } const t = Math.min(3, Math.ceil(lv / 6)); return make([
     '......aaaaaaa....', '....aaawwaaaaa...', '...aawwaaawwaaa..', '...aaaaaaaaaaaa..', t > 1 ? '..gggggggggggggg.' : '..bbbbbbbbbbbbbb.', '..bbbbbbbbbbbbbb.', t > 2 ? '..bggbbggbbggbbhh' : '..bdbbbdbbbdbbbhh', '..bbbbbbbbbbbbbb.', '..bbbbbbbbbbbbbb.'],
     { a: ['', '#c98f5a', '#5a8fc9', '#c23d5c'][t], w: '#ffe9c2', b: '#8a5a3a', d: '#6b4029', g: '#ffc85a', h: '#6b4029' }); });
   const wheel = () => memo('wheel', () => make('.aaaa. aa..aa a.ba.a a.ab.a aa..aa .aaaa.', { a: '#5a3a2a', b: '#c98f5a' }));
@@ -163,6 +168,6 @@ const Sprites = (() => {
     if (name === 'staff') return make(WEAPONS.staff.replace(/^/, '...').replace(/ /g, '... ...') + '...', { a: '#b98cff', h: '#a8693f' }).toDataURL();
     name = { cross: 'sword', quake: 'axe', spirit: 'leaf', flask: 'skull', meteor: 'star', dragon: 'golem' }[name] || name; const [r, c, p] = ICON[name], base = col || c || '#cfc8e6'; return make(r, { a: base, b: shade(base, -.4), h: '#a8693f', w: '#ffffff', k: INK, ...p }).toDataURL(); });
   const url = c => c.url || (c.url = c.toDataURL());
-  const portrait = cls => memo('p' + cls, () => { const h = hero(cls); if (h.rig) { const c = canvas(58, 58), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.translate(26, 57); g.scale(2, 2); Rig.draw(g, h.rig, Rig.zero()); return c.toDataURL(); } if (h.art) { const n = Math.max(h.art.width, h.art.height), c = canvas(n, n); c.getContext('2d').drawImage(h.art, (n - h.art.width) >> 1, n - h.art.height); return c.toDataURL(); } const c = canvas(26, 26), g = c.getContext('2d'); if (h.cape) g.drawImage(h.cape, 3, 15); g.drawImage(h.weapon, 26 - h.weapon.width, 24 - h.weapon.height); g.drawImage(h.foot, 7, 23); g.drawImage(h.foot, 12, 23); g.drawImage(h.body, 4, 24 - h.body.height); if (h.shield) g.drawImage(h.shield, 1, 15); return c.toDataURL(); });
-  return { ready, cut, white, vfx, pip, has, summon, sheets, make, shade, canvas, hero, foe, pet, cart, wheel, icon, url, portrait, INK, LOOK };
+  const portrait = cls => memo('p' + cls, () => { const h = hero(cls); if (h.rig && h.rig.grip) { const c = canvas(180, 180), g = c.getContext('2d'); g.translate(84, 177); g.scale(6.4, 6.4); Rig.draw(g, h.rig, Rig.zero()); return c.toDataURL(); } if (h.rig) { const c = canvas(58, 58), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.translate(26, 57); g.scale(2, 2); Rig.draw(g, h.rig, Rig.zero()); return c.toDataURL(); } if (h.art) { const n = Math.max(h.art.width, h.art.height), c = canvas(n, n); c.getContext('2d').drawImage(h.art, (n - h.art.width) >> 1, n - h.art.height); return c.toDataURL(); } const c = canvas(26, 26), g = c.getContext('2d'); if (h.cape) g.drawImage(h.cape, 3, 15); g.drawImage(h.weapon, 26 - h.weapon.width, 24 - h.weapon.height); g.drawImage(h.foot, 7, 23); g.drawImage(h.foot, 12, 23); g.drawImage(h.body, 4, 24 - h.body.height); if (h.shield) g.drawImage(h.shield, 1, 15); return c.toDataURL(); });
+  return { ready, setLook, get smooth() { return !!toon('pria.head'); }, cut, white, vfx, pip, has, summon, sheets, make, shade, canvas, hero, foe, pet, cart, wheel, icon, url, portrait, INK, LOOK };
 })();
