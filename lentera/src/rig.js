@@ -122,7 +122,7 @@ const Rig = (() => {
     nagaroh: clip(1.05, [.2, { a: -40, w: -90, l: -10, q: .08 }], [.32, { a: -66, w: 180, h: -12, y: -4 }], [.44, { a: -4, w: 405, l: 20, x: 9, ...stance }], [.78, { a: -4, w: 402, l: 16, x: 8, ...stance }], [1.04, { w: 360 }]),
     musim: clip(1.1, [.2, { a: -50, w: -40, q: .06 }], [.65, { a: -30, w: 30, s: 2, y: -6, h: -8 }], [.85, { a: 20, w: 50, s: 2, l: 14, x: 3 }]),
   };
-  const KEYS = 'awlhfboxyqs'.split(''), zero = () => Object.fromEntries(KEYS.map(k => [k, 0]));
+  const KEYS = 'awlhfboxyqsvd'.split(''), zero = () => Object.fromEntries(KEYS.map(k => [k, 0]));
   function pose(name, t) {
     const c = CLIPS[name], out = zero(); if (!c || t >= c.d) return out; let i = 1; while (c.keys[i][0] < t) i++;
     const [t0, p] = c.keys[i - 1], [t1, q] = c.keys[i], k = Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1))), e = k * k * (3 - 2 * k); for (const f of KEYS) { const a = p[f] || 0, b = q[f] || 0; out[f] = a + (b - a) * e; }

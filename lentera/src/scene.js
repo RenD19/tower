@@ -18,6 +18,7 @@ const Scene = (() => {
   // Tanah yang diulang ke atas saat tokoh berjalan.
   function background(hue) {
     if (bgs[hue]) return bgs[hue];
+    const own = Sprites.toon('bg.' + hue); if (own) { own.wide = true; return bgs[hue] = own; } // lembar kartun: selebar arena, sudah bisa diulang
     const land = canvas(504, 300), g = land.getContext('2d');
     if (Sprites.sheets.bg) g.drawImage(Sprites.sheets.bg, hue % 2 * 504, (hue >> 1) * 376 + 152, 504, 100, 0, 0, 504, 150); // hanya tanah di tengah lembar lama
     else { g.fillStyle = THEME[hue][3]; g.fillRect(0, 0, 504, 150); for (let i = 0; i < 160; i++) { g.fillStyle = shade(THEME[hue][3], i % 3 ? -.07 : .1); g.fillRect(noise(i) * 490, noise(i + 50) * 146, 6 + noise(i + 9) * 16, 3); } }
@@ -88,8 +89,8 @@ const Scene = (() => {
   const ease = k => 1 - (1 - k) * (1 - k), pos = v => { const k = 1 - ease(Math.min(1, v.mt / v.md)); return { x: v.x + v.fx * k, y: v.y + v.fy * k, moving: v.mt < v.md }; };
   // Tanah ditambah petak catur samar yang ikut bergeser saat berjalan.
   const ground = (img, off, hue) => {
-    const o = half(off), x0 = (W - img.w) / 2; for (let y = o % img.h - img.h; y < H; y += img.h) lx.drawImage(img, x0, y, img.w, img.h);
-    lx.fillStyle = THEME[hue][0]; lx.globalAlpha = .2; const y0 = TOP + o, n = Math.ceil((y0 + CH) / CH), rows = Math.ceil(H / CH) + 1; for (let i = 0; i < rows; i++) { const r = i - n, y = y0 + r * CH; for (let c = -2; c < Battle.COLS + 2; c++) if ((r + c) & 1) lx.fillRect(left() + c * CW, y, CW, CH); } lx.globalAlpha = 1;
+    const o = half(off), w = img.wide ? Math.max(W, Battle.COLS * CW) : img.w, h = img.wide ? Math.round(w * img.height / img.width * 2) / 2 : img.h, x0 = (W - w) / 2; for (let y = o % h - h; y < H; y += h) lx.drawImage(img, x0, y, w, h);
+    lx.fillStyle = THEME[hue][0]; lx.globalAlpha = img.wide ? .13 : .2; const y0 = TOP + o, n = Math.ceil((y0 + CH) / CH), rows = Math.ceil(H / CH) + 1; for (let i = 0; i < rows; i++) { const r = i - n, y = y0 + r * CH; for (let c = -2; c < Battle.COLS + 2; c++) if ((r + c) & 1) lx.fillRect(left() + c * CW, y, CW, CH); } lx.globalAlpha = 1;
   };
   const shadow = (x, y, w) => { lx.fillStyle = '#1b143055'; if (Sprites.smooth) { lx.beginPath(); lx.ellipse(x, y + .5, w * .6, w * .17, 0, 0, 7); return lx.fill(); } lx.fillRect(Math.round(x - w / 2), Math.round(y), w, 2); lx.fillRect(Math.round(x - w / 2) + 1, Math.round(y) - 1, w - 2, 4); };
   const half = v => Math.round(v * 2) / 2; // posisi kelipatan setengah, sama dengan piksel gambar lembar
