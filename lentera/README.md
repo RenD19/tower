@@ -11,7 +11,8 @@ Buka `index.html` di browser, tanpa langkah build.
 | `src/battle.js` | Pertarungan otomatis bergiliran di arena tegak 8 x 10 petak. Aturan (`turn`) terpisah dari tempo (`step`) dan tampilan (`B.ev`) |
 | `src/rig.js` | Rangka tokoh dan gerakan tiap skill (`CLIPS`) |
 | `src/sprites.js`, `src/scene.js` | Gambar dan lapangan top-down |
-| `src/tokoh.js` | Tokoh modular gaya kartun: tubuh pria/wanita, rambut, pakaian per kelas, dan senjata. Belum dipakai game, menunggu lembar pakaian |
+| `src/tokoh.js` | Tokoh modular gaya kartun: tubuh pria/wanita, rambut, pakaian per kelas, dan senjata. Tampak depan dan belakang (kunci gerakan `v: 1` = membelakangi layar; separuh putaran `s` juga memperlihatkan punggung). Belum dipakai game, menunggu lembar pakaian |
+| `tools/gambar_belakang.js` | Menggambar lembar tampak belakang `1e` dari lembar manekin `1d`. Lembar lain dengan kotak yang sama boleh menggantikannya |
 | `src/art-kartun.js` | Dibuat otomatis oleh `tools/slice_kartun.py` |
 | `src/art.js` | Dibuat otomatis dari lembar aset oleh `tools/slice.py` |
 | `sw.js`, `manifest.json` | Versi web tetap jalan offline dan bisa dipasang ke layar utama |

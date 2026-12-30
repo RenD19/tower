@@ -17,9 +17,12 @@ wardrobe = lambda cls: [f'{c}.{p}' if p != 'wpn' else f'wpn.{c}' for p in 'hat b
 SHEETS = {  # berkas: (kolom, baris, nama tiap sel)
     '1-tokoh.png': (4, 4, [None, None, 'cart', 'golem'] + [None] * 12),  # tubuh dan rambutnya sudah diganti lembar 1d
     '1d-manekin-pose.png': (5, 3, [f'{s}.{p}' for s in ('pria', 'wanita') for p in 'full head body arm leg'.split()] + ['hair.' + k for k in 'pendek panjang kuncir kepang bob'.split()]),
+    # Tampak belakang, kotaknya sama dengan 1d. Lengan dan kaki memakai gambar depan. Digambar tools/gambar_belakang.js, boleh diganti lembar lain.
+    '1e-manekin-belakang.png': (5, 3, [f'back.{s}.{p}' if p in ('head', 'body') else None for s in ('pria', 'wanita') for p in 'full head body arm leg'.split()] + ['back.hair.' + k for k in 'pendek panjang kuncir kepang bob'.split()]),
     '2-monster.png': (5, 4, ['foe.' + k for k in 'slime jamur babi kelelawar kaktus kadal mata hantu tengkorak golem kucing katak burung kura rubah kunang serigala naga rimba nagaroh'.split()]),
     '6-pakaian-warrior.png': (7, 6, wardrobe(W)),
     '7-pakaian-mage.png': (7, 6, wardrobe(M)),
+    '7b-pakaian-belakang.png': (7, 4, [f'back.{c}.{p}' for cls in (W, M) for p in ('hat', 'body') for c in cls]),
 }
 
 
