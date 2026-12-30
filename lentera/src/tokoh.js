@@ -1,26 +1,27 @@
 // Tokoh modular: satu tubuh pria dan satu tubuh wanita. Rambut, pakaian (per kelas), dan senjata adalah lapisan yang bebas dicampur.
 // Lapisan baru cukup ditambahkan sebagai gambar di tools/slice_kartun.py; letak bawaannya ada di SLOT, dan ADJUST hanya untuk yang perlu digeser.
 const Tokoh = (() => {
-  // Letak dalam piksel gambar acuan (manekin utuh di lembar 1b, tinggi 307, telapak kaki di y = 312, tengah badan di x = 177).
+  // Letak dalam piksel gambar acuan (manekin di lembar 1d, tinggi 307, telapak kaki di y = 312, tengah badan di x = 177).
   const K = .18, MID = 24, H = 54, X = x => MID + (x - 177) * K, Y = y => H + (y - 312) * K;
-  const NECK = [182, 150], NEAR = [155, 168], FAR = [201, 168], HIPS = [162, 192], HIPY = 218, SOLE = 313, BEND = 14.5; // BEND: kemiringan lengan di gambarnya sendiri
+  const NECK = [179, 122], NEAR = [156, 139], FAR = [199, 139], HIPS = [165, 195], HIPY = 216, SOLE = 313, BEND = 9; // BEND: kemiringan lengan di gambarnya sendiri
   // ax, ay = titik pegang di gambar (bagian lebar dan tinggi); x, y = letaknya di acuan; s = skala.
   const SLOT = {
-    head: { ax: .5, ay: 1, x: 176, y: 151, s: .815 }, body: { ax: .5, ay: 0, x: 177, y: 136, s: .6 },
-    // Anggota gerak: ax, ay = pangkal; joint = siku atau lutut; tip = genggaman atau telapak (bagian tinggi gambar).
-    arm: { ax: .69, ay: .155, joint: .5, tip: .86, tilt: -BEND, s: .52 }, leg: { ax: .49, ay: .19, joint: .58, tip: .99, tilt: 0, s: .6 },
+    head: { ax: .5, ay: 1, x: 179, y: 124, s: .642 }, body: { ax: .5, ay: 0, x: 177, y: 111, s: .554, sx: 1.14 },
+    // Anggota gerak: ax, ay = pangkal; joint = siku atau lutut; tip = genggaman atau telapak (bagian tinggi gambar); sx = pelebaran.
+    arm: { ax: .67, ay: .13, joint: .47, tip: .81, tilt: -BEND, s: .527 }, leg: { ax: .5, ay: .2, joint: .58, tip: .99, tilt: 0, s: .55, sx: .95 },
     hat: { ax: .5, ay: 1, x: 172, y: 94, s: .62 }, cape: { ax: .6, ay: 0, x: 176, y: 166, s: .5 }, off: { ax: .5, ay: .5, x: 138, y: 228, s: .5 }, wpn: { ax: .5, ay: .86, s: .6 },
   };
   // Rambut: sudut kiri atas dan skala supaya pas di kepala polos.
-  const HAIR = { pendek: { x: 73, y: -22, s: .81 }, panjang: { x: 63, y: -4, s: .8 }, kuncir: { x: 43, y: -34, s: .84 }, kepang: { x: 78, y: -4, s: .8 }, bob: { x: 75, y: -32, s: .82 } };
-  const HAIR_ANY = { x: 78, y: -4, s: .8 }, ADJUST = {}, SHIELD = ['knight', 'guardian'], STAFF = ['mage', 'sorcerer', 'archmage', 'destroyer', 'sage', 'arcanist', 'dominator'];
+  const HAIR = { pendek: { x: 92, y: -17, s: .65 }, panjang: { x: 87, y: -6, s: .668 }, kuncir: { x: 75, y: -28, s: .665 }, kepang: { x: 101, y: -6, s: .66 }, bob: { x: 91, y: -30, s: .665 } };
+  const HAIR_ANY = { x: 101, y: -6, s: .66 }, ADJUST = {}, SHIELD = ['knight', 'guardian'], STAFF = ['mage', 'sorcerer', 'archmage', 'destroyer', 'sage', 'arcanist', 'dominator'];
   const art = typeof ArtKartun !== 'undefined' ? ArtKartun : {}, sheets = {}, cache = {}, pieces = {};
   const ready = () => Promise.all(Object.keys(art).map(k => new Promise(ok => { const i = new Image(); i.onload = () => { sheets[k] = i; ok(); }; i.onerror = ok; i.src = art[k].src; })));
   function cut(name) {
     if (name in pieces) return pieces[name]; for (const k in sheets) { const p = art[k].pos[name]; if (p) { const c = Sprites.canvas(p[2], p[3]); c.getContext('2d').drawImage(sheets[k], ...p, 0, 0, p[2], p[3]); return pieces[name] = c; } } return pieces[name] = null;
   }
   const names = prefix => Object.values(art).flatMap(a => Object.keys(a.pos)).filter(n => n.startsWith(prefix)).map(n => n.slice(prefix.length));
-  const place = (img, o, rot = 0, x = o.x, y = o.y) => { const s = o.s * K; return { img, white: Sprites.white(img), x: X(x) - img.width * s * o.ax, y: Y(y) - img.height * s * o.ay, ox: X(x), oy: Y(y), rot, s }; };
+  const squeeze = (img, sx) => { if (!sx || sx === 1) return img; const c = Sprites.canvas(Math.round(img.width * sx), img.height), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); return c; };
+  const place = (img, o, rot = 0, x = o.x, y = o.y) => { const s = o.s * K; img = squeeze(img, o.sx); return { img, white: Sprites.white(img), x: X(x) - img.width * s * o.ax, y: Y(y) - img.height * s * o.ay, ox: X(x), oy: Y(y), rot, s }; };
   // look: { sex: 'pria' | 'wanita', hair, set: kelas pakaian, wpn: senjata }. Pakaian yang belum ada gambarnya memakai baju dasar.
   function get(look) {
     const key = [look.sex, look.hair, look.set, look.wpn].join(); if (cache[key]) return cache[key];
@@ -43,7 +44,7 @@ const Tokoh = (() => {
     for (let i = 0; i < a.length; i += 4) if (i / 4 / c.width > h || a[i + 3] < 250 || a[i] + a[i + 1] + a[i + 2] < 480) a[i + 3] = 0; g.putImageData(d, 0, 0); return c;
   }
   function limb(img, o) {
-    const w = img.width * RES, h = img.height * RES, pad = Math.ceil(Math.max(w, h) * 1.05), c = Sprites.canvas(pad * 2, pad * 2), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    img = squeeze(img, o.sx); const w = img.width * RES, h = img.height * RES, pad = Math.ceil(Math.max(w, h) * 1.05), c = Sprites.canvas(pad * 2, pad * 2), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
     g.translate(pad, pad); g.rotate(rad(o.tilt)); g.drawImage(img, -w * o.ax, -h * o.ay, w, h); // pangkal di tengah kanvas, arah lurus ke bawah
     const cos = Math.cos(rad(o.tilt)); return { src: c, d: null, pad, joint: (o.joint - o.ay) * h / cos, tip: (o.tip - o.ay) * h / cos, soft: (o.soft || 34) * RES, s: o.s / RES, sway: o.sway, bent: {} };
   }
@@ -80,13 +81,13 @@ const Tokoh = (() => {
     if (run) {
       const leg = f => { const fwd = Math.cos(f), lift = Math.max(0, -Math.sin(f + .35)); return [-fwd * 40 - 10 - lift * 12, 12 + lift * 82]; };
       [J.near, J.nearK] = leg(p.run); [J.far, J.farK] = leg(p.run + Math.PI); const s = Math.cos(p.run);
-      J.arm = armed ? 24 + s * 14 : s * 44 + 6; J.elbow = armed ? -70 : -78 + s * 14; J.armF = -s * (s < 0 ? 72 : 44) + 6; J.elbowF = -78 - s * 14; J.hip = .55; J.lean = 9; J.hop = -Math.abs(Math.sin(p.run)) * 7; return J;
+      J.arm = armed ? 24 + s * 14 : s * 44 + 6; J.elbow = armed ? -70 : -78 + s * 14; J.armF = -s * (s < 0 ? 72 : 44) + 6; J.elbowF = -78 - s * 14; J.hip = .85; J.lean = 9; J.hop = -Math.abs(Math.sin(p.run)) * 7; return J;
     }
     // b = kaki dekat (kiri di gambar), f = kaki jauh; ke depan = negatif. Lutut depan menekuk supaya tulang kering tegak.
-    const leg = v => [v - sq * .52, (v < 0 ? -v * .95 : v * .3) + sq + 1]; [J.near, J.nearK] = leg(p.b + 2); [J.far, J.farK] = leg(p.f - 3);
+    const calm = v => 1 - clamp(Math.abs(v) / 24, 0, 1), cb = calm(p.b), cf = calm(p.f), leg = (v, c, o, k) => [v - sq * .52 + o * c, (v < 0 ? -v * .95 : v * .3) + sq + k * c]; [J.near, J.nearK] = leg(p.b, cb, 26, -14); [J.far, J.farK] = leg(p.f, cf, -10, 5);
 // Lengan dekat punya tiga sikap: diam menggenggam, merapal (tangan diulurkan ke depan wajah), dan ancang-ancang (tangan di belakang kepala).
-    const u = armed ? 1 : clamp(Math.abs(p.a) / 25, 0, 1), up = clamp((-p.a - 92) / 20, 0, 1), cast = clamp((-p.a - 8) / 34, 0, 1) * (1 - up), rot = -62 + (p.a > 0 ? p.a * .1 - Math.max(0, p.l) * .8 : p.a) - up * 22, flex = mix(mix(74, 62, up), 12, Math.max(lunge * (1 - up), clamp(p.a / 45, 0, 1)));
-    J.arm = mix(mix(24, rot + flex * .6, u), -66 + p.a * .15, cast); J.elbow = mix(mix(-16, -flex, u), -14, cast); J.sx = up * 4 + cast * 9 + clamp(p.a / 45, 0, 1) * 14; J.sy = -up * 3 + cast * 4; J.armF = -20 + p.a * .42 + lunge * 42; J.elbowF = -12 - Math.abs(p.a) * .32; J.hip = 1; J.lean = 0; J.hop = 0; return J;
+    const u = clamp(Math.abs(p.a) / 25, 0, 1), up = clamp((-p.a - 92) / 20, 0, 1), cast = clamp((-p.a - 8) / 34, 0, 1) * (1 - up), rot = -62 + (p.a > 0 ? p.a * .1 - Math.max(0, p.l) * .8 : p.a) - up * 22, flex = mix(mix(74, 62, up), 12, Math.max(lunge * (1 - up), clamp(p.a / 45, 0, 1)));
+    J.arm = mix(mix(20, rot + flex * .6, u), -66 + p.a * .15, cast); J.elbow = mix(mix(-16, -flex, u), -14, cast); J.sx = up * 4 + cast * 9 + clamp(p.a / 45, 0, 1) * 14; J.sy = -up * 3 + cast * 4; J.armF = mix(-36, -20 + p.a * .42 + lunge * 42, u); J.elbowF = mix(-84 - p.a * .2, -12 - Math.abs(p.a) * .32, u); J.calm = 1 - u; J.hip = 1; J.lean = 0; J.hop = 0; return J;
   }
   const turnX = s => { const c = Math.cos(s * 2 * Math.PI); return s % 1 ? (c < 0 ? -1 : 1) * Math.max(.3, Math.abs(c)) : 1; };
   // Digambar dalam piksel acuan; (0, 0) di g = tanah di antara kaki.
@@ -107,7 +108,7 @@ const Tokoh = (() => {
     g.save(); top(); part(P.body); g.restore(); if (r.skin) { bone(r.skin.leg, hx(1), HIPY, J.far, J.farK); bone(r.skin.leg, hx(0), HIPY, J.near, J.nearK); g.save(); top(); part(r.skin.body); g.restore(); } g.save(); up(); part(P.head); part(P.hair); part(P.hat); g.restore();
     g.save(); top(); if (P.off) { g.save(); g.translate(p.o * 1.3, 0); part(P.off); g.restore(); }
     const sx = NEAR[0] + (J.sx || 0), sy = NEAR[1] + (J.sy || 0);
-    if (P.wpn) { const [ex, ey] = end(r.arm, J.arm, J.elbow); g.save(); g.translate(X(sx + ex) - MID, Y(sy + ey) - H); pv(MID, H, r.tilt + p.a * .5 + p.w); part(P.wpn); g.restore(); }
+    if (P.wpn) { const [ex, ey] = end(r.arm, J.arm, J.elbow); g.save(); g.translate(X(sx + ex) - MID, Y(sy + ey) - H); pv(MID, H, mix(r.tilt, r.tilt < 40 ? 12 : 105, (J.calm || 0) * (1 - clamp(Math.abs(p.w) / 30, 0, 1))) + p.a * .5 + p.w); part(P.wpn); g.restore(); }
     bone(r.arm, sx, sy, J.arm, J.elbow);
     if (r.skin) { g.save(); g.beginPath(); g.arc(X(sx + 5), Y(sy + 3), 21 * K, 0, 7); g.clip(); part(r.skin.body); g.restore(); bone(r.skin.arm, sx, sy, J.arm, J.elbow); }
     g.restore(); g.restore();
