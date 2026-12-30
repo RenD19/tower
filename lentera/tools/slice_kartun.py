@@ -13,7 +13,9 @@ from scipy import ndimage
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SRC = sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/aset-kartun'
 W, M = 'warrior duelist berserker conqueror knight paladin guardian'.split(), 'mage sorcerer archmage destroyer sage arcanist dominator'.split()
-wardrobe = lambda cls: [f'{c}.{p}' if p != 'wpn' else f'wpn.{c}' for p in 'hat body arm leg wpn off'.split() for c in cls]
+PIECE, BACK = 'hat body arm leg wpn off'.split(), 'body leg off'.split()
+# Tokoh tidak memakai hiasan kepala (permintaan j), jadi baris 'hat' dilewati.
+wardrobe = lambda cls: [None if p == 'hat' else f'{c}.{p}' if p != 'wpn' else f'wpn.{c}' for p in 'hat body arm leg wpn off'.split() for c in cls]
 SHEETS = {  # berkas: (kolom, baris, nama tiap sel)
     '1-tokoh.png': (4, 4, [None, None, 'cart', 'golem'] + [None] * 12),  # tubuh dan rambutnya sudah diganti lembar 1d
     '1d-manekin-pose.png': (5, 3, [f'{s}.{p}' for s in ('pria', 'wanita') for p in 'full head body arm leg'.split()] + ['hair.' + k for k in 'pendek panjang kuncir kepang bob'.split()]),
@@ -25,8 +27,11 @@ SHEETS = {  # berkas: (kolom, baris, nama tiap sel)
     '5-status.png': (8, 5, 'fisik api air angin cahaya gelap st_atk st_spd st_def st_bakar st_racun st_lambat st_lemah st_pecah st_rapuh st_buta st_basah st_dingin st_beku st_pingsan p_otot p_insting p_sirkuit p_selubung p_tapak p_celah p_tameng p_balas p_membara p_gema p_akar p_spora p_didih p_doa p_hawa p_panen p_takluk p_kokoh p_sisa p_ikatan'.split()),
     '6-pakaian-warrior.png': (7, 6, wardrobe(W)),
     '7-pakaian-mage.png': (7, 6, wardrobe(M)),
-    '7b-pakaian-belakang.png': (7, 4, [f'back.{c}.{p}' for cls in (W, M) for p in ('hat', 'body') for c in cls]),
+    # Tampak belakang pakaian. Lembar Mage berisi pasangan depan dan belakang; hanya yang belakang dipakai. Lengan dan senjata memakai gambar depan.
+    '7b-pakaian-belakang-warrior.png': (7, 6, [f'back.{c}.{p}' if p in BACK else None for p in PIECE for c in W]),
+    '7b-pakaian-belakang-mage.png': (14, 6, [n for p in PIECE for c in M for n in (None, f'back.{c}.{p}' if p in BACK else None)]),
 }
+MID = {'belakang-mage': [65, 165, 279, 373, 480, 578, 690, 790, 903, 1005, 1125, 1230, 1358, 1470]}  # tengah kolom yang jaraknya tidak rata, untuk lebar lembar 1536
 
 # Gambar baju ikut membawa lengannya. Rig punya lengan sendiri, jadi lengan di baju dibuang: [warna kain, daerah lengan kiri, sisi baju kiri, daerah kanan, sisi baju kanan, bantalan bahu].
 # Koordinat dalam 1/2.7 piksel gambar baju. Bantalan bahu disimpan terpisah ('<set>.pad') supaya bisa menutupi pangkal lengan.
@@ -45,6 +50,13 @@ SLEEVE = {
     'sage': ['#3a5e34', '75,165 150,180 172,170 155,225 140,240 135,315 35,285', '168,180 150,230 20,400', '333,160 385,165 415,285 385,305 365,290', '335,165 408,390', '40,165 80,60 150,60 250,110 150,185'],
     'arcanist': ['#b07ad0', '95,140 135,158 168,150 155,300 130,338 70,335 5,295', '160,155 20,395', '303,150 350,130 412,290 365,335 345,320', '305,155 400,395', '80,110 150,70 220,110 215,130 130,160'],
     'dominator': ['#2c6a86', '90,140 175,155 188,165 170,300 160,355 60,370 5,330 20,280', '180,160 45,420', '', '', '75,115 150,75 240,105 180,155'],
+    'back.warrior': ['#3d3f6e', '0,62 156,42 166,104 156,187 135,270 93,286 0,260', '156,42 166,114 151,208 73,353', '348,52 478,208 467,275 389,275 358,187 348,104', '334,42 348,114 358,208 421,353', ''],
+    'back.duelist': ['#862a48', '47,171 135,192 104,286 0,270 0,218', '133,187 52,358', '343,187 410,166 447,239 415,275 389,275', '348,185 426,358', ''],
+    'back.berserker': ['#a35c45', '31,156 130,156 78,275 0,260', '130,156 47,312', '358,156 436,156 467,249 405,275 363,171', '363,156 436,312', ''],
+    'back.conqueror': ['#b32c44', '36,161 151,161 104,280 0,260', '154,156 57,353', '358,166 441,161 467,249 410,275', '358,156 431,343', ''],
+    'back.knight': ['#b9b9bd', '21,166 156,166 109,291 0,270', '154,161 140,223 62,353', '358,166 441,161 467,249 395,291 363,228', '358,161 358,228 421,353', ''],
+    'back.paladin': ['#fbead2', '52,151 156,156 109,280 0,260', '156,156 73,353', '379,151 447,145 488,249 421,280', '379,151 444,353', ''],
+    'back.guardian': ['#4256b5', '21,161 156,161 114,296 0,260', '156,161 62,353', '363,161 441,156 478,249 395,296 358,208', '358,161 358,197 436,353', ''],
 }
 
 
@@ -77,11 +89,26 @@ def matte(img):
     out = np.clip((img - (1 - a[..., None]) * np.array([255, 0, 255])) / safe, 0, 255); out[a == 0] = 0; return np.dstack([out, a * 255]).round().astype(np.uint8)
 
 
+def split(lab, n, wide):
+    """Gambar yang garis tepinya saling menempel dipisah: dikikis sampai putus, lalu tiap piksel ikut inti terdekat."""
+    for i, box in enumerate(ndimage.find_objects(lab), 1):
+        if box[1].stop - box[1].start < wide: continue
+        m = lab[box] == i
+        for r in range(1, 14):
+            core, k = ndimage.label(ndimage.binary_erosion(m, iterations=r)); size = np.bincount(core.ravel())[1:]; big = [j + 1 for j in range(k) if size[j] > .2 * m.sum()]
+            if len(big) == 2: break
+        else: continue
+        near = ndimage.distance_transform_edt(~np.isin(core, big), return_distances=False, return_indices=True); own = core[tuple(near)]; n += 1; lab[box][m & (own == big[1])] = n
+    return lab, n
+
+
 def sheet(path, cols, rows, names):
+    mid = next((np.array(v) for k, v in MID.items() if k in path), None)
     img = matte(np.array(Image.open(path).convert('RGB'))); h, w, _ = img.shape; lab, n = ndimage.label(img[..., 3] > 40, np.ones((3, 3)))
+    if mid is not None: lab, n = split(lab, n, w / cols * 1.4)
     size = np.bincount(lab.ravel()); com = ndimage.center_of_mass(lab > 0, lab, range(1, n + 1)); cell = np.full(n + 1, -1)
     for i, (y, x) in enumerate(com, 1):
-        if size[i] > 30: cell[i] = min(rows - 1, int(y / h * rows)) * cols + min(cols - 1, int(x / w * cols))
+        if size[i] > 30: cell[i] = min(rows - 1, int(y / h * rows)) * cols + (min(cols - 1, int(x / w * cols)) if mid is None else int(np.argmin(np.abs(mid - x / w * 1536))))
     out = {}
     for k, name in enumerate(names):
         if not name: continue
@@ -91,7 +118,7 @@ def sheet(path, cols, rows, names):
     if 'cart' in out:  # sisa latar yang bercampur cahaya lentera
         a = np.array(out['cart']); c = a.astype(int); a[np.minimum(c[..., 0], c[..., 2]) - c[..., 1] > 70, 3] = 0; out['cart'] = Image.fromarray(a, 'RGBA')
     if '5-status' in path or '3-ikon' in path: out = {k: v.resize([max(1, round(n * 96 / max(v.size))) for n in v.size], Image.LANCZOS) for k, v in out.items()}  # ikon kecil tidak perlu sebesar aslinya
-    for c in [n[:-5] for n in names if n and n.endswith('.body') and n[:-5] in SLEEVE and not n.startswith('back.')]:
+    for c in [n[:-5] for n in names if n and n.endswith('.body') and n[:-5] in SLEEVE]:
         out[c + '.body'], pad = sleeveless(out[c + '.body'], SLEEVE[c])
         if pad: out[c + '.pad'] = pad
     if 'wpn.conqueror' in out: out['wpn.conqueror'] = out['wpn.conqueror'].rotate(180)  # di lembarnya tergambar terbalik

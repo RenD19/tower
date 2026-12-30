@@ -54,6 +54,10 @@ cape: { ax: .5, ay: 0, x: 176, y: 122, s: .9 }, off: { ax: .5, ay: .5, s: .72 },
     const skin = wear('leg') || wear('body') ? null : { leg: limb(inner(legs, .62), slot('leg')), arm: limb(inner(base('arm'), .34), slot('arm')), body: place(inner(base('body'), 1), slot('body')) }; // manekin polos: garis tepi di sambungan bahu dan pinggul dihapus
     // Tampak belakang: kepala, badan, rambut, dan topi punya gambar sendiri ('back.<nama>'); yang belum ada memakai gambar depan yang dicerminkan.
     const behind = n => cut('back.' + n) || flip(cut(n)), bodyName = (wear('body') ? look.set : look.sex) + '.body', B = { head: place(behind(look.sex + '.head'), slot('head')), body: place(behind(bodyName), slot('body')) };
+    // Pakaian belakang digambar dengan ukuran berbeda, jadi tingginya disamakan dengan gambar depan.
+    const rear = (k, o) => { const img = wear(k) && cut('back.' + look.set + '.' + k); return img ? [img, { ...o, s: o.s * wear(k).height / img.height }] : null; };
+    const rb = rear('body', { ...slot('body'), ax: .5, x: 177 }), rl = rear('leg', slot('leg')), ro = P.cape ? rear('off', { ...slot('cape'), ax: .5 }) : P.scarf ? rear('off', slot('scarf')) : P.off ? rear('off', { ...slot('off'), x: 177, y: 312 }) : null;
+    if (rb) B.body = place(...rb); if (rl) { B.leg = limb(...rl); B.legFar = limb(shaded(rl[0]), rl[1]); } B[P.cape ? 'cape' : P.scarf ? 'scarf' : 'off'] = ro ? place(...ro) : P.cape || P.scarf || P.off;
     hair(B, behind('hair.' + look.hair), cut('back.hair.' + look.hair) ? HAIR_BACK[look.hair] : HAIR[look.hair]); if (hat) { const own = cut('back.' + look.set + '.hat'); B.hat = place(own || flip(hat), own ? { ...hatSlot(look.set, own), ax: .5 } : { ...hs, ax: 1 - hs.ax, x: 358 - hs.x }); }; if (skin) B.skin = place(inner(B.body.img, 1), { ...slot('body'), sx: 1 });
     const r = { skin, back: B, h: H, part: P, arm, leg, armFar, legFar, tilt: far ? 28 : 45, grip: true }; r.draw = (g, p, hurt) => draw(g, r, p, hurt); return cache[key] = r;
   }
@@ -125,12 +129,12 @@ cape: { ax: .5, ay: 0, x: 176, y: 122, s: .9 }, off: { ax: .5, ay: .5, s: .72 },
     g.save(); g.scale(.5 * Math.abs(wide), .5); g.translate(-MID + p.x * 2, -H + p.y * 2 + drop * K);
     const top = () => pv(MID, Y(234), lean), up = () => { top(); pv(X(NECK[0]), Y(NECK[1]), head); };
     const hands = () => { top(); if (side) { g.translate(X(174) * 2, 0); g.scale(-1, 1); } };
-    const cape = () => { if (P.cape) { g.save(); top(); pv(P.cape.ox, P.cape.oy, Math.max(-6, p.x * 1.6 + lean * .5 + (p.flow || 0))); part(P.cape); g.restore(); } };
-    const off = () => { if (P.off) { const [ex, ey] = end(r.armFar, J.armF, J.elbowF); g.save(); hands(); g.translate(X(FAR[0] + ex) - MID + p.o * .6, Y(FAR[1] + ey) - H); part(P.off); g.restore(); } }, sx = NEAR[0] + (J.sx || 0) - (back ? 9 : 0), sy = NEAR[1] + (J.sy || 0);
+    const cape = () => { const c = back ? r.back.cape : P.cape; if (c) { g.save(); top(); pv(c.ox, c.oy, Math.max(-6, p.x * 1.6 + lean * .5 + (p.flow || 0))); part(c); g.restore(); } };
+    const off = () => { if (P.off) { const [ex, ey] = end(r.armFar, J.armF, J.elbowF); g.save(); hands(); g.translate(X(FAR[0] + ex) - MID + p.o * .6, Y(FAR[1] + ey) - H); part(back ? r.back.off : P.off); g.restore(); } }, sx = NEAR[0] + (J.sx || 0) - (back ? 9 : 0), sy = NEAR[1] + (J.sy || 0);
     const wpn = () => { if (P.wpn) { const [ex, ey] = end(r.arm, J.arm, J.elbow); g.save(); hands(); g.translate(X(sx + ex) - MID, Y(sy + ey) - H); pv(MID, H, mix(r.tilt, r.tilt < 40 ? -24 : 105, (J.calm || 0) * (1 - clamp(Math.abs(p.w) / 30, 0, 1))) + p.a * .5 + p.w + (J.out || 0)); part(P.wpn); g.restore(); } };
     if (back) { // urutan terbalik: senjata, perisai, dan lengan di depan badan tokoh, jadi tertutup badannya; jubah dan rambut paling dekat ke layar
       const B = r.back; wpn(); g.save(); hands(); bone(r.armFar, ...FAR, J.armF, J.elbowF); bone(r.arm, sx, sy, J.arm, J.elbow); g.restore(); off();
-      bone(r.legFar, hx(1), HIPY, J.far, J.farK); bone(r.leg, hx(0), HIPY, J.near, J.nearK); g.save(); top(); part(B.body); g.restore();
+      bone(B.legFar || r.legFar, hx(1), HIPY, J.far, J.farK); bone(B.leg || r.leg, hx(0), HIPY, J.near, J.nearK); g.save(); top(); part(B.body); part(B.scarf); g.restore();
       if (r.skin) { bone(r.skin.leg, hx(1), HIPY, J.far, J.farK); bone(r.skin.leg, hx(0), HIPY, J.near, J.nearK); g.save(); top(); part(B.skin); g.restore(); }
       cape(); g.save(); up(); part(B.head); if (B.hairB) bone(B.hairB, NECK[0], B.hairB.y, 0, hang); part(B.hair); part(B.hat); g.restore(); g.restore(); return;
     }
