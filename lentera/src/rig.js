@@ -77,6 +77,25 @@ const Rig = (() => {
   D.sapu.lewat = { W: D.sapu.W - 360 }; D.hantam.lewat = { aN: D.hantam.aN + 360, eN: D.hantam.eN + 360 };
   // Aba-aba dicapai cepat, ditahan sampai .27 detik, lalu pukulan jatuh tepat di HIT.
   const aba = (p, o = {}) => [[.17, { ...p, ...o }], [.27, { ...p, ...o, l: p.l * 1.08 }]], tahan = (p, t, o = {}) => [[T, { ...p, ...o, ...p.lewat }], [T + 1e-4, { ...p, ...o }], [t, { ...p, ...o, l: p.l * .9 }]];
+  // Tebas dan tusuk ke arah sasaran: [aba-aba, kena]. Kanan dilihat dari samping (kiri = dicerminkan oleh scene), atas membelakangi layar, bawah menghadap layar.
+  const KUDA = { tN: 34, kN: -4, tF: -34, kF: 6 }, ARAH = {
+    tebas: {
+      kanan: [{ j: 1, l: -14, h: 4, x: -4, aN: 96, eN: 128, W: -78, aF: -70, eF: -100, tN: 6, kN: 36, tF: -34, kF: -6 }, { j: 1, l: 24, h: -6, x: 10, aN: -70, eN: -76, W: 104, aF: 34, eF: 10, tN: 36, kN: 52, tF: -50, kF: 0, lewat: { aN: 290, eN: 284 } }],
+      atas: [{ j: 1, v: 1, l: 10, y: 2, aN: 70, eN: 80, W: -100, aF: -50, eF: -80, ...KUDA }, { j: 1, v: 1, l: -16, h: -4, y: -10, aN: 218, eN: 244, W: 72, aF: -30, eF: -40, tN: 20, kN: 34, tF: -14, kF: -4 }],
+      bawah: [{ j: 1, l: -8, h: -4, y: -4, aN: 80, eN: 100, W: -80, aF: -60, eF: -100, tN: 14, kN: 18, tF: -16, kF: -2 }, { j: 1, l: 10, h: 4, y: 8, aN: -36, eN: -46, W: 138, aF: 34, eF: 20, ...KUDA, lewat: { W: -222 } }],
+    },
+    tusuk: {
+      kanan: [{ j: 1, l: 14, h: -4, x: -6, aN: 64, eN: -40, W: 90, aF: -70, eF: -84, tN: 6, kN: 50, tF: -46, kF: 4 }, { j: 1, l: 26, h: -8, x: 16, aN: -82, eN: -86, W: 92, aF: 70, eF: 76, tN: 46, kN: 66, tF: -62, kF: 2 }],
+      atas: [{ j: 1, v: 1, l: 6, y: 4, aN: 56, eN: 128, W: -4, aF: -50, eF: -80, ...KUDA }, { j: 1, v: 1, l: 12, h: 2, y: -14, aN: 126, eN: 170, W: -3, aF: -24, eF: -14, tN: 24, kN: 44, tF: -8, kF: -2 }],
+      bawah: [{ j: 1, l: -6, h: -4, y: -4, aN: 110, eN: 150, W: 180, aF: -60, eF: -100, tN: 14, kN: 18, tF: -16, kF: -2 }, { j: 1, l: 8, h: 6, y: 10, aN: -16, eN: -20, W: 180, aF: 60, eF: 80, ...KUDA }],
+    },
+  };
+  // Satu pukulan yang jatuh di detik hit, ditahan sampai tahanan, selesai di d. Yang membelakangi layar berbalik dulu dan kembali di akhir.
+  const pukul = ([siap, kena], d, hit = T, tahanan = hit + .2) => { const b = siap.v ? [[.03, { v: 1 }]] : [], e = siap.v ? [[d - .03, { v: 1 }]] : []; return clip(d, ...b, [hit * .5, siap], [hit * .8, { ...siap, l: siap.l * 1.1 }], [hit, { ...kena, ...kena.lewat }], [hit + 1e-4, kena], [tahanan, { ...kena, l: kena.l * .9 }], ...e); };
+  // Tusukan beruntun: n kali, bergantian antara tusukan penuh dan setengah tarikan.
+  const beruntun = ([siap, kena], d, n = 7) => { const v = siap.v ? { v: 1 } : null, tarik = { ...kena }; for (const k of ['l', 'x', 'y', 'aN', 'eN', 'aF', 'eF']) tarik[k] = (kena[k] || 0) * .55 + (siap[k] || 0) * .45; return clip(d, ...(v ? [[.03, v]] : []), [.17, siap], [.27, siap], ...flurry(n, .3, .055, kena, tarik), ...(v ? [[d - .03, v]] : [])); };
+  // Nama gerakan untuk arah sasaran di layar (dx, dy). Kiri dan kanan memakai nama biasa; gerakan tanpa versi atas atau bawah tetap memakai nama biasa.
+  const arah = (name, dx, dy) => { const n = name + (Math.abs(dy) > Math.abs(dx) ? dy < 0 ? '.atas' : '.bawah' : ''); return CLIPS[n] ? n : name; };
   const CLIPS = {
     angkat: clip(.95, [.12, naik], [.3, D.angkat], [.72, { ...D.angkat, h: -13, W: 2 }]),
     rendah: clip(.8, ...aba(D.rendah), ...tahan(D.sapu, .54)),
@@ -139,11 +158,23 @@ const Rig = (() => {
   };
   // Pengganti untuk tokoh kartun, dipasang oleh tokoh.js. Tokoh piksel lama tidak mengenal sudut sendi, jadi tetap memakai gerakan di atas.
   const KARTUN = {
-    tebas: clip(.76, ...aba(D.berat), ...tahan(D.hantam, .54)),
+    tebasBiasa: pukul(ARAH.tebas.kanan, .5, .2, .32),
+    'tebasBiasa.atas': pukul(ARAH.tebas.atas, .5, .2, .32),
+    'tebasBiasa.bawah': pukul(ARAH.tebas.bawah, .5, .2, .32),
+    tusukBiasa: pukul(ARAH.tusuk.kanan, .5, .2, .32),
+    'tusukBiasa.atas': pukul(ARAH.tusuk.atas, .5, .2, .32),
+    'tusukBiasa.bawah': pukul(ARAH.tusuk.bawah, .5, .2, .32),
+    tebas: pukul(ARAH.tebas.kanan, .76),
+    'tebas.atas': pukul(ARAH.tebas.atas, .76),
+    'tebas.bawah': pukul(ARAH.tebas.bawah, .76),
     hantam: clip(.78, ...aba(D.rendah), [T, { x: 16, l: 26, a: 50, w: 20, o: 9, f: -42, b: 40 }], [.5, { x: 13, l: 18, a: 40, o: 7, f: -34, b: 34 }]),
-    tikam: clip(.82, ...aba(D.rendah), ...flurry(7, .3, .055, { a: -4, w: 48, l: 18, x: 13, f: -36, b: 34 }, { a: -30, w: 46, l: 6, x: 5, f: -20, b: 20 })),
+    tikam: beruntun(ARAH.tusuk.kanan, .82),
+    'tikam.atas': beruntun(ARAH.tusuk.atas, .82),
+    'tikam.bawah': beruntun(ARAH.tusuk.bawah, .82),
     bulan: clip(.88, ...aba(D.berat, { y: -15 }), ...tahan(D.hantam, .62)),
-    tombak: clip(.8, ...aba(D.rendah, { W: 88 }), ...tahan({ ...D.sapu, W: 92, lewat: {} }, .56, { x: 20 })),
+    tombak: pukul(ARAH.tusuk.kanan, .8),
+    'tombak.atas': pukul(ARAH.tusuk.atas, .8),
+    'tombak.bawah': pukul(ARAH.tusuk.bawah, .8),
     bara: clip(.95, [.12, naik], [.3, D.angkat], [.62, { ...D.angkat, h: -13, W: 2 }], [.74, { a: 6, w: 40, l: 14, x: 3 }]),
     darah: clip(.85, ...aba(D.berat), ...tahan(D.hantam, .6)),
     gempa: clip(.95, ...aba(D.berat, { y: -20 }), ...tahan(D.hantam, .7)),
@@ -185,6 +216,6 @@ const Rig = (() => {
     g.save(); g.translate(hx - r.hand[0], hy - r.hand[1]); turn(r.hand[0], r.hand[1], p.a * .5 + p.w); put(P.wpn); g.restore();
     g.restore();
   }
-  return { get, pose, add, draw, zero, CLIPS, DASAR, kartun, CUTS, HIT };
+  return { get, pose, add, draw, zero, CLIPS, DASAR, ARAH, arah, kartun, CUTS, HIT };
 })();
 if (typeof module !== 'undefined') module.exports = Rig;

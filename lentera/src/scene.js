@@ -60,15 +60,17 @@ const Scene = (() => {
   const act = (v, name) => { v.act = name; v.at = 0; };
   const color = (e) => e.kind === 'foe' || e.id === 0 ? '#ff7f8c' : e.k === 'racun' ? '#b9e65a' : Data.ELEM[e.el] ? Data.ELEM[e.el].col : '#fff';
   // Tokoh hanya digambar menghadap kiri atau kanan; ke atas dan bawah badannya ikut maju ke arah sasaran.
-  const aim = (a, t) => { const x = t.x - a.x, y = t.y - a.y; a.dir = a.face = Math.abs(x) > 4 ? Math.sign(x) : a.face || (a.u.id ? -1 : 1); a.tx = Math.abs(x) >= Math.abs(y) ? Math.sign(x) : 0; a.ty = a.tx ? 0 : Math.sign(y); };
+  const aim = (a, t) => { const x = t.x - a.x, y = t.y - a.y; a.dir = a.face = Math.abs(x) > 4 ? Math.sign(x) : a.face || (a.u.id ? -1 : 1); a.tx = Math.abs(x) >= Math.abs(y) ? Math.sign(x) : 0; a.ty = a.tx ? 0 : Math.sign(y); a.up = back(a) && a.ty < 0; };
+  // Tokoh kartun jarak dekat membelakangi layar saat menghadap ke atas.
+  const back = a => !a.u.id && Sprites.smooth && a.u.a.range < 2, TUSUK = ['duelist', 'knight'];
   function play(B, e) {
     if (e.e === 'spawn') { const v = view(B, e.u); v.fx = e.u.c < 1 ? -50 : e.u.c > 6 ? 50 : 0; v.fy = v.fx ? 0 : -70; v.mt = 0; v.md = .35; V.set(e.u.id, v); return; }
     const v = V.get(e.id), H0 = V.get(0), size = v ? (v.u.s > 1 ? 46 : 22) : 0;
-    if (e.e === 'move') { if (!v) return; const x = cellX(e.c, v.u.s), y = cellY(e.r, v.u.s), p = pos(v); v.fx = p.x - x; v.fy = p.y - y; if (Math.abs(p.x - x) > 2) v.face = Math.sign(x - p.x); v.x = x; v.y = y; v.mt = 0; v.md = e.d; }
-    else if (e.e === 'attack') { const a = V.get(e.id), t = V.get(e.to); if (!a || !t) return; a.swing = 1; aim(a, t); const col = e.id ? '#d3a0ff' : Sprites.LOOK[B.cls].wc; if (!e.id) act(a, e.far ? 'tembakBiasa' : 'tebasBiasa'); if (e.far) fx.push({ k: 'shot', x: a.x + a.dir * 9, y: a.y - 11, x2: t.x, y2: t.y - 9, col, t: e.id ? 0 : -.08, d: .14 }); else if (!e.id) fx.push({ k: 'slash', x: t.x - 4, y: t.y - 9, col, t: -.1, d: .16 }); else fx.push({ k: 'slash', x: t.x + 4, y: t.y - 9, col: '#ffb0b8', t: 0, d: .16 }); }
+    if (e.e === 'move') { if (!v) return; const x = cellX(e.c, v.u.s), y = cellY(e.r, v.u.s), p = pos(v); v.fx = p.x - x; v.fy = p.y - y; if (Math.abs(p.x - x) > 2) v.face = Math.sign(x - p.x); v.up = back(v) && p.y - y > Math.abs(p.x - x); v.x = x; v.y = y; v.mt = 0; v.md = e.d; }
+    else if (e.e === 'attack') { const a = V.get(e.id), t = V.get(e.to); if (!a || !t) return; a.swing = 1; aim(a, t); const col = e.id ? '#d3a0ff' : Sprites.LOOK[B.cls].wc; if (!e.id) act(a, e.far ? 'tembakBiasa' : Rig.arah(Sprites.smooth && TUSUK.includes(B.cls) ? 'tusukBiasa' : 'tebasBiasa', t.x - a.x, t.y - a.y)); if (e.far) fx.push({ k: 'shot', x: a.x + a.dir * 9, y: a.y - 11, x2: t.x, y2: t.y - 9, col, t: e.id ? 0 : -.08, d: .14 }); else if (!e.id) fx.push({ k: 'slash', x: t.x - 4, y: t.y - 9, col, t: -.1, d: .16 }); else fx.push({ k: 'slash', x: t.x + 4, y: t.y - 9, col: '#ffb0b8', t: 0, d: .16 }); }
     else if (e.e === 'skill') {
       H0.swing = 1; const list = e.to.map(id => V.get(id)).filter(Boolean); H0.ty = 0; if (list[0]) aim(H0, list[0]); else H0.dir = H0.face || 1; say(H0.x, H0.y + 17, Data.SKILLS[e.sk].name, e.col, true);
-      act(H0, e.sk); const own = Sprites.vfx(e.sk), self = !list.length, [how, base] = CARA[e.sk], wide = { satu: 1.1, dekat: 1.15, baris: 1.1, semua: 1 }[e.area], flip = H0.dir < 0;
+      act(H0, list[0] ? Rig.arah(e.sk, list[0].x - H0.x, list[0].y - H0.y) : e.sk); const own = Sprites.vfx(e.sk), self = !list.length, [how, base] = CARA[e.sk], wide = { satu: 1.1, dekat: 1.15, baris: 1.1, semua: 1 }[e.area], flip = H0.dir < 0;
       // Gambar awal terbang, jatuh, atau tumbuh di sasaran; gambar benturan muncul bersama angka damage. Efek milik tokoh sendiri digambar di belakangnya.
       const code = coded(e.sk); if (code) { fx.push({ code: e.sk, at: 'diri', x: H0.x, y: H0.y, from: H0, z: 1, flip: H0.dir < 0, t: 0, d: code.d }); const g = list.length > 2 && list.every(o => o.u.s === list[0].u.s) && !code.L.some(l => l[3].dari || l[2] === 'peluru') ? {} : null; for (const o of list) { tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); fx.push({ code: e.sk, at: 'sasaran', x: o.x, y: o.y - (o.u.s > 1 ? 16 : 7), from: H0, g, z: o.u.s > 1 ? 1.8 : list.length > 4 ? .85 : 1, t: 0, d: code.d }); } }
       for (const o of code ? [] : self ? [H0] : list) {
@@ -147,7 +149,7 @@ const Scene = (() => {
     if (B.summon) { lx.globalAlpha = .9; put(Sprites.summon(B.summon.id), hp.x - 2, hp.y - 8 - Math.abs(Math.sin(time * 4)) * 2); lx.globalAlpha = 1; }
     for (const f of fx) if (f.code) drawCode(f, -1); else if (f.t >= 0 && f.back) drawFx(f);
     for (const [id, v] of V) if (v.gone && v.hurt <= 0) V.delete(id);
-    for (const v of [...V.values()].sort((a, b) => a.y - b.y)) if (v.u.id) foe(B, v); else hero(B, S, v, walk);
+    for (const v of [...V.values()].sort((a, b) => a.y + !a.u.id - b.y - !b.u.id)) if (v.u.id) foe(B, v); else hero(B, S, v, walk);
     fx = fx.filter(f => (f.t += dt) < f.d); for (const f of fx) if (f.code) drawCode(f, 1); else if (f.t >= 0 && !f.back) drawFx(f);
     bits = bits.filter(b => (b.t -= raw) > 0); for (const b of bits) { b.x += b.vx * raw; b.y += b.vy * raw; b.vy += 90 * raw; lx.fillStyle = b.col; lx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1); }
     if (flash > 0) { lx.globalAlpha = flash; lx.fillStyle = flashCol; lx.fillRect(-9, -9, W + 18, H + 18); lx.globalAlpha = 1; }
@@ -170,13 +172,14 @@ const Scene = (() => {
     bar(v, p.x, Math.max(TOP - 8, Math.round(p.y - ih - fly - 3)), f.boss === 2 ? 44 : f.boss ? 26 : 15, '#ff6f7f');
   }
   function hero(B, S, v, walk) {
-    const sp = Sprites.hero(S.cls), p = pos(v), far = B.hero.a.range > 1, sw = v.swing, run = walk || p.moving, step = run ? Math.sin(time * 14) : 0, bob = run ? Math.round(Math.abs(step) * 1.5) : 0, lunge = far ? 0 : Math.sin(sw * 3.14) * 9, y = Math.round(p.y + (v.ty || 0) * lunge), x = half(p.x + (v.tx || 0) * lunge), flip = v.face < 0 && !walk;
-    shadow(x, y, 14); const im0 = sp.art || sp.body;
+    const sp = Sprites.hero(S.cls), p = pos(v), far = B.hero.a.range > 1, sw = v.swing, run = walk || p.moving, step = run ? Math.sin(time * 14) : 0, bob = run ? Math.round(Math.abs(step) * 1.5) : 0, toon = sp.rig && sp.rig.draw, lunge = far || toon ? 0 : Math.sin(sw * 3.14) * 9, y = Math.round(p.y + (v.ty || 0) * lunge), x = half(p.x + (v.tx || 0) * lunge), up = v.up && !walk, flip = up ? v.face > 0 : v.face < 0 && !walk; // punggung digambar menghadap kiri atas
+    const busy = v.act && Rig.CLIPS[v.act] && v.at < Rig.CLIPS[v.act].d; if (B.phase === 'won' && !busy) act(v, 'menang'); const q = sp.rig && Rig.pose(v.act, v.at || 0); if (up) { q.v = 1; q.x = -q.x; } const maju = toon ? q.x * (flip ? -1 : 1) : 0; // tokoh kartun hanya maju kurang dari setengah petak supaya tidak tertutup lawan
+    shadow(x + maju * .4, toon ? y + (/\.(atas|bawah)$/.test(v.act) && busy ? q.y : 0) : y, 14); const im0 = sp.art || sp.body;
     if (B.hero.dead && v.hp <= 0) { lx.save(); lx.translate(x, y - 5); lx.rotate(-1.57); const w = im0.w || im0.width, h = im0.h || im0.height; lx.drawImage(im0, -5, -h / 2 - 2, w, h); lx.restore(); return; }
     if (Object.keys(v.u.st).some(k => v.u.st[k].t > 0 && Data.STATUS[k].buff)) { lx.globalCompositeOperation = 'lighter'; lx.drawImage(light(18, '#ff8a4c'), x - 18, y - 28); lx.globalCompositeOperation = 'source-over'; }
-    lx.save(); lx.translate(sp.rig ? half(p.x) : x, sp.rig ? y + 1 : y + 1 - bob); const busy = v.act && Rig.CLIPS[v.act] && v.at < Rig.CLIPS[v.act].d; if (flip) lx.scale(-1, 1);
+    lx.save(); lx.translate(sp.rig ? half(p.x - maju * .6) : x, sp.rig ? y + 1 : y + 1 - bob); if (flip) lx.scale(-1, 1);
     if (sp.rig) { // gerakan dasar (diam atau lari) ditambah gerakan skill yang sedang dipakai
-      if (B.phase === 'won' && !busy) act(v, 'menang'); const q = Rig.pose(v.act, v.at || 0), s1 = Math.sin(time * 3), r1 = Math.sin(time * 14);
+      const s1 = Math.sin(time * 3), r1 = Math.sin(time * 14);
       if (run && sp.rig.draw) { q.run = time * 13; q.flow = 16 + r1 * 4; } else if (run) Rig.add(q, { f: r1 * 32, b: -r1 * 32, a: -r1 * 14, l: 7, h: -r1 * 2, y: -Math.abs(r1) * 1.6, flow: 14 + r1 * 4 }); else Rig.add(q, { h: s1 * 2, a: s1 * 3, y: 0, q: (s1 + 1) * .012, flow: s1 * 3 });
       Rig.draw(lx, sp.rig, q, v.hurt > 0);
     } else if (sp.art) { // badan condong mengikuti ayunan
