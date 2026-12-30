@@ -15,7 +15,8 @@ SRC = sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/aset-kartun'
 W, M = 'warrior duelist berserker conqueror knight paladin guardian'.split(), 'mage sorcerer archmage destroyer sage arcanist dominator'.split()
 wardrobe = lambda cls: [f'{c}.{p}' if p != 'wpn' else f'wpn.{c}' for p in 'hat body arm leg wpn off'.split() for c in cls]
 SHEETS = {  # berkas: (kolom, baris, nama tiap sel)
-    '1-tokoh.png': (4, 4, 'pria.full wanita.full cart golem pria.head pria.body pria.arm pria.leg wanita.head wanita.body wanita.arm wanita.leg hair.pendek hair.panjang hair.kuncir hair.kepang'.split()),
+    '1-tokoh.png': (4, 4, [None, None, 'cart', 'golem'] + [None] * 12),  # tubuh dan rambutnya sudah diganti lembar 1b
+    '1b-manekin.png': (5, 3, [f'{s}.{p}' for s in ('pria', 'wanita') for p in 'full head body arm leg'.split()] + ['hair.' + k for k in 'pendek panjang kuncir kepang bob'.split()]),
     '2-monster.png': (5, 4, ['foe.' + k for k in 'slime jamur babi kelelawar kaktus kadal mata hantu tengkorak golem kucing katak burung kura rubah kunang serigala naga rimba nagaroh'.split()]),
     '6-pakaian-warrior.png': (7, 6, wardrobe(W)),
     '7-pakaian-mage.png': (7, 6, wardrobe(M)),
@@ -37,6 +38,7 @@ def sheet(path, cols, rows, names):
         if size[i] > 30: cell[i] = min(rows - 1, int(y / h * rows)) * cols + min(cols - 1, int(x / w * cols))
     out = {}
     for k, name in enumerate(names):
+        if not name: continue
         m = cell[lab] == k
         if not m.any(): raise SystemExit(f'{path}: sel {k + 1} ({name}) kosong')
         m = ndimage.binary_dilation(m, iterations=2) & ((lab == 0) | m); ys, xs = np.where(m); s = np.where(m[..., None], img, 0)[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; out[name] = Image.fromarray(s, 'RGBA')
