@@ -98,7 +98,7 @@ test('setiap skill aktif punya gerakan yang berawal dan berakhir di posisi diam'
   for (const id in R.CLIPS) { const c = R.CLIPS[id]; assert.deepEqual(R.pose(id, 0), rest, id); assert.deepEqual(R.pose(id, c.d), rest, id); for (let i = 1; i < c.keys.length; i++) assert.ok(c.keys[i][0] > c.keys[i - 1][0], id + ' urutan kunci'); for (let t = 0; t < c.d; t += .01) for (const v of Object.values(R.pose(id, t))) assert.ok(Number.isFinite(v), id); }
 });
 test('setiap skill aktif punya letak VFX', () => {
-  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/scene.js'), 'utf8'), body = src.slice(src.indexOf('const VFX ='), src.indexOf('AIM = new Set')), ids = [...body.matchAll(/\w+[01]: '([^']+)'/g)].flatMap(m => m[1].split(' '));
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/scene.js'), 'utf8'), body = src.slice(src.indexOf('const CARA ='), src.indexOf('AIM = new Set')), ids = [...body.matchAll(/\w+[01]: '([^']+)'/g)].flatMap(m => m[1].split(' '));
   assert.deepEqual(ids.sort(), Object.keys(D.SKILLS).filter(k => !D.SKILLS[k].pas).sort());
 });
 test('arena tegak: jalur skill dan dorongan mengikuti arah sasaran', () => {

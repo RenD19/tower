@@ -12,6 +12,7 @@ Buka `index.html` di browser, tanpa langkah build.
 | `src/rig.js` | Rangka tokoh dan gerakan tiap skill (`CLIPS`) |
 | `src/sprites.js`, `src/scene.js` | Gambar dan lapangan top-down |
 | `src/tokoh.js` | Tokoh modular gaya kartun: tubuh pria/wanita, rambut, pakaian per kelas, dan senjata. Tampak depan dan belakang (kunci gerakan `v: 1` = membelakangi layar dengan senjata tetap di kiri layar, tambah `d: 1` supaya senjata pindah ke kanan; separuh putaran `s` memperlihatkan punggung dengan senjata di kanan). Belum dipakai game, menunggu lembar pakaian |
+- `src/vfx.js`: efek 28 skill yang digambar dari kode, dipakai bersama gambar kartun. Belum dimuat game.
 | `tools/gambar_belakang.js` | Menggambar pola lembar tampak belakang `1e` dari lembar manekin `1d`. Lembar yang terpasang adalah gambar ulang ChatGPT dari pola itu |
 | `src/art-kartun.js` | Dibuat otomatis oleh `tools/slice_kartun.py` |
 | `src/art.js` | Dibuat otomatis dari lembar aset oleh `tools/slice.py` |
