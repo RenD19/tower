@@ -33,8 +33,8 @@ const VFX = (() => {
   // Lapisan dengan ikut: 1 digambar seolah tokoh menghadap kanan, lalu diputar. Ayunan: kanan dan kiri dari atas ke bawah, atas dari kanan ke kiri, bawah dari kiri ke kanan.
   const ARAH = { kanan: [1, 0, 0, 1], kiri: [-1, 0, 0, 1], atas: [0, -1, -1, 0], bawah: [0, 1, 1, 0] };
   // Terhadap kaki tokoh saat diam, dalam petak. Diukur dari klip 4 arah di rig.js (1 piksel acuan = .0045 petak), jadi majunya badan sudah termasuk.
-  // UJUNG = ujung senjata saat menembak, AYUN = bahu saat menebas, TUSUK = pangkal bilah saat menusuk. MUSUH = pusat untuk penyerang tanpa rig (S.musuh: 1).
-  const UJUNG = { kanan: [.72, -.95], kiri: [-.72, -.95], atas: [.1, -1.35], bawah: [.1, -.3] }, AYUN = { kanan: [.5, -.68], kiri: [-.5, -.68], atas: [0, -1.05], bawah: [0, -.22] }, TUSUK = { kanan: [.85, -.63], kiri: [-.85, -.63], atas: [.17, -1.3], bawah: [.08, -.2] };
+  // UJUNG = ujung tongkat saat peluru lepas (sebelum pukulan, selagi tongkat masih terayun), AYUN = bahu saat menebas, TUSUK = pangkal bilah saat menusuk. MUSUH = pusat untuk penyerang tanpa rig (S.musuh: 1).
+  const UJUNG = { kanan: [.42, -.95], kiri: [-.42, -.95], atas: [.58, -1.02], bawah: [-.4, -1.3] }, AYUN = { kanan: [.5, -.68], kiri: [-.5, -.68], atas: [0, -1.05], bawah: [0, -.22] }, TUSUK = { kanan: [.85, -.63], kiri: [-.85, -.63], atas: [.17, -1.3], bawah: [.08, -.2] };
   const MUSUH = { kanan: [.2, -.35], kiri: [-.2, -.35], atas: [0, -.5], bawah: [0, -.15] };
   const arahOf = S => { if (S.arah) return S.arah; const x = S.tx - S.x, y = S.ty + T * .37 - S.y; return Math.abs(x) >= Math.abs(y) ? (x < 0 ? 'kiri' : 'kanan') : y < 0 ? 'atas' : 'bawah'; }, ujung = S => (S.musuh ? MUSUH : UJUNG)[arahOf(S)];
 

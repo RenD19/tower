@@ -53,7 +53,7 @@ const Scene = (() => {
   const coded = id => Sprites.smooth && typeof VFX !== 'undefined' && VFX.FX[id];
   // Bila banyak sasaran, efeknya digambar sekali ke lembar bantu lalu ditempel ke tiap sasaran (g), supaya ringan di HP.
   const drawCode = (f, z) => {
-    const k = CW / VFX.T * f.z, S = { x: (f.from.x - f.x) / k, y: (f.from.y - f.y) / k, tx: 0, ty: 0, arah: f.arah === 'kiri' && f.flip ? 'kanan' : f.arah, musuh: f.musuh }, o = { pal: f.pal, skip: (kind, l) => kind === 'angka' || (l.at || 'diri') !== f.at }; if (f.at === 'diri') S.x = S.y = 0;
+    const k = CW / VFX.T * f.z, S = { x: (f.from.x - f.x) / k, y: (f.from.y - f.y) / k, tx: 0, ty: 0, arah: f.arah === 'kiri' && f.flip ? 'kanan' : f.arah, musuh: f.musuh }, o = { pal: f.pal, skip: (kind, l) => kind === 'angka' || (l.at || 'diri') !== f.at }; if (f.at === 'diri') S.x = S.y = 0; else if (f.flip) S.x = -S.x;
     if (f.g) { const R = CW * 2.6 * f.z, n = Math.ceil(R * 2 * scale), b = f.g[z] || (f.g[z] = { c: canvas(n, n), t: -1 }); if (b.t !== f.t) { b.t = f.t; const q = b.c.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, n, n); q.setTransform(k * scale, 0, 0, k * scale, n / 2, n / 2); VFX.draw(q, f.code, f.t, S, z, o); } lx.drawImage(b.c, f.x - n / scale / 2, f.y - n / scale / 2, n / scale, n / scale); return; }
     lx.save(); lx.translate(f.x, f.y); lx.scale(f.flip ? -k : k, k); VFX.draw(lx, f.code, f.t, S, z, o); lx.restore();
   };
@@ -63,6 +63,8 @@ const Scene = (() => {
   const aim = (a, t) => { const x = t.x - a.x, y = t.y - a.y; a.dir = a.face = Math.abs(x) > 4 ? Math.sign(x) : a.face || (a.u.id ? -1 : 1); a.tx = Math.abs(x) >= Math.abs(y) ? Math.sign(x) : 0; a.ty = a.tx ? 0 : Math.sign(y); a.up = back(a) && a.ty < 0; };
   // Tokoh kartun membelakangi layar saat menghadap ke atas.
   const back = a => !a.u.id && Sprites.smooth;
+  // Tokoh dicerminkan bila menghadap kiri; gambar punggung aslinya menghadap kiri atas, jadi kebalikannya. Efek ke atas dan bawah ikut dicerminkan supaya keluar dari tangan yang benar.
+  const cermin = (a, arah) => !a.u.id && (arah === 'atas' ? a.dir > 0 : a.dir < 0), tegak = arah => arah === 'atas' || arah === 'bawah';
   const arahKe = (a, t) => { const x = t.x - a.x, y = t.y - a.y; return Math.abs(y) > Math.abs(x) ? y < 0 ? 'atas' : 'bawah' : x < 0 ? 'kiri' : 'kanan'; };
   function play(B, e) {
     if (e.e === 'spawn') { const v = view(B, e.u); v.fx = e.u.c < 1 ? -50 : e.u.c > 6 ? 50 : 0; v.fy = v.fx ? 0 : -70; v.mt = 0; v.md = .35; V.set(e.u.id, v); return; }
@@ -70,14 +72,14 @@ const Scene = (() => {
     if (e.e === 'move') { if (!v) return; const x = cellX(e.c, v.u.s), y = cellY(e.r, v.u.s), p = pos(v); v.fx = p.x - x; v.fy = p.y - y; if (Math.abs(p.x - x) > 2) v.face = Math.sign(x - p.x); v.up = back(v) && p.y - y > Math.abs(p.x - x); v.x = x; v.y = y; v.mt = 0; v.md = e.d; }
     else if (e.e === 'attack') { const a = V.get(e.id), t = V.get(e.to); if (!a || !t) return; a.swing = 1; aim(a, t); const biasa = coded('tebasBiasa') && VFX.BIASA[e.id ? e.far ? 'musuhJauh' : 'musuh' : B.cls]; const col = e.id ? '#d3a0ff' : Sprites.LOOK[B.cls].wc; if (!e.id) act(a, Rig.arah(e.far ? 'tembakBiasa' : biasa ? biasa[0] : 'tebasBiasa', t.x - a.x, t.y - a.y));
       if (biasa) { // serangan biasa bergaya kartun: ayunan di penyerang, benturan atau peluru di sasaran
-        const [code, pal] = biasa, arah = arahKe(a, t), n = { code, pal, arah, musuh: e.id ? 1 : 0, from: a, t: e.id ? .08 : 0, d: VFX.FX[code].d }, mundur = e.id || !/^t(ebas|usuk)/.test(code) || arah === 'atas' || arah === 'bawah' ? 0 : a.dir * (code === 'tusukBiasa' ? 9 : 6);
-        fx.push({ ...n, at: 'diri', x: a.x - mundur, y: a.y, z: a.u.s > 1 ? 1.8 : 1 }, { ...n, at: 'sasaran', x: t.x, y: t.y - (t.u.s > 1 ? 16 : 7), z: t.u.s > 1 ? 1.8 : 1 });
+        const [code, pal] = biasa, arah = arahKe(a, t), n = { code, pal, arah, musuh: e.id ? 1 : 0, from: a, t: e.id ? .08 : 0, d: VFX.FX[code].d }, mundur = e.id || !/^t(ebas|usuk)/.test(code) || tegak(arah) ? 0 : a.dir * (code === 'tusukBiasa' ? 9 : 6);
+        fx.push({ ...n, at: 'diri', flip: tegak(arah) && cermin(a, arah), x: a.x - mundur, y: a.y, z: a.u.s > 1 ? 1.8 : 1 }, { ...n, at: 'sasaran', flip: tegak(arah) && cermin(a, arah), x: t.x, y: t.y - (t.u.s > 1 ? 16 : 7), z: t.u.s > 1 ? 1.8 : 1 });
       } else if (e.far) fx.push({ k: 'shot', x: a.x + a.dir * 9, y: a.y - 11, x2: t.x, y2: t.y - 9, col, t: e.id ? 0 : -.08, d: .14 }); else if (!e.id) fx.push({ k: 'slash', x: t.x - 4, y: t.y - 9, col, t: -.1, d: .16 }); else fx.push({ k: 'slash', x: t.x + 4, y: t.y - 9, col: '#ffb0b8', t: 0, d: .16 }); }
     else if (e.e === 'skill') {
       H0.swing = 1; const list = e.to.map(id => V.get(id)).filter(Boolean); H0.ty = 0; if (list[0]) aim(H0, list[0]); else H0.dir = H0.face || 1; say(H0.x, H0.y + 17, Data.SKILLS[e.sk].name, e.col, true);
       act(H0, list[0] ? Rig.arah(e.sk, list[0].x - H0.x, list[0].y - H0.y) : e.sk); const own = Sprites.vfx(e.sk), self = !list.length, [how, base] = CARA[e.sk], wide = { satu: 1.1, dekat: 1.15, baris: 1.1, semua: 1 }[e.area], flip = H0.dir < 0;
       // Gambar awal terbang, jatuh, atau tumbuh di sasaran; gambar benturan muncul bersama angka damage. Efek milik tokoh sendiri digambar di belakangnya.
-      const code = coded(e.sk); if (code) { const arah = list[0] && arahKe(H0, list[0]); fx.push({ code: e.sk, arah, at: 'diri', x: H0.x, y: H0.y, from: H0, z: 1, flip: H0.dir < 0, t: 0, d: code.d }); const g = list.length > 2 && list.every(o => o.u.s === list[0].u.s) && !code.L.some(l => l[3].dari || l[2] === 'peluru') ? {} : null; for (const o of list) { tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); fx.push({ code: e.sk, arah, at: 'sasaran', x: o.x, y: o.y - (o.u.s > 1 ? 16 : 7), from: H0, g, z: o.u.s > 1 ? 1.8 : list.length > 4 ? .85 : 1, t: 0, d: code.d }); } }
+      const code = coded(e.sk); if (code) { const arah = list[0] && arahKe(H0, list[0]); fx.push({ code: e.sk, arah, at: 'diri', x: H0.x, y: H0.y, from: H0, z: 1, flip: cermin(H0, arah), t: 0, d: code.d }); const g = list.length > 2 && list.every(o => o.u.s === list[0].u.s) && !code.L.some(l => l[3].dari || l[2] === 'peluru') ? {} : null; for (const o of list) { tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); fx.push({ code: e.sk, arah, at: 'sasaran', flip: tegak(arah) && cermin(H0, arah), x: o.x, y: o.y - (o.u.s > 1 ? 16 : 7), from: H0, g, z: o.u.s > 1 ? 1.8 : list.length > 4 ? .85 : 1, t: 0, d: code.d }); } }
       for (const o of code ? [] : self ? [H0] : list) {
         tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); if (!own) { fx.push({ k: e.icon, x: o.x, y: o.y, col: e.col, t: .1 - Rig.HIT, d: .5 }); continue; }
         const [im, im2] = own, z = wide * (o.u.s > 1 ? 1.9 : 1), x = o.x + (how === 'panggil' ? 13 * H0.dir : 0), y = i => base ? o.y + 3 - i.h * z / 2 : o.y - 10, fly = how === 'terbang' && !self, from = fly ? [H0.x + H0.dir * 12, H0.y - 11] : how === 'jatuh' ? [x - 14 * H0.dir, y(im) - 34] : [x, y(im)];
