@@ -84,10 +84,11 @@ const Sprites = (() => {
   };
   // Gambar gaya kartun (src/tokoh.js dan src/art-kartun.js) dipakai bila dimuat; yang belum ada memakai gambar lama.
   const toon = name => typeof Tokoh !== 'undefined' ? Tokoh.cut(name) : null, fit = (img, n) => sized(img, n / Math.max(img.width, img.height));
-  let look = {}; const setLook = v => { if (v.sex !== look.sex || v.hair !== look.hair) { look = v; for (const k in cache) if (/^(hero|p)[a-z]/.test(k) && !k.startsWith('pet') && !k.startsWith('pip')) delete cache[k]; } };
-  function hero(cls) {
-    return memo('hero' + cls, () => {
-      const T = toon('pria.head') && Tokoh.get({ sex: look.sex || 'pria', hair: look.hair || 'pendek', set: cls, wpn: cls }); if (T) return { art: null, body: canvas(1, 1), rig: T };
+  // o: { cls, sex, hair } milik satu tokoh, jadi dua tokoh sekelas tetap bisa berbeda. Gambar lama hanya mengikuti kelas.
+  const lookKey = o => [o.cls, o.sex, o.hair].join();
+  function hero(o) {
+    const { cls, sex = 'pria', hair = 'pendek' } = o; return memo('hero' + lookKey(o), () => {
+      const T = toon('pria.head') && Tokoh.get({ sex, hair, set: cls, wpn: cls }); if (T) return { art: null, body: canvas(1, 1), rig: T };
       const art = cut('hero', cls); if (art) return { art: sized(art, .5), hurt: sized(white(art), .5), rig: Rig.get(cls) };
       const L = LOOK[cls], hat = HATS[L.hat], base = BODY.trim().split(/\s+/), over = hat.rows.trim().split(/\s+/), rows = Array.from({ length: hat.dy }, () => '............').concat(base);
       over.forEach((r, y) => { rows[y] = [...rows[y]].map((ch, x) => r[x] && r[x] !== '.' ? r[x] : ch).join(''); });
@@ -177,6 +178,6 @@ const Sprites = (() => {
     if (name === 'staff') return make(WEAPONS.staff.replace(/^/, '...').replace(/ /g, '... ...') + '...', { a: '#b98cff', h: '#a8693f' }).toDataURL();
     name = { cross: 'sword', quake: 'axe', spirit: 'leaf', flask: 'skull', meteor: 'star', dragon: 'golem' }[name] || name; const [r, c, p] = ICON[name], base = col || c || '#cfc8e6'; return make(r, { a: base, b: shade(base, -.4), h: '#a8693f', w: '#ffffff', k: INK, ...p }).toDataURL(); });
   const url = c => c.url || (c.url = c.toDataURL());
-  const portrait = cls => memo('p' + cls, () => { const h = hero(cls); if (h.rig && h.rig.grip) { const c = canvas(180, 180), g = c.getContext('2d'); g.translate(84, 177); g.scale(6.4, 6.4); Rig.draw(g, h.rig, Rig.zero()); return c.toDataURL(); } if (h.rig) { const c = canvas(58, 58), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.translate(26, 57); g.scale(2, 2); Rig.draw(g, h.rig, Rig.zero()); return c.toDataURL(); } if (h.art) { const n = Math.max(h.art.width, h.art.height), c = canvas(n, n); c.getContext('2d').drawImage(h.art, (n - h.art.width) >> 1, n - h.art.height); return c.toDataURL(); } const c = canvas(26, 26), g = c.getContext('2d'); if (h.cape) g.drawImage(h.cape, 3, 15); g.drawImage(h.weapon, 26 - h.weapon.width, 24 - h.weapon.height); g.drawImage(h.foot, 7, 23); g.drawImage(h.foot, 12, 23); g.drawImage(h.body, 4, 24 - h.body.height); if (h.shield) g.drawImage(h.shield, 1, 15); return c.toDataURL(); });
-  return { ready, setLook, toon, get smooth() { return !!toon('pria.head'); }, cut, white, vfx, pip, has, summon, sheets, make, shade, canvas, hero, foe, pet, cart, wheel, icon, url, portrait, INK, LOOK };
+  const portrait = o => memo('p' + lookKey(o), () => { const h = hero(o); if (h.rig && h.rig.grip) { const c = canvas(180, 180), g = c.getContext('2d'); g.translate(84, 177); g.scale(6.4, 6.4); Rig.draw(g, h.rig, Rig.zero()); return c.toDataURL(); } if (h.rig) { const c = canvas(58, 58), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.translate(26, 57); g.scale(2, 2); Rig.draw(g, h.rig, Rig.zero()); return c.toDataURL(); } if (h.art) { const n = Math.max(h.art.width, h.art.height), c = canvas(n, n); c.getContext('2d').drawImage(h.art, (n - h.art.width) >> 1, n - h.art.height); return c.toDataURL(); } const c = canvas(26, 26), g = c.getContext('2d'); if (h.cape) g.drawImage(h.cape, 3, 15); g.drawImage(h.weapon, 26 - h.weapon.width, 24 - h.weapon.height); g.drawImage(h.foot, 7, 23); g.drawImage(h.foot, 12, 23); g.drawImage(h.body, 4, 24 - h.body.height); if (h.shield) g.drawImage(h.shield, 1, 15); return c.toDataURL(); });
+  return { ready, toon, get smooth() { return !!toon('pria.head'); }, cut, white, vfx, pip, has, summon, sheets, make, shade, canvas, hero, foe, pet, cart, wheel, icon, url, portrait, INK, LOOK };
 })();

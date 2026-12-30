@@ -3,10 +3,10 @@ const G = require('../src/game.js'), B = require('../src/battle.js'), D = requir
 const seed = s => () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 function spend(S, now) {
   let go = true; while (G.takeGuide(S)); for (const m of D.DAILY) G.takeDaily(S, m.id);
-  const c = G.classChoices(S); if (c.up.length && S.level >= c.need) G.setClass(S, S.plan.find(x => c.up.includes(x)));
-  while (S.res.ticket >= 1 || S.res.gem >= 700) if (!G.pull(S, 1)) break;
-  G.autoSkills(S); if (S.level >= D.PET_LEVEL && S.res.egg) G.hatch(S, S.res.egg); if (Object.keys(S.pets).length) S.pet = Object.keys(S.pets).sort((a, b) => D.PETS[b].r - D.PETS[a].r)[0];
-  G.equipBest(S); G.meltAll(S);
+  S.heroes.forEach((h, i) => { const c = G.classChoices(S, h); if (c.up.length && S.level >= c.need) G.setClass(S, h, S.plan[i].find(x => c.up.includes(x))); });
+  while (S.res.ticket >= 1 || S.res.gem >= 700) { S.focus = S.n.pulls % 3; if (!G.pull(S, 1)) break; }
+  for (const h of S.heroes) G.autoSkills(S, h); if (S.level >= D.PET_LEVEL && S.res.egg) G.hatch(S, S.res.egg); if (Object.keys(S.pets).length) S.pet = Object.keys(S.pets).sort((a, b) => D.PETS[b].r - D.PETS[a].r)[0];
+  G.teamBest(S); G.meltAll(S);
   while (go) { go = false; for (const k of ['cart', 'tent']) if (G.build(S, k, now)) go = true;
     const k = Object.keys(S.gearLv).sort((a, b) => S.gearLv[a] - S.gearLv[b])[0]; if (G.upGear(S, k)) go = true;
     const all = [0, 1, 2, 3].flatMap(i => [[S.slotLv[i] - 4, G.upSlot, i], [S.pasLv[i], G.upPas, i]]).filter(([, f, i]) => i < (f === G.upSlot ? G.openSlots(S) : G.openPas(S))).sort((a, b) => a[0] - b[0])[0]; if (all[1](S, all[2])) go = true; }
@@ -15,7 +15,7 @@ const SPEED = 2; // pemain simulasi memakai kecepatan 2x
 function fight(S, mode) { const b = B.start(S, mode); b.t = B.simulate(b, e => { if (e.e === 'kill' && mode.type === 'stage') G.onKill(S, b.n, e.boss, e.part); }) / SPEED; rounds.push(b.round); return b; }
 const rounds = [];
 function run(plan, days, sd = 7, log = true) {
-  G.setRng(seed(sd)); B.setRng(seed(sd + 1)); let now = new Date(2027, 0, 1, 7).getTime(); const S = G.create(plan[0], now); S.plan = plan; const marks = [];
+  G.setRng(seed(sd)); B.setRng(seed(sd + 1)); let now = new Date(2027, 0, 1, 7).getTime(); const S = G.create(plan.map(p => p[0]), now); S.plan = plan; const marks = [];
   for (let d = 1; d <= days; d++) for (let s = 0; s < 4; s++) {
     G.newDay(S, now); G.claim(S, now); spend(S, now); let left = 720;
     for (const k in D.TRIALS) if (S.level >= D.TRIALS[k].level) while (G.trialLeft(S, k) > 0) { const t = G.trial(S, k); const b = fight(S, { type: 'trial', key: k, lv: t.best + 1 }); left -= b.t; if (b.phase === 'won') G.payTrial(S, k, t.best + 1); else if (t.best) G.payTrial(S, k, t.best); else break; }
@@ -23,19 +23,16 @@ function run(plan, days, sd = 7, log = true) {
     let clock = 0;
     while (left > 0) { const n = S.stage, b = fight(S, { type: 'stage', n }); left -= b.t + .8; clock += b.t + .8; if (b.phase === 'won') G.winStage(S, n); else G.loseStage(S, n); if (clock > 60) { clock = 0; spend(S, now); } G.retry(S);
       if (d === 1 && s === 0) for (const m of [120, 300, 600]) if (720 - left >= m && !marks.includes(m)) { marks.push(m); if (log) console.log(`  menit ${m / 60}: tahap ${S.best}, level ${S.level}`); } }
-    now += 720e3; G.accrue(S, now); if (d === 1 && log) console.log(`  sesi ${s + 1}: tahap ${S.best}, level ${S.level}, kekuatan ${G.power(S)}, gerobak ${S.cart}`);
+    now += 720e3; G.accrue(S, now); if (d === 1 && log) console.log(`  sesi ${s + 1}: tahap ${S.best}, level ${S.level}, kekuatan ${G.teamPower(S)}, gerobak ${S.cart}`);
     now += (s === 3 ? 9 : 4.8) * 3600e3; G.accrue(S, now);
   }
   return S;
 }
 module.exports = { run };
+const LINES = { C: ['warrior', 'duelist', 'berserker', 'conqueror'], G: ['warrior', 'knight', 'paladin', 'guardian'], D: ['mage', 'sorcerer', 'archmage', 'destroyer'], N: ['mage', 'sage', 'arcanist', 'dominator'] };
 const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
 if (require.main === module) {
-  // node test/bot.js [nomor jalur 0-3] [benih]; tanpa nomor, semua jalur dijalankan.
-  const plans = [['warrior', 'duelist', 'berserker', 'conqueror'], ['warrior', 'knight', 'paladin', 'guardian'], ['mage', 'sorcerer', 'archmage', 'destroyer'], ['mage', 'sage', 'arcanist', 'dominator']];
-  const only = process.argv[2];
-  plans.forEach((p, i) => {
-    if (only !== undefined && +only !== i) return; console.log(p[3]);
-    for (const d of [1, 3, 7, 14, 30]) { const S = run(p, d, +process.argv[3] || 7, d === 1); console.log(`hari ${d}: tahap ${S.best}, level ${S.level}, ${S.cls}, menara ${S.tower}, slot ${S.gearLv.senjata}/${S.slotLv[0]}, gerobak ${S.cart}, tenda ${S.tent}, bijih ${S.res.ore}, ronde ${med(rounds)}`); rounds.length = 0; }
-  });
+  // node test/bot.js [tim] [benih] [hari]; tim = tiga huruf jalur: C(onqueror) G(uardian) D(estroyer) N (Dominator), mis. GCN.
+  for (const t of process.argv[2] ? [process.argv[2]] : ['GCN', 'CCD', 'NNN']) for (const d of process.argv[4] ? process.argv[4].split(',').map(Number) : [1, 3, 7, 14, 30]) {
+    const S = run([...t].map(c => LINES[c]), d, +process.argv[3] || 7, d === 1); console.log(`${t} hari ${d}: tahap ${S.best}, level ${S.level}, menara ${S.tower}, slot ${S.gearLv.senjata}/${S.slotLv[0]}, gerobak ${S.cart}, tenda ${S.tent}, tas ${S.bag.length}, bijih ${S.res.ore}, ronde ${med(rounds)}, skill ${Object.keys(S.skills).length}`); rounds.length = 0; }
 }

@@ -22,14 +22,14 @@ test('AFK: klaim memberi hasil, mengosongkan gerobak, dan tidak bisa diulang', (
   const S = G.create('warrior', T0), gold = S.res.gold; S.cart = 5; S.best = 10; const r = G.claim(S, T0 + 6 * H);
   assert.equal(S.res.gold, gold + r.got.gold); assert.ok(r.got.exp > 0 && r.got.ore > 0 && r.got.ess > 0); assert.equal(r.got.items.length, r.got.gear); assert.equal(S.afk.sec, 0); assert.equal(G.claim(S, T0 + 6 * H), null);
 });
-test('AFK: 15 summon per hari, klaim sekali atau sering', () => {
+test('AFK: 20 summon per hari, klaim sekali atau sering', () => {
   for (const every of [24, 8, 5 / 60]) {
     const S = G.create('mage', T0); let sum = 0; const days = 4, steps = Math.round(days * 24 / every);
     for (let i = 1; i <= steps; i++) { const { got } = G.claim(S, T0 + i * every * H); sum += (got.ticket || 0) + (got.gem || 0) / 100; } // tanpa permata naik level
-    const pulls = sum / days; assert.ok(pulls > 14.7 && pulls < 15 + 1e-9, `${every} jam: ${pulls}`);
+    const pulls = sum / days; assert.ok(pulls > 19.7 && pulls < 20 + 1e-9, `${every} jam: ${pulls}`);
   }
-  const S = G.create('mage', T0); G.accrue(S, T0 + 90 * H); near(S.afk.loot.gem, 1000); near(S.afk.loot.ticket, 5); near(S.afk.sec, 8 * 3600);
-  const L = G.create('mage', T0); delete L.afk.summon; const M = G.load(JSON.stringify(L), T0); G.accrue(M, T0 + 12 * H); near(M.afk.loot.gem, 500);
+  const S = G.create('mage', T0); G.accrue(S, T0 + 90 * H); near(S.afk.loot.gem, 1500); near(S.afk.loot.ticket, 5); near(S.afk.sec, 8 * 3600);
+  const L = G.create('mage', T0); delete L.afk.summon; const M = G.load(JSON.stringify(L), T0); G.accrue(M, T0 + 12 * H); near(M.afk.loot.gem, 750);
 });
 test('AFK: naik tingkat gerobak tidak mengubah hasil yang sudah terkumpul', () => {
   const S = G.create('warrior', T0); S.res.gold = S.res.wood = S.res.stone = 1e6; const r = G.rates(S).gold; assert.ok(G.build(S, 'cart', T0 + 2 * H)); near(S.afk.loot.gold, r * 2);
@@ -43,27 +43,27 @@ test('biaya tidak pernah membuat persediaan minus', () => {
   for (const k in S.res) assert.ok(S.res[k] >= 0, k);
 });
 test('kelas: hanya bisa naik di level yang cukup, dan skill di luar jalur dilepas', () => {
-  const S = G.create('warrior', T0); assert.equal(G.setClass(S, 'duelist'), false); assert.equal(G.setClass(S, 'archmage'), false); S.level = 18; assert.ok(G.setClass(S, 'duelist')); assert.ok(G.setClass(S, 'sage'));
-  for (const id of S.slots) if (id) assert.ok(G.pool(S).includes(id)); assert.ok(S.slots.some(Boolean));
+  const S = G.create('warrior', T0); const h = S.heroes[0]; assert.equal(G.setClass(S, h, 'duelist'), false); assert.equal(G.setClass(S, h, 'archmage'), false); S.level = 18; assert.ok(G.setClass(S, h, 'duelist')); assert.ok(G.setClass(S, h, 'sage'));
+  for (const id of h.slots) if (id) assert.ok(G.pool(h).includes(id)); assert.ok(h.slots.some(Boolean)); assert.equal(S.heroes[1].cls, 'mage');
 });
 test('panggilan ke-10 pasti skill tingkat tertinggi', () => {
-  const S = G.create('mage', T0); S.level = 42; G.setClass(S, 'sorcerer'); G.setClass(S, 'archmage'); S.res.ticket = 500; let gap = 0;
+  const S = G.create('mage', T0); S.level = 42; G.setClass(S, S.heroes[0], 'sorcerer'); G.setClass(S, S.heroes[0], 'archmage'); S.res.ticket = 500; let gap = 0;
   for (let i = 0; i < 500; i++) { const [o] = G.pull(S, 1); gap = D.CLASSES[D.SKILLS[o.id].cls].tier === 3 ? 0 : gap + 1; assert.ok(gap < 10); }
 });
 test('tas tidak melebihi batas dan pasang terbaik selalu menaikkan kekuatan', () => {
-  const S = G.create('warrior', T0); for (let i = 0; i < 200; i++) G.addGear(S, G.makeGear(S, 1 + i % 20, i % 6)); assert.ok(S.bag.length <= D.T.bag); const p = G.power(S); G.equipBest(S); assert.ok(G.power(S) > p); assert.equal(G.better(S), false);
+  const S = G.create('warrior', T0); for (let i = 0; i < 200; i++) G.addGear(S, G.makeGear(S, 1 + i % 20, i % 6)); assert.ok(S.bag.length <= D.T.bag); const h = S.heroes[0], p = G.power(S, h); G.equipBest(S, h); assert.ok(G.power(S, h) > p); assert.equal(G.better(S, h), false); const t = G.teamPower(S); G.teamBest(S); assert.ok(G.teamPower(S) > t); for (const x of S.heroes) assert.equal(G.better(S, x), false);
 });
-const duel = (over = {}, foe = {}) => { const S = G.create('warrior', T0), b = B.start(S, { type: 'stage', n: 1 }); B.step(b, 9); B.setRng(() => .5); Object.assign(b.hero.a, { atk: 100, crit: 0, acc: 0, block: 0, dodge: 0 }, over); const f = b.foes[0]; Object.assign(f, { hp: 1e9, max: 1e9, weak: null, res: null }); Object.assign(f.a, { atk: 1, def: 100, block: 0, dodge: 0 }, foe); b.foes = [f]; f.c = b.hero.c + 1; f.r = b.hero.r; b.skills = []; b.pet = null; return { S, b, f }; };
+const duel = (over = {}, foe = {}) => { const S = G.create('warrior', T0), b = B.start(S, { type: 'stage', n: 1 }); B.step(b, 9); B.setRng(() => .5); b.hero = b.team[0]; b.team.length = 1; for (const k in b.hero.a.aff) b.hero.a.aff[k] = 0; Object.assign(b.hero.a, { atk: 100, crit: 0, acc: 0, block: 0, dodge: 0 }, over); const f = b.foes[0]; Object.assign(f, { hp: 1e9, max: 1e9, weak: null, res: null }); f.a.resist = {}; Object.assign(f.a, { atk: 1, def: 100, block: 0, dodge: 0 }, foe); b.foes = [f]; f.c = b.hero.c + 1; f.r = b.hero.r; b.hero.skills = []; b.pet = null; return { S, b, f }; };
 const oneHit = (b, f) => { f.next = 1e9; b.ev.length = 0; B.step(b, 9); return b.ev.find(e => e.e === 'hit' && e.id === f.id); };
 test('setiap skill aktif keluar dan setiap skill pasif berjalan tanpa angka rusak', () => {
   for (const id in D.SKILLS) {
-    const k = D.SKILLS[id], S = G.create('warrior', T0); S.cls = k.cls; S.level = 80; S.best = 40; S.skills = { [id]: { star: 3, n: 0 } }; S.slots = [k.pas ? null : id, null, null, null]; S.pas = [k.pas ? id : null, null, null, null]; assert.ok(Number.isFinite(G.power(S)), id);
-    const b = B.start(S, { type: 'stage', n: 45 }); let used = k.pas; b.hero.hp *= .5; B.simulate(b, e => { used = used || (e.e === 'skill' && e.sk === id); if ('hp' in e) assert.ok(Number.isFinite(e.hp), id); if ('v' in e) assert.ok(Number.isFinite(e.v), id); }); assert.ok(used, id);
+    const k = D.SKILLS[id], S = G.create('warrior', T0); h = S.heroes[0]; h.cls = k.cls; S.level = 80; S.best = 40; S.skills = { [id]: { star: 3, n: 0 } }; for (const x of S.heroes) x.slots = [null, null, null, null]; h.slots = [k.pas ? null : id, null, null, null]; h.pas = [k.pas ? id : null, null, null, null]; assert.ok(Number.isFinite(G.power(S, h)), id);
+    const b = B.start(S, { type: 'stage', n: 45 }); let used = k.pas; for (const u of b.team) u.hp *= .5; B.simulate(b, e => { used = used || (e.e === 'skill' && e.sk === id); if ('hp' in e) assert.ok(Number.isFinite(e.hp), id); if ('v' in e) assert.ok(Number.isFinite(e.v), id); }); assert.ok(used, id);
   }
 });
 test('dmg: ATK dibanding DEF, elemen, block, dan kritikal', () => {
   let { b, f } = duel(); near(oneHit(b, f).v, 50);                                  // 100 x 100 / (100 + 100)
-  ({ b, f } = duel()); f.weak = 'fisik'; near(oneHit(b, f).v, 50 / .75);
+  ({ b, f } = duel()); f.weak = 'fisik'; f.a.resist = { fisik: -.25 }; near(oneHit(b, f).v, 50 / .75);
   ({ b, f } = duel({}, { block: 1 })); const e = oneHit(b, f); assert.ok(e.block); near(e.v, 25);
   ({ b, f } = duel({ acc: 1 }, { block: 1 })); assert.ok(!oneHit(b, f).block);      // akurasi menembus block
   ({ b, f } = duel({ crit: 1, critd: 2 }, { block: 1 })); const c = oneHit(b, f); assert.ok(c.crit && !c.block); near(c.v, 100); B.setRng(Math.random);
@@ -73,17 +73,51 @@ test('giliran: SPD empat kali lipat memberi giliran dua kali lebih sering', () =
   const n = id => b.ev.filter(e => e.e === 'turn' && e.id === id).length; near(n(0) / n(f.id), 2, .03); B.setRng(Math.random);
 });
 test('jeda skill dihitung dalam giliran tokoh', () => {
-  const { S, b } = duel({ hp: 1e9 }); b.max = 1e9; b.hero.hp = 1e9; b.skills = [{ id: 'tebas', slot: 0, def: D.SKILLS.tebas, mult: 1, cd: 0 }]; const seen = []; let turn = 0; b.ev.length = 0;
-  for (let i = 0; i < 60; i++) { B.step(b, 9); for (const e of b.ev) { if (e.e === 'turn' && !e.id) turn++; if (e.e === 'skill') seen.push(turn); } b.ev.length = 0; } assert.ok(seen.length > 5); for (let i = 1; i < seen.length; i++) assert.equal(seen[i] - seen[i - 1], 3); B.setRng(Math.random);
+  const { S, b } = duel({ hp: 1e9 }); b.max = 1e9; b.hero.hp = 1e9; b.hero.skills = [{ id: 'tebas', slot: 0, def: D.SKILLS.tebas, mult: 1, cd: 0 }]; const seen = []; let turn = 0; b.ev.length = 0;
+  for (let i = 0; i < 60; i++) { B.step(b, 9); for (const e of b.ev) { if (e.e === 'turn' && e.id === 0) turn++; if (e.e === 'skill') seen.push(turn); } b.ev.length = 0; } assert.ok(seen.length > 5); for (let i = 1; i < seen.length; i++) assert.equal(seen[i] - seen[i - 1], 3); B.setRng(Math.random);
 });
 test('petarung tidak pernah bertumpuk atau keluar petak', () => {
   for (const cls of ['warrior', 'mage']) for (const n of [3, 15, 30, 45]) { const S = G.create(cls, T0); S.level = 40; const b = B.start(S, { type: 'stage', n }); let i = 0;
-    while (b.phase !== 'won' && b.phase !== 'lost' && i++ < 2000) { B.step(b, 9); const used = new Set(); for (const u of [b.hero, ...b.foes]) for (let c = u.c; c < u.c + u.s; c++) for (let r = u.r; r < u.r + u.s; r++) { assert.ok(c >= 0 && r >= 0 && c < B.COLS && r < B.ROWS); if (b.phase === 'fight') { assert.ok(!used.has(c + ',' + r), 'bertumpuk'); used.add(c + ',' + r); } } } }
+    while (b.phase !== 'won' && b.phase !== 'lost' && i++ < 2000) { B.step(b, 9); const used = new Set(); for (const u of [...b.team.filter(h => h.hp > 0), ...b.foes]) for (let c = u.c; c < u.c + u.s; c++) for (let r = u.r; r < u.r + u.s; r++) { assert.ok(c >= 0 && r >= 0 && c < B.COLS && r < B.ROWS); if (b.phase === 'fight') { assert.ok(!used.has(c + ',' + r), 'bertumpuk'); used.add(c + ',' + r); } } } }
 });
-test('simpanan versi lama: slot kelima pindah ke pasif dan tidak ada kemajuan hilang', () => {
-  const O = G.create('mage', T0); O.level = 40; O.best = 33; O.stage = 33; O.skills = { apibola: { star: 4, n: 2 }, pakues: { star: 2, n: 0 }, percik: { star: 1, n: 0 }, embun: { star: 1, n: 0 } }; O.slots = ['apibola', 'pakues', 'percik', null, 'embun']; O.slotLv = [9, 8, 7, 6, 5]; delete O.pas; delete O.pasLv; delete O.opt.speed;
+// Simpanan satu tokoh (v 1) seperti yang ditulis versi 1.7 ke bawah.
+const single = () => { const S = G.create('mage', T0), h = S.heroes[1]; S.v = 1; Object.assign(S, { cls: 'mage', slots: ['apibola', null, null, null], pas: [null, null, null, null], gear: h.gear }); delete S.heroes; delete S.focus; delete S.hunt; return S; };
+test('simpanan versi pertama: slot kelima pindah ke pasif dan tidak ada kemajuan hilang', () => {
+  const O = single(); O.level = 40; O.best = 33; O.stage = 33; O.skills = { apibola: { star: 4, n: 2 }, pakues: { star: 2, n: 0 }, percik: { star: 1, n: 0 }, embun: { star: 1, n: 0 } }; O.slots = ['apibola', 'pakues', 'percik', null, 'embun']; O.slotLv = [9, 8, 7, 6, 5]; delete O.pas; delete O.pasLv; delete O.opt.speed;
   O.gear.senjata = { slot: 'senjata', r: 2, il: 5, q: 1, sub: [['aspd', .05], ['def', .02]] }; const S = G.load(JSON.stringify(O), T0);
-  assert.equal(S.best, 33); assert.deepEqual(S.skills, O.skills); assert.deepEqual(S.slotLv, [9, 8, 7, 6]); assert.equal(S.pasLv[0], 5); assert.deepEqual(S.gear.senjata.sub, [['spd', .05], ['def', .08]]); assert.ok(Number.isFinite(G.power(S))); const again = G.load(JSON.stringify(S), T0); assert.deepEqual(again.pasLv, S.pasLv); assert.deepEqual(again.gear, S.gear);
+  assert.equal(S.best, 33); for (const id in O.skills) assert.deepEqual(S.skills[id], O.skills[id]); assert.deepEqual(S.slotLv, [9, 8, 7, 6]); assert.equal(S.pasLv[0], 5); assert.deepEqual(S.heroes[0].gear.senjata.sub, [['spd', .05], ['def', .08]]); assert.ok(Number.isFinite(G.teamPower(S))); const again = G.load(JSON.stringify(S), T0); assert.deepEqual(again.pasLv, S.pasLv); assert.deepEqual(again.heroes, S.heroes);
+});
+test('simpanan satu tokoh menjadi tim: tokoh lama utuh, dua teman setingkat dengan bekal Rare', () => {
+  const O = single(); O.cls = 'archmage'; O.level = 50; O.best = 61; O.stage = 62; O.slots = ['apibola', null, null, null]; O.bag = [{ id: 900, slot: 'helm', il: 50, r: 3, sub: [['leech', .01]] }]; const t = O.res.ticket, S = G.load(JSON.stringify(O), T0), [a, b, c] = S.heroes;
+  assert.equal(S.v, 2); assert.equal(a.cls, 'archmage'); assert.deepEqual(a.gear, O.gear); assert.deepEqual(a.slots, O.slots); assert.equal(S.level, 50); assert.equal(S.best, 61); assert.equal(S.res.ticket, t + 30); assert.deepEqual(S.bag[0].sub, [['leech', .04]]); assert.equal(S.cls, undefined);
+  for (const h of [b, c]) { assert.equal(D.CLASSES[h.cls].tier, 3); assert.notEqual(h.cls, a.cls); assert.equal(Object.values(h.gear).filter(g => g.r === 2 && g.il === 61).length, 6); assert.ok(h.slots.some(Boolean)); } assert.notEqual(b.cls, c.cls); assert.deepEqual(S.heroes.map(h => h.pos).sort(), [0, 1, 2]);
+  const ids = [...S.bag, ...S.heroes.flatMap(h => Object.values(h.gear))].map(g => g.id); assert.equal(new Set(ids).size, ids.length); assert.equal(G.load(JSON.stringify(S), T0).res.ticket, t + 30);
+});
+test('satu barang hanya dipakai satu tokoh, dan barang terkunci tidak dilebur', () => {
+  const S = G.create('warrior', T0); S.bag = []; for (let i = 0; i < 40; i++) S.bag.push(G.makeGear(S, 5 + i % 9, i % 5)); const all = () => [...S.bag, ...S.heroes.flatMap(h => Object.values(h.gear))].map(g => g.id).sort((a, b) => a - b), before = all();
+  const [a, b] = S.heroes, g = S.bag.find(x => x.slot === 'senjata'); assert.ok(G.equip(S, a, g.id)); assert.equal(G.equip(S, b, g.id), false); assert.equal(G.wearer(S, g.id), a); G.swapGear(a, b, 'senjata'); assert.equal(G.wearer(S, g.id), b); G.swapGear(a, b, 'helm'); G.teamBest(S); assert.ok(G.unequip(S, a, 'senjata')); assert.deepEqual(all(), before);
+  for (const x of S.bag) x.lock = 1; const n = S.bag.length; assert.equal(G.meltAll(S), 0); assert.equal(G.melt(S, S.bag[0].id), 0); assert.equal(S.bag.length, n);
+});
+test('skill dipakai bersama: dua tokoh boleh memasang skill yang sama dengan jeda masing-masing', () => {
+  const S = G.create(['mage', 'mage', 'mage'], T0); for (const h of S.heroes) assert.equal(h.slots[0], 'apibola'); const b = B.start(S, { type: 'stage', n: 1 }); b.team[0].skills[0].cd = 2; assert.equal(b.team[1].skills[0].cd, 0); assert.equal(G.equipSkill(S, S.heroes[0], 0, 'tebas'), false);
+});
+// Tim bertahan melawan satu musuh kuat, untuk memeriksa efek ke sekutu.
+const squad = (skill, pas) => { const S = G.create(['warrior', 'mage', 'mage'], T0); S.level = 60; const b = B.start(S, { type: 'stage', n: 1 }); B.step(b, 9); B.setRng(() => .5); for (const u of b.team) { u.skills = []; u.next = 1e6; u.a.dodge = u.a.block = u.a.crit = 0; } const h = b.team[0]; if (skill) h.skills = [{ id: skill, slot: 0, def: D.SKILLS[skill], mult: 1, cd: 0 }]; if (pas) Object.assign(h.a.trig, D.SKILLS[pas].trig); b.foes.length = 1; const f = b.foes[0]; f.hp = f.max = 1e12; f.next = 1e6; f.a.atk = 50; b.pet = null; return { b, h, f, ally: b.team[1], go: u => { u.next = b.now; b.ev.length = 0; B.step(b, 9); return b.ev; } }; };
+test('efek tim: sembuh, perisai, buff sekutu, Taunt, dan Vigil', () => {
+  let { b, h, f, ally, go } = squad('cahaya'); for (const u of b.team) u.hp = u.a.hp * .5; go(h); for (const u of b.team) assert.ok(u.hp > u.a.hp * .5);
+  ({ b, h, ally, go } = squad('embun')); ally.hp = 1; go(h); near(ally.hp, 1 + Math.min(ally.a.hp - 1, h.a.hp * .22), 1e-3); assert.equal(b.team[2].hp, b.team[2].a.hp);
+  ({ b, h, ally, go } = squad('berkat')); ally.hp *= .3; go(h); assert.ok(h.shield > 0 && ally.shield > 0 && !b.team[2].shield);
+  ({ b, h, ally, go } = squad('titah')); go(h); assert.equal(ally.st.atk.v, .2); assert.equal(h.st.atk.v, .35);
+  ({ b, h, f, ally, go } = squad('dinding')); h.hp *= .5; f.c = h.c; f.r = h.r - 1; go(h); assert.equal(f.st.tantang.by, 0); ally.c = f.c + 1; ally.r = f.r; assert.equal(go(f).find(e => e.e === 'attack').to, 0);
+  ({ b, h, f, ally, go } = squad('benteng')); go(h); assert.equal(ally.st.vigil.by, 0); h.shield = 0; f.c = ally.c; f.r = ally.r - 1; const e = go(f), x = e.find(o => o.e === 'hit' && o.kind === 'vigil'), y = e.find(o => o.e === 'hit' && o.kind === 'foe'); assert.equal(x.id, 0); assert.equal(y.id, 1); near(x.v, y.v, 1e-6); B.setRng(Math.random);
+});
+test('aura tidak bertumpuk, dan Root of Life membangkitkan sekutu pertama satu kali', () => {
+  const hit = n => { const { b, f, ally, go } = squad(null); for (let i = 0; i < n; i++) b.team[i * 2].a.trig.oath = .08; f.c = ally.c; f.r = ally.r - 1; return go(f).find(o => o.e === 'hit').v; }; near(hit(1) / hit(0), .92, 1e-6); near(hit(2), hit(1), 1e-6);
+  const { b, f, ally, go } = squad(null, 'akar'); f.c = ally.c; f.r = ally.r - 1; ally.hp = 1; let e = go(f); assert.ok(e.some(o => o.e === 'revive' && o.id === 1)); near(ally.hp, ally.a.hp * .3); ally.hp = 1; e = go(f); assert.ok(e.some(o => o.e === 'down' && o.id === 1)); assert.ok(ally.dead); assert.equal(b.phase, 'fight'); B.setRng(Math.random);
+});
+test('Resilience: bos menahan Stun sampai baliknya habis, musuh biasa makin sulit dikunci', () => {
+  let { b, h, f, go } = squad('hantam'); f.boss = 1; f.resil = 100; f.c = h.c; f.r = h.r - 1; B.setRng(() => .1); go(h); assert.equal(f.resil, 50); assert.ok(!B.has(f, 'pingsan')); h.skills[0].cd = 0; const e = go(h); assert.ok(e.some(o => o.e === 'resil' && o.v === 0)); assert.ok(B.has(f, 'goyah')); h.skills[0].cd = 0; f.c = h.c; f.r = h.r - 1; go(h); assert.ok(B.has(f, 'pingsan'));
+  ({ b, h, f, go } = squad('hantam')); f.hard = 9; f.c = h.c; f.r = h.r - 1; B.setRng(() => .1); go(h); assert.ok(!B.has(f, 'pingsan')); B.setRng(Math.random);
 });
 test('semua tahap, ujian, dan lantai menara bisa dimulai dan pasti berakhir', () => {
   const S = G.create('mage', T0); S.level = 30; const modes = []; for (let n = 1; n <= 260; n += 7) modes.push({ type: 'stage', n }, { type: 'stage', n: Math.ceil(n / 15) * 15 }); for (const key in D.TRIALS) modes.push({ type: 'trial', key, lv: 3 }); for (let f = 1; f < 12; f++) modes.push({ type: 'tower', f });
@@ -103,6 +137,6 @@ test('setiap skill aktif punya letak VFX', () => {
 });
 test('arena tegak: jalur skill dan dorongan mengikuti arah sasaran', () => {
   const { b, f } = duel({ hp: 1e9, move: 0 }), h = b.hero; h.hp = 1e9; h.c = 3; h.r = 6; f.c = 3; f.r = 5; f.next = 1e9; f.a.move = 0;
-  const other = (id, c, r) => ({ ...f, a: { ...f.a }, st: {}, id, c, r }), jalur = other(90, 3, 2), samping = other(91, 5, 6); b.foes = [f, jalur, samping]; b.skills = [{ id: 'tombak', slot: 0, def: { ...D.SKILLS.tombak, area: 'baris', dmg: 1, knock: 1, hits: 0 }, mult: 1, cd: 0 }];
+  const other = (id, c, r) => ({ ...f, a: { ...f.a }, st: {}, id, c, r }), jalur = other(90, 3, 2), samping = other(91, 5, 6); b.foes = [f, jalur, samping]; b.hero.skills = [{ id: 'tombak', slot: 0, def: { ...D.SKILLS.tombak, area: 'baris', dmg: 1, knock: 1, hits: 0 }, mult: 1, cd: 0 }];
   b.ev.length = 0; B.step(b, 9); const e = b.ev.find(x => x.e === 'skill'); assert.deepEqual(e.to.sort(), [f.id, 90]); assert.deepEqual([f.c, f.r], [3, 4]); assert.deepEqual([jalur.c, jalur.r], [3, 1]); assert.equal(samping.c, 5); B.setRng(Math.random);
 });
