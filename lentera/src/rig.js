@@ -89,13 +89,23 @@ const Rig = (() => {
       atas: [{ j: 1, v: 1, l: 6, y: 4, aN: 56, eN: 128, W: -4, aF: -50, eF: -80, ...KUDA }, { j: 1, v: 1, l: 12, h: 2, y: -14, aN: 126, eN: 170, W: -3, aF: -24, eF: -14, tN: 24, kN: 44, tF: -8, kF: -2 }],
       bawah: [{ j: 1, l: -6, h: -4, y: -4, aN: 110, eN: 150, W: 180, aF: -60, eF: -100, tN: 14, kN: 18, tF: -16, kF: -2 }, { j: 1, l: 8, h: 6, y: 10, aN: -16, eN: -20, W: 180, aF: 60, eF: 80, ...KUDA }],
     },
+    // Hanya atas dan bawah; ke samping memakai gerakan skillnya sendiri.
+    tembak: {
+      atas: [{ j: 1, v: 1, l: -6, y: 2, aN: 64, eN: 104, W: -44, aF: -50, eF: -80, ...KUDA }, { j: 1, v: 1, l: 10, h: 2, y: -6, aN: 122, eN: 168, W: 0, aF: -34, eF: -30, tN: 18, kN: 28, tF: -14, kF: -4 }],
+      bawah: [{ j: 1, l: -10, h: -4, y: -2, aN: 116, eN: 156, W: -16, aF: -60, eF: -100, tN: 14, kN: 18, tF: -16, kF: -2 }, { j: 1, l: 10, h: 6, y: 5, aN: -34, eN: -50, W: 150, aF: 34, eF: 20, ...KUDA, lewat: { aN: 326, eN: 310 } }],
+    },
+    berat: {
+      atas: [{ j: 1, v: 1, l: -22, h: 4, y: 3, aN: 104, eN: 128, W: -80, aF: -90, eF: -104, tN: 24, kN: 8, tF: -34, kF: 4 }, { j: 1, v: 1, l: 18, h: -2, y: -12, aN: 206, eN: 232, W: 64, aF: -20, eF: -30, tN: 26, kN: 42, tF: -20, kF: -4 }],
+      bawah: [{ j: 1, l: -24, h: 6, y: -6, aN: 124, eN: 160, W: -46, aF: -94, eF: -106, tN: 4, kN: 34, tF: -32, kF: -8 }, { j: 1, l: 16, h: 6, y: 10, aN: -20, eN: -28, W: 170, aF: 44, eF: 30, tN: 42, kN: -6, tF: -42, kF: 8, lewat: { aN: 340, eN: 332 } }],
+    },
   };
   // Satu pukulan yang jatuh di detik hit, ditahan sampai tahanan, selesai di d. Yang membelakangi layar berbalik dulu dan kembali di akhir.
   const pukul = ([siap, kena], d, hit = T, tahanan = hit + .2) => { const b = siap.v ? [[.03, { v: 1 }]] : [], e = siap.v ? [[d - .03, { v: 1 }]] : []; return clip(d, ...b, [hit * .5, siap], [hit * .8, { ...siap, l: siap.l * 1.1 }], [hit, { ...kena, ...kena.lewat }], [hit + 1e-4, kena], [tahanan, { ...kena, l: kena.l * .9 }], ...e); };
   // Tusukan beruntun: n kali, bergantian antara tusukan penuh dan setengah tarikan.
-  const beruntun = ([siap, kena], d, n = 7) => { const v = siap.v ? { v: 1 } : null, tarik = { ...kena }; for (const k of ['l', 'x', 'y', 'aN', 'eN', 'aF', 'eF']) tarik[k] = (kena[k] || 0) * .55 + (siap[k] || 0) * .45; return clip(d, ...(v ? [[.03, v]] : []), [.17, siap], [.27, siap], ...flurry(n, .3, .055, kena, tarik), ...(v ? [[d - .03, v]] : [])); };
+  const beruntun = ([siap, kena], d, n = 7, ayun = 0) => { const v = siap.v ? { v: 1 } : null, tarik = { ...kena }; for (const k of ['l', 'x', 'y', 'aN', 'eN', 'aF', 'eF']) tarik[k] = (kena[k] || 0) * .55 + (siap[k] || 0) * .45; if (ayun) tarik.W = (kena.W + siap.W + (kena.lewat && kena.lewat.W ? 360 : 0)) / 2; return clip(d, ...(v ? [[.03, v]] : []), [.17, siap], [.27, siap], ...flurry(n, .3, .055, kena, tarik), ...(v ? [[d - .03, v]] : [])); };
   // Nama gerakan untuk arah sasaran di layar (dx, dy). Kiri dan kanan memakai nama biasa; gerakan tanpa versi atas atau bawah tetap memakai nama biasa.
   const arah = (name, dx, dy) => { const n = name + (Math.abs(dy) > Math.abs(dx) ? dy < 0 ? '.atas' : '.bawah' : ''); return CLIPS[n] ? n : name; };
+  const loncat = ([siap, kena], y) => [{ ...siap, y: siap.y - y }, kena]; // aba-aba di udara
   const CLIPS = {
     angkat: clip(.95, [.12, naik], [.3, D.angkat], [.72, { ...D.angkat, h: -13, W: 2 }]),
     rendah: clip(.8, ...aba(D.rendah), ...tahan(D.sapu, .54)),
@@ -183,6 +193,26 @@ const Rig = (() => {
     lingkar: clip(.95, [.12, naik], [.3, D.angkat], [.72, { ...D.angkat, h: -13, W: 2 }]),
     hukuman: clip(1.05, ...aba(D.berat, { y: -16 }), ...tahan(D.hantam, .76)),
     musim: clip(1.1, [.12, naik], [.3, D.angkat], [.8, { ...D.angkat, h: -13, W: 2 }]),
+    'tembakBiasa.atas': pukul(ARAH.tembak.atas, .5, .2, .32),
+    'tembakBiasa.bawah': pukul(ARAH.tembak.bawah, .5, .2, .32),
+    'apibola.atas': pukul(ARAH.tembak.atas, .72),
+    'apibola.bawah': pukul(ARAH.tembak.bawah, .72),
+    'rantai.atas': pukul(ARAH.tembak.atas, .85, T, .62),
+    'rantai.bawah': pukul(ARAH.tembak.bawah, .85, T, .62),
+    'tpetir.atas': pukul(ARAH.tembak.atas, .8),
+    'tpetir.bawah': pukul(ARAH.tembak.bawah, .8),
+    'darah.atas': pukul(ARAH.berat.atas, .85, T, .6),
+    'darah.bawah': pukul(ARAH.berat.bawah, .85, T, .6),
+    'seribu.atas': beruntun(ARAH.tebas.atas, 1.05, 11, 1),
+    'seribu.bawah': beruntun(ARAH.tebas.bawah, 1.05, 11, 1),
+    'bulan.atas': pukul(loncat(ARAH.berat.atas, 15), .88, T, .62),
+    'bulan.bawah': pukul(loncat(ARAH.berat.bawah, 15), .88, T, .62),
+    'gempa.atas': pukul(loncat(ARAH.berat.atas, 20), .95, T, .7),
+    'gempa.bawah': pukul(loncat(ARAH.berat.bawah, 20), .95, T, .7),
+    'palu.atas': pukul(loncat(ARAH.berat.atas, 12), .95, T, .68),
+    'palu.bawah': pukul(loncat(ARAH.berat.bawah, 12), .95, T, .68),
+    'hukuman.atas': pukul(loncat(ARAH.berat.atas, 16), 1.05, T, .76),
+    'hukuman.bawah': pukul(loncat(ARAH.berat.bawah, 16), 1.05, T, .76),
   }, kartun = () => Object.assign(CLIPS, KARTUN);
   const SUDUT = ['aN', 'eN', 'W', 'aF', 'eF', 'tN', 'kN', 'tF', 'kF'], KEYS = [...'awlhfboxyqsvj', ...SUDUT], zero = () => Object.fromEntries(KEYS.map(k => [k, 0]));
   function pose(name, t) {
