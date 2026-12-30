@@ -1,4 +1,4 @@
-// Pertarungan otomatis bergiliran di atas petak 8 x 4, mengikuti alur Sword x Staff:
+// Pertarungan otomatis bergiliran di atas petak 8 x 10 yang tegak (tokoh di bawah, musuh dari atas dan samping), mengikuti alur Sword x Staff:
 // - Jeda giliran = 1000 / akar(SPD), jadi SPD empat kali lipat memberi giliran dua kali lebih sering.
 // - Satu ronde = jumlah aksi sebanyak peserta (tokoh dan musuh). Peliharaan dan panggilan tidak dihitung.
 // - Jeda skill dan lama status dihitung dari giliran pemiliknya sendiri.
@@ -7,7 +7,7 @@ const Battle = (() => {
   const D = typeof Data !== 'undefined' ? Data : require('./data.js');
   const G = typeof Game !== 'undefined' ? Game : require('./game.js');
   const { T, FOES, REGIONS, SKILLS, PETS, CLASSES, STATUS } = D;
-  const COLS = 8, ROWS = 4, WALK = .9, DOT_TURNS = 3;
+  const COLS = 8, ROWS = 10, HOME = [3, 8], WALK = .9, DOT_TURNS = 3;
   let rng = Math.random;
   const regionOf = n => REGIONS[Math.floor((n - 1) / D.PER_REGION) % REGIONS.length], pick = a => a[Math.floor(rng() * a.length)];
 
@@ -15,8 +15,8 @@ const Battle = (() => {
   function wavesOf(mode) {
     const n = mode.type === 'stage' ? mode.n : mode.type === 'trial' ? G.trialStage(mode.lv) : G.towerStage(mode.f), reg = regionOf(n), waves = [];
     if (mode.type === 'stage') {
-      const count = Math.min(4, 2 + Math.floor((n + 4) / 8));
-      for (let w = 0; w < 3; w++) waves.push(Array.from({ length: count }, (_, i) => ({ k: reg.foes[(n + w * 2 + i) % (n < 3 ? 1 : 3)] })));
+      const base = Math.min(4, 2 + Math.floor((n + 4) / 8)), count = n < 4 ? base : Math.min(7, Math.round(base * 1.75)), part = base / count; // part: musuh lebih banyak, kekuatan dan hadiah satu gelombang tetap
+      for (let w = 0; w < 3; w++) waves.push(Array.from({ length: count }, (_, i) => ({ part, k: reg.foes[(n + w * 2 + i) % (n < 3 ? 1 : 3)] })));
       if (n % D.PER_REGION === 0) waves[2] = [{ k: reg.boss, boss: 2 }]; else if (n % 5 === 0) waves[2] = [{ k: reg.foes[n % 3], boss: 1 }, { k: reg.foes[0] }, { k: reg.foes[1] }];
     } else if (mode.type === 'trial') { const k = D.TRIALS[mode.key].foe; waves.push([0, 1, 2, 3].map(() => ({ k })), [{ k, boss: 2 }]); }
     else waves.push([0, 1, 2, 3].map(i => ({ k: reg.foes[i % 3] })), mode.f % 5 === 0 ? [{ k: reg.boss, boss: 2 }] : [{ k: reg.foes[mode.f % 3], boss: 1 }, { k: reg.foes[0] }]);
@@ -25,7 +25,7 @@ const Battle = (() => {
   function start(S, mode) {
     const { n, reg, waves } = wavesOf(mode), st = G.stats(S);
     const B = { mode, n, cls: S.cls, region: reg, waves, wave: -1, phase: 'walk', wait: WALK, now: 0, round: 1, acts: 0, max: mode.type === 'stage' ? T.stageRounds : T.trialRounds, foes: [], ev: [], uid: 1, summon: null, kills: 0, mark: null, pet: null,
-      hero: { id: 0, c: 1, r: 1, s: 1, hp: st.hp, shield: 0, shieldT: 0, st: {}, next: 0, a: st, dead: false, turns: 0 }, skills: [] };
+      hero: { id: 0, c: HOME[0], r: HOME[1], s: 1, hp: st.hp, shield: 0, shieldT: 0, st: {}, next: 0, a: st, dead: false, turns: 0 }, skills: [] };
     setSkills(S, B); return B;
   }
   function setSkills(S, B) {
@@ -66,7 +66,7 @@ const Battle = (() => {
     u.hp -= v; const h = B.hero;
     if (u === h && u.hp <= 0 && h.a.trig.revive && !B.revived) { B.revived = true; u.hp = h.a.hp * Math.min(.8, h.a.trig.revive); B.ev.push({ e: 'revive', id: 0, hp: u.hp, at: B.t0 + .3 }); }
     B.ev.push({ e: 'hit', id: u.id, v: v || o.shielded || 0, hp: Math.max(0, u.hp), sh: u.shield || 0, at: B.t0 + .12, ...o });
-    if (u.hp <= 0 && u !== h) { B.kills++; B.ev.push({ e: 'kill', id: u.id, k: u.k, boss: u.boss, at: B.t0 + .14 + (o.late || 0) }); if (h.a.trig.reap) heal(B, h.a.trig.reap); }
+    if (u.hp <= 0 && u !== h) { B.kills++; B.ev.push({ e: 'kill', id: u.id, k: u.k, boss: u.boss, part: u.part, at: B.t0 + .14 + (o.late || 0) }); if (h.a.trig.reap) heal(B, h.a.trig.reap); }
   }
   function heal(B, p) { const h = B.hero, v = Math.min(h.a.hp - h.hp, h.a.hp * p); if (v <= 0) return; h.hp += v; B.ev.push({ e: 'heal', id: 0, v, hp: h.hp, at: B.t0 + .15 }); }
   const elem = (a, t, el) => { const af = a.a.aff, k = !af ? 0 : (el === 'fisik' ? Object.values(af).reduce((x, y) => x + y, 0) / 5 : af[el]) + a.a.mast; return (1 + k) / (1 + (t.weak === el ? -.25 : t.res === el ? .35 : 0)); };
@@ -85,17 +85,21 @@ const Battle = (() => {
     return v;
   }
   function push(B, t, dir, n, by) { // terdorong; menabrak sesuatu memberi dmg 10% HP maksimal, dibatasi 60% ATK penyerang
-    if (t.hp <= 0 || t.boss === 2) return; let c = t.c, bump = false; for (let i = 0; i < n; i++) { if (free(B, t, c + dir, t.r)) c += dir; else { bump = true; break; } }
-    if (c !== t.c) { t.c = c; B.ev.push({ e: 'move', id: t.id, c, r: t.r, at: B.t0 + .16, d: .14 }); } if (bump) hurt(B, t, Math.min((t.max || t.a.hp) * .1, atkOf(B, by) * .6), { el: 'fisik', kind: 'bump', from: by.id, late: .16, at: B.t0 + .28 });
+    if (t.hp <= 0 || t.boss === 2) return; let c = t.c, r = t.r, bump = false; for (let i = 0; i < n; i++) { if (free(B, t, c + dir[0], r + dir[1])) { c += dir[0]; r += dir[1]; } else { bump = true; break; } }
+    if (c !== t.c || r !== t.r) { t.c = c; t.r = r; B.ev.push({ e: 'move', id: t.id, c, r, at: B.t0 + .16, d: .14 }); } if (bump) hurt(B, t, Math.min((t.max || t.a.hp) * .1, atkOf(B, by) * .6), { el: 'fisik', kind: 'bump', from: by.id, late: .16, at: B.t0 + .28 });
   }
 
   // ---- Giliran tokoh
-  const splash = (B, area, t, h) => area === 'semua' ? alive(B) : area === 'dekat' ? alive(B).filter(f => f === t || (Math.abs(f.c - t.c) <= 1 + (t.s - 1) && Math.abs(f.r - t.r) <= 1 + (t.s - 1))) : area === 'baris' ? alive(B).filter(f => f === t || (f.r <= h.r && h.r < f.r + f.s && Math.sign(f.c - h.c) === Math.sign(t.c - h.c))) : [t];
+  const splash = (B, area, t, h) => area === 'semua' ? alive(B) : area === 'dekat' ? alive(B).filter(f => f === t || (Math.abs(f.c - t.c) <= 1 + (t.s - 1) && Math.abs(f.r - t.r) <= 1 + (t.s - 1))) : area === 'baris' ? alive(B).filter(f => f === t || inLine(h, t, f)) : [t];
+  // Arah utama dari a ke b: mendatar atau tegak. 'baris' mengenai semua musuh searah sasaran di jalur tokoh.
+  const toward = (a, b) => { const x = b.c + (b.s - 1) / 2 - a.c - ((a.s || 1) - 1) / 2, y = b.r + (b.s - 1) / 2 - a.r - ((a.s || 1) - 1) / 2; return Math.abs(x) >= Math.abs(y) ? [Math.sign(x) || 1, 0] : [0, Math.sign(y)]; };
+  const inLine = (h, t, f) => { const [x, y] = toward(h, t); return x ? f.r <= h.r && h.r < f.r + f.s && Math.sign(f.c - h.c) === x : f.c <= h.c && h.c < f.c + f.s && Math.sign(f.r - h.r) === y; };
+  const level = (p, f) => p.r >= f.r && p.r < f.r + f.s; // sejajar mendatar, posisi pukul yang paling enak dilihat
   // Pilih petak dan sasaran terbaik: kena paling banyak, hindari petak yang diincar bos, penyihir menjaga jarak.
   function plan(B, cells, area) {
     const h = B.hero, far = h.a.range > 1, foes = alive(B), range = area === 'semua' ? 99 : h.a.range; let best = null;
     for (const p of cells) { const near = Math.min(...foes.map(f => dist(h, f, p.c, p.r))), risk = marked(B, p.c, p.r) ? 25 : 0;
-      for (const f of foes) if (dist(h, f, p.c, p.r) <= range) { const hits = splash(B, area, f, { c: p.c, r: p.r }).length, s = hits * 10 - risk - p.d * .4 + (far ? Math.min(near, 4) * 1.5 : 0) + (1 - f.hp / f.max) * 3 - f.hp / f.max * .5; if (!best || s > best.s) best = { s, p, f }; } }
+      for (const f of foes) if (dist(h, f, p.c, p.r) <= range) { const hits = splash(B, area, f, { c: p.c, r: p.r }).length, s = hits * 10 - risk - p.d * .4 + (far ? Math.min(near, 4) * 1.5 : level(p, f) ? .9 : 0) + (1 - f.hp / f.max) * 3 - f.hp / f.max * .5; if (!best || s > best.s) best = { s, p, f }; } }
     return best;
   }
   const wanted = (B, d) => { const h = B.hero, low = h.hp / h.a.hp; if (d.dmg || d.dot || d.summon) return !d.summon || !B.summon; if (d.buff) return true; return d.heal ? low < .7 : h.shield <= 0 && low < .95; };
@@ -123,7 +127,7 @@ const Battle = (() => {
     if (d.dmg && d.hits) for (let i = 0; i < d.hits; i++) { const near = list[0] && list[0].hp > 0 && i % 2 === 0 ? list[0] : pick(alive(B).filter(x => dist(h, x) <= h.a.range + 2).concat(alive(B).length ? [] : [])); if (near) strike(B, h, near, d.dmg * m, d.el, { kind: 'skill', late: i * .05 }); }
     else if (d.dmg) for (const x of list) strike(B, h, x, d.dmg * m, d.el, { kind: 'skill' });
     for (const x of list) if (x.hp > 0) {
-      if (d.dot) dot(B, x, d.dot[0], d.dot[1] * m, d.el); if (d.cold) inflict(B, x, 'dingin', 3, d.cold); if (d.knock) push(B, x, x.c >= h.c ? 1 : -1, d.knock, h);
+      if (d.dot) dot(B, x, d.dot[0], d.dot[1] * m, d.el); if (d.cold) inflict(B, x, 'dingin', 3, d.cold); if (d.knock) push(B, x, toward(h, x), d.knock, h);
       if (d.st) { let p = d.st[1]; if (d.st[0] === 'beku' && has(x, 'basah')) p += .3; if (x.boss === 2 && (d.st[0] === 'beku' || d.st[0] === 'pingsan')) p *= .4; if (rng() < p) inflict(B, x, d.st[0], d.st[2]); }
     }
     if (d.summon) B.summon = { id: s.id, t: d.time, mult: d.summon * m * (1 + h.a.skill + (h.a.trig.bond || 0)), el: d.el, col: d.col };
@@ -143,20 +147,20 @@ const Battle = (() => {
       const cells = B.mark.cells; B.mark = null; B.ev.push({ e: 'slam', id: u.id, cells, at: B.t0 }); if (cells.some(m => m[0] === h.c && m[1] === h.r)) { strike(B, u, h, 2.4, 'fisik', { kind: 'slam', sure: true }); if (u.f.st) inflict(B, h, u.f.st[0], u.f.st[2], dotOf(B, u, u.f.st[0])); } return;
     }
     if (u.boss === 2 && ++u.count % 3 === 0) { const cells = []; for (let c = h.c - 1; c <= h.c + 1; c++) for (let r = h.r - 1; r <= h.r + 1; r++) if (c >= 0 && r >= 0 && c < COLS && r < ROWS && (rng() < .8 || (c === h.c && r === h.r))) cells.push([c, r]); B.mark = { by: u.id, cells }; B.ev.push({ e: 'aim', id: u.id, at: B.t0 }); return; }
-    const cells = reach(B, u, u.a.move), ok = cells.filter(p => dist(u, h, p.c, p.r) <= u.a.range), p = ok.length ? ok.sort((a, b) => (u.a.range > 1 ? dist(u, h, b.c, b.r) - dist(u, h, a.c, a.r) : 0) || a.d - b.d)[0] : cells.sort((a, b) => dist(u, h, a.c, a.r) - dist(u, h, b.c, b.r) || a.d - b.d)[0];
+    const cells = reach(B, u, u.a.move), ok = cells.filter(p => dist(u, h, p.c, p.r) <= u.a.range), p = ok.length ? ok.sort((a, b) => (u.a.range > 1 ? dist(u, h, b.c, b.r) - dist(u, h, a.c, a.r) : 0) || a.d - b.d + (level(h, { r: b.r, s: u.s }) - level(h, { r: a.r, s: u.s })) * 1.5)[0] : cells.sort((a, b) => dist(u, h, a.c, a.r) - dist(u, h, b.c, b.r) || a.d - b.d)[0];
     go(B, u, p); if (!ok.length) return;
     B.ev.push({ e: 'attack', id: u.id, to: 0, el: 'fisik', far: u.a.range > 1, at: B.t0 }); const v = strike(B, u, h, 1, 'fisik', { kind: 'foe' });
-    if (v && h.hp > 0) { const s = u.f.st; if (s && rng() < s[1]) inflict(B, h, s[0], s[2], dotOf(B, u, s[0])); if (u.f.knock && rng() < u.f.knock) push(B, h, h.c < u.c ? -1 : 1, 1, u); }
+    if (v && h.hp > 0) { const s = u.f.st; if (s && rng() < s[1]) inflict(B, h, s[0], s[2], dotOf(B, u, s[0])); if (u.f.knock && rng() < u.f.knock) push(B, h, toward(u, h), 1, u); }
   }
   const dotOf = (B, u, k) => k === 'bakar' || k === 'racun' ? atkOf(B, u) ** 2 / (atkOf(B, u) + defOf(B.hero)) * .25 : 0;
 
   // ---- Alur
   function spawn(B) {
-    const spots = [[5, 1], [6, 2], [5, 3], [6, 0], [7, 1], [7, 3]];
+    const spots = [[3, 3], [5, 3], [1, 4], [6, 5], [4, 1], [2, 1], [1, 6], [6, 2]];
     B.foes = B.waves[B.wave].map((w, i) => {
-      const f = FOES[w.k], s = w.boss === 2 ? 2 : 1, base = T.foeHp * Math.pow(T.foeHpGrow, B.n - 1), hp = base * f.hp * (w.boss === 2 ? T.boss : w.boss ? T.mini : 1), at = s === 2 ? [5, 1] : spots[i];
-      return { id: B.uid++, k: w.k, f, boss: w.boss || 0, c: at[0], r: at[1], s, hp, max: hp, weak: f.weak, res: f.res, st: {}, shield: 0, count: 0, tough: 0,
-        a: { atk: T.foeDmg * Math.pow(T.foeDmgGrow, B.n - 1) * f.atk * (w.boss === 2 ? 1.5 : w.boss ? 1.25 : 1), def: base * f.def * T.foeDef, spd: f.spd * (w.boss === 2 ? 1.25 : 1), crit: .05, critd: 1.5, critres: w.boss ? .05 : 0, block: f.block || 0, acc: Math.min(.25, B.n * .002), dodge: f.dodge || 0, range: f.range || 1, move: f.move }, next: 0 };
+      const f = FOES[w.k], s = w.boss === 2 ? 3 : 1, part = w.part || 1, base = T.foeHp * Math.pow(T.foeHpGrow, B.n - 1), hp = base * f.hp * (w.boss === 2 ? T.boss : w.boss ? T.mini : part), at = s === 3 ? [3, 2] : spots[i];
+      return { id: B.uid++, k: w.k, f, boss: w.boss || 0, part, c: at[0], r: at[1], s, hp, max: hp, weak: f.weak, res: f.res, st: {}, shield: 0, count: 0, tough: 0,
+        a: { atk: T.foeDmg * Math.pow(T.foeDmgGrow, B.n - 1) * f.atk * (w.boss === 2 ? 1.5 : w.boss ? 1.25 : part), def: base * f.def * T.foeDef, spd: f.spd * (w.boss === 2 ? 1.25 : 1), crit: .05, critd: 1.5, critres: w.boss ? .05 : 0, block: f.block || 0, acc: Math.min(.25, B.n * .002), dodge: f.dodge || 0, range: f.range || 1, move: f.move }, next: 0 };
     });
     for (const u of B.foes) { u.next = B.now + delay(u) * (.7 + rng() * .4); B.ev.push({ e: 'spawn', u, at: 0 }); }
     const h = B.hero; h.next = B.now + delay(h) * .5; if (h.a.trig.ward) { h.shield = Math.max(h.shield, h.a.hp * h.a.trig.ward); h.shieldT = 4; B.ev.push({ e: 'sync', id: 0, hp: h.hp, sh: h.shield, at: 0 }); }
@@ -175,7 +179,7 @@ const Battle = (() => {
     u.next = B.now + delay(u); if (++B.acts >= units(B).length) { B.acts = 0; B.round++; }
     B.foes = alive(B); if (B.mark && !B.foes.some(f => f.id === B.mark.by)) B.mark = null; B.wait = B.t0 + (u === h ? .42 : .34) + B.slow;
     if (h.hp <= 0) { h.hp = 0; h.dead = true; B.phase = 'lost'; B.ev.push({ e: 'lost', at: B.t0 + .2 }); }
-    else if (!B.foes.length) { if (B.wave >= B.waves.length - 1) { B.phase = 'won'; B.ev.push({ e: 'won', at: B.t0 }); } else { B.phase = 'walk'; B.wait = B.t0 + WALK + .3; B.mark = null; heal(B, .12); h.c = 1; h.r = 1; B.ev.push({ e: 'move', id: 0, c: 1, r: 1, at: B.t0 + .4, d: .5 }, { e: 'walk', at: B.t0 + .3 }); } }
+    else if (!B.foes.length) { if (B.wave >= B.waves.length - 1) { B.phase = 'won'; B.ev.push({ e: 'won', at: B.t0 }); } else { B.phase = 'walk'; B.wait = B.t0 + WALK + .3; B.mark = null; heal(B, .12); [h.c, h.r] = HOME; B.ev.push({ e: 'move', id: 0, c: h.c, r: h.r, at: B.t0 + .4, d: .5 }, { e: 'walk', at: B.t0 + .3 }); } }
     else if (B.round > B.max) { B.phase = 'lost'; B.late = true; B.ev.push({ e: 'lost', at: B.t0 }); }
   }
   function step(B, dt) {
@@ -187,6 +191,6 @@ const Battle = (() => {
   function order(B, n = 7) { const q = units(B).map(u => ({ u, t: u.next, d: delay(u) })), out = []; while (q.length && out.length < n) { q.sort((a, b) => a.t - b.t); out.push(q[0].u); q[0].t += q[0].d; } return out; }
   // Menjalankan sampai selesai tanpa layar; mengembalikan perkiraan detiknya.
   function simulate(B, onEvent) { let t = 0; while (B.phase !== 'won' && B.phase !== 'lost') { t += Math.max(0, B.wait); B.wait = 0; step(B, 0); if (onEvent) B.ev.forEach(onEvent); B.ev.length = 0; } return t; }
-  return { start, step, refresh, regionOf, wavesOf, order, simulate, has, COLS, ROWS, setRng: f => { rng = f; } };
+  return { start, step, refresh, regionOf, delay, wavesOf, order, simulate, has, COLS, ROWS, setRng: f => { rng = f; } };
 })();
 if (typeof module !== 'undefined') module.exports = Battle;

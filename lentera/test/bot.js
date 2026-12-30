@@ -12,7 +12,7 @@ function spend(S, now) {
     const all = [0, 1, 2, 3].flatMap(i => [[S.slotLv[i] - 4, G.upSlot, i], [S.pasLv[i], G.upPas, i]]).filter(([, f, i]) => i < (f === G.upSlot ? G.openSlots(S) : G.openPas(S))).sort((a, b) => a[0] - b[0])[0]; if (all[1](S, all[2])) go = true; }
 }
 const SPEED = 2; // pemain simulasi memakai kecepatan 2x
-function fight(S, mode) { const b = B.start(S, mode); b.t = B.simulate(b, e => { if (e.e === 'kill' && mode.type === 'stage') G.onKill(S, b.n, e.boss); }) / SPEED; rounds.push(b.round); return b; }
+function fight(S, mode) { const b = B.start(S, mode); b.t = B.simulate(b, e => { if (e.e === 'kill' && mode.type === 'stage') G.onKill(S, b.n, e.boss, e.part); }) / SPEED; rounds.push(b.round); return b; }
 const rounds = [];
 function run(plan, days, sd = 7, log = true) {
   G.setRng(seed(sd)); B.setRng(seed(sd + 1)); let now = new Date(2027, 0, 1, 7).getTime(); const S = G.create(plan[0], now); S.plan = plan; const marks = [];

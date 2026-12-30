@@ -112,7 +112,7 @@ const Sprites = (() => {
   const TINT = ['#ffe0c0', '#b0e8b0', '#ffc890', '#9fc8e8', '#c0b0dc', '#a0d8ff', '#ff8a60', '#c890ff'];
   function foe(k, hue, boss) {
     return memo('foe' + k + hue + boss, () => {
-      const art = cut('foe', k); if (art) { const c = HOME[k].includes(hue) ? art : tint(art, TINT[hue], .75), z = boss === 2 ? .8 : boss ? .75 : .5; let img = sized(c, z); if (boss === 2) { const cr = make(CROWN, { f: '#ffd24a' }, { big: 2 }), t = canvas(c.width, c.height + 9), g = t.getContext('2d'), at = CROWN_AT[k]; g.drawImage(c, 0, 9); g.drawImage(cr, 0, 0, cr.width, cr.height, Math.round(c.width * at[0] - 8), Math.round(c.height * at[1]), 16, 8); img = sized(t, z); } return { img, hurt: sized(white(img), z) }; }
+      const art = cut('foe', k); if (art) { const c = HOME[k].includes(hue) ? art : tint(art, TINT[hue], .75), z = boss === 2 ? 1.15 : boss ? .75 : .5; let img = sized(c, z); if (boss === 2) { const cr = make(CROWN, { f: '#ffd24a' }, { big: 2 }), t = canvas(c.width, c.height + 9), g = t.getContext('2d'), at = CROWN_AT[k]; g.drawImage(c, 0, 9); g.drawImage(cr, 0, 0, cr.width, cr.height, Math.round(c.width * at[0] - 8), Math.round(c.height * at[1]), 16, 8); img = sized(t, z); } return { img, hurt: sized(white(img), z) }; }
       const F = FOE[k], a = F.c[hue], pal = { a, s: F.s || shade(a, .4), i: F.i, f: F.f || '#ffd24a', w: '#fff', k: INK, d: shade(a, -.45) };
       const o = { mirror: !!F.m, big: boss === 2 ? 3 : boss ? 2 : 1 }; let c = make(F.r, pal, o);
       if (boss === 2) { const cr = make(CROWN, { f: '#ffd24a' }, { big: 2 }), t = canvas(c.width, c.height + 5), g = t.getContext('2d'), x = F.m ? (c.width - cr.width) / 2 : 6; g.drawImage(c, 0, 5); g.drawImage(cr, Math.round(x), 0); c = t; }
