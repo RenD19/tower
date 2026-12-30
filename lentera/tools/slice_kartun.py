@@ -19,7 +19,7 @@ wardrobe = lambda cls: [None if p == 'hat' else f'{c}.{p}' if p != 'wpn' else f'
 SHEETS = {  # berkas: (kolom, baris, nama tiap sel)
     '1-tokoh.png': (4, 4, [None, None, 'cart', 'golem'] + [None] * 12),  # tubuh dan rambutnya sudah diganti lembar 1d
     '1d-manekin-pose.png': (5, 3, [f'{s}.{p}' for s in ('pria', 'wanita') for p in 'full head body arm leg'.split()] + ['hair.' + k for k in 'pendek panjang kuncir kepang bob'.split()]),
-    # Tampak belakang, kotaknya sama dengan 1d. Lengan dan kaki memakai gambar depan. Digambar tools/gambar_belakang.js, boleh diganti lembar lain.
+    # Tampak belakang, kotaknya sama dengan 1d. Lengan dan kaki memakai gambar depan. Gambar dari ChatGPT; tools/gambar_belakang.js membuat pola awalnya.
     '1e-manekin-belakang.png': (5, 3, [f'back.{s}.{p}' if p in ('head', 'body') else None for s in ('pria', 'wanita') for p in 'full head body arm leg'.split()] + ['back.hair.' + k for k in 'pendek panjang kuncir kepang bob'.split()]),
     # Nama ikon sama dengan ikon lama di game. 'apel' dst. belum dipakai.
     '3-ikon.png': (8, 5, ['ic.' + k for k in 'sword staff book2 shield helm zirah sepatu cincin gold gem ticket wood stone ore ess egg exp gear tent cart map paw book tower cog check lock list kaus tim bos gerbang rumah medali kompas apel apel2 petir harta jam'.split()]),
@@ -58,6 +58,9 @@ SLEEVE = {
     'back.paladin': ['#fbead2', '52,151 156,156 109,280 0,260', '156,156 73,353', '379,151 447,145 488,249 421,280', '379,151 444,353', ''],
     'back.guardian': ['#4256b5', '21,161 156,161 114,296 0,260', '156,161 62,353', '363,161 441,156 478,249 395,296 358,208', '358,161 358,197 436,353', ''],
 }
+
+
+BODY = (201, 204, 213)  # warna kain manekin di lembar 1d
 
 
 def sleeveless(img, spec):
@@ -115,6 +118,10 @@ def sheet(path, cols, rows, names):
         m = cell[lab] == k
         if not m.any(): raise SystemExit(f'{path}: sel {k + 1} ({name}) kosong')
         m = ndimage.binary_dilation(m, iterations=2) & ((lab == 0) | m); ys, xs = np.where(m); s = np.where(m[..., None], img, 0)[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; out[name] = Image.fromarray(s, 'RGBA')
+    for s in ('pria', 'wanita'):  # punggung manekin: warnanya disamakan dengan tampak depan, dan bayangan di pinggul dibuang karena kaki menyambung tanpa garis
+        if f'back.{s}.body' in out:
+            a = np.array(out[f'back.{s}.body']).astype(float); light = (a[..., :3].sum(-1) > 480) & (a[..., 3] > 250); med = np.median(a[light][:, :3], 0); low = light & (np.arange(a.shape[0])[:, None] > .72 * a.shape[0])
+            a[low, :3] = med; a[light, :3] *= np.array(BODY) / med; out[f'back.{s}.body'] = Image.fromarray(np.clip(a, 0, 255).round().astype(np.uint8), 'RGBA')
     if 'cart' in out:  # sisa latar yang bercampur cahaya lentera
         a = np.array(out['cart']); c = a.astype(int); a[np.minimum(c[..., 0], c[..., 2]) - c[..., 1] > 70, 3] = 0; out['cart'] = Image.fromarray(a, 'RGBA')
     if '5-status' in path or '3-ikon' in path: out = {k: v.resize([max(1, round(n * 96 / max(v.size))) for n in v.size], Image.LANCZOS) for k, v in out.items()}  # ikon kecil tidak perlu sebesar aslinya

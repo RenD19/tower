@@ -14,7 +14,7 @@ cape: { ax: .5, ay: 0, x: 176, y: 122, s: .9 }, off: { ax: .5, ay: .5, s: .72 },
   // Rambut: sudut kiri atas dan skala supaya pas di kepala polos.
   const HAIR = { pendek: { x: 92, y: -17, s: .65 }, panjang: { x: 87, y: -6, s: .668 }, kuncir: { x: 75, y: -28, s: .665 }, kepang: { x: 101, y: -6, s: .66 }, bob: { x: 91, y: -30, s: .665 } };
   // Rambut di lembar tampak belakang (nama 'back.hair.<nama>').
-  const HAIR_BACK = { pendek: { x: 89, y: -22, s: .66 }, panjang: { x: 89, y: -7, s: .66 }, kuncir: { x: 109, y: -28, s: .66 }, kepang: { x: 100, y: -7, s: .66 }, bob: { x: 94, y: -32, s: .66 } };
+  const HAIR_BACK = { pendek: { x: 90, y: -24, s: .66 }, panjang: { x: 88, y: -8, s: .66 }, kuncir: { x: 109, y: -30, s: .66 }, kepang: { x: 100, y: -8, s: .66 }, bob: { x: 91, y: -34, s: .66 } };
   // Pakaian digambar lebih kecil dari manekin, jadi punya ukuran sendiri. NECKS: letak tengah kerah di gambar baju (bagian lebarnya).
   const WEAR = { body: { ay: .03, x: 178, y: 113, s: .8, sx: 1 }, arm: { ax: .62, ay: .16, joint: .5, tip: .84, s: .66, tilt: -10 }, leg: { ay: .16, joint: .56, s: .82, sx: .88 } };
   const NECKS = { warrior: .54, duelist: .53, berserker: .56, conqueror: .545, knight: .56, paladin: .53, guardian: .52, mage: .55, sorcerer: .53, archmage: .53, destroyer: .55, sage: .555, arcanist: .515, dominator: .53 };
