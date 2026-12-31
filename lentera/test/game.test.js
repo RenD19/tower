@@ -53,7 +53,9 @@ test('panggilan ke-10 pasti skill tingkat tertinggi', () => {
 test('tas tidak melebihi batas dan pasang terbaik selalu menaikkan kekuatan', () => {
   const S = G.create('warrior', T0); for (let i = 0; i < 200; i++) G.addGear(S, G.makeGear(S, 1 + i % 20, i % 6)); assert.ok(S.bag.length <= D.T.bag); const h = S.heroes[0], p = G.power(S, h); G.equipBest(S, h); assert.ok(G.power(S, h) > p); assert.equal(G.better(S, h), false); const t = G.teamPower(S); G.teamBest(S); assert.ok(G.teamPower(S) > t); for (const x of S.heroes) assert.equal(G.better(S, x), false);
 });
-const duel = (over = {}, foe = {}) => { const S = G.create('warrior', T0), b = B.start(S, { type: 'stage', n: 1 }); B.step(b, 9); B.setRng(() => .5); b.hero = b.team[0]; b.team.length = 1; for (const k in b.hero.a.aff) b.hero.a.aff[k] = 0; Object.assign(b.hero.a, { atk: 100, crit: 0, acc: 0, block: 0, dodge: 0 }, over); const f = b.foes[0]; Object.assign(f, { hp: 1e9, max: 1e9, weak: null, res: null }); f.a.resist = {}; Object.assign(f.a, { atk: 1, def: 100, block: 0, dodge: 0 }, foe); b.foes = [f]; f.c = b.hero.c + 1; f.r = b.hero.r; b.hero.skills = []; b.pet = null; return { S, b, f }; };
+// Lapangan kosong 8 x 10 untuk memeriksa aturan pertarungan, lepas dari bentuk peta.
+const field = S => { const b = B.start(S, { type: 'stage', n: 1 }); B.engage(b, 0); for (let r = 0; r < 10; r++) for (let c = 0; c < 8; c++) b.map.g[r][c] = 1; b.zone = [0, 0, 7, 9]; b.shut = new Set(); b.team.forEach(u => { [u.c, u.r] = [[3, 7], [5, 8], [1, 9]][u.pos]; }); b.foes.forEach((f, i) => { [f.c, f.r] = [[3, 3], [5, 3], [1, 4], [6, 5]][i]; }); return b; };
+const duel = (over = {}, foe = {}) => { const S = G.create('warrior', T0), b = field(S); B.setRng(() => .5); b.hero = b.team[0]; b.team.length = 1; for (const k in b.hero.a.aff) b.hero.a.aff[k] = 0; Object.assign(b.hero.a, { atk: 100, crit: 0, acc: 0, block: 0, dodge: 0 }, over); const f = b.foes[0]; Object.assign(f, { hp: 1e9, max: 1e9, weak: null, res: null }); f.a.resist = {}; Object.assign(f.a, { atk: 1, def: 100, block: 0, dodge: 0 }, foe); b.foes = [f]; f.c = b.hero.c + 1; f.r = b.hero.r; b.hero.skills = []; b.pet = null; return { S, b, f }; };
 const oneHit = (b, f) => { f.next = 1e9; b.ev.length = 0; B.step(b, 9); return b.ev.find(e => e.e === 'hit' && e.id === f.id); };
 test('setiap skill aktif keluar dan setiap skill pasif berjalan tanpa angka rusak', () => {
   for (const id in D.SKILLS) {
@@ -77,8 +79,8 @@ test('jeda skill dihitung dalam giliran tokoh', () => {
   for (let i = 0; i < 60; i++) { B.step(b, 9); for (const e of b.ev) { if (e.e === 'turn' && e.id === 0) turn++; if (e.e === 'skill') seen.push(turn); } b.ev.length = 0; } assert.ok(seen.length > 5); for (let i = 1; i < seen.length; i++) assert.equal(seen[i] - seen[i - 1], 3); B.setRng(Math.random);
 });
 test('petarung tidak pernah bertumpuk atau keluar petak', () => {
-  for (const cls of ['warrior', 'mage']) for (const n of [3, 15, 30, 45]) { const S = G.create(cls, T0); S.level = 40; const b = B.start(S, { type: 'stage', n }); let i = 0;
-    while (b.phase !== 'won' && b.phase !== 'lost' && i++ < 2000) { B.step(b, 9); const used = new Set(); for (const u of [...b.team.filter(h => h.hp > 0), ...b.foes]) for (let c = u.c; c < u.c + u.s; c++) for (let r = u.r; r < u.r + u.s; r++) { assert.ok(c >= 0 && r >= 0 && c < B.COLS && r < B.ROWS); if (b.phase === 'fight') { assert.ok(!used.has(c + ',' + r), 'bertumpuk'); used.add(c + ',' + r); } } } }
+  for (const cls of ['warrior', 'mage']) for (const n of [3, 15, 30, 45]) { const S = G.create(cls, T0); S.level = 40; const b = B.start(S, { type: 'stage', n }); let i = 0; b.auto = true;
+    while (b.phase !== 'won' && b.phase !== 'lost' && i++ < 2000) { B.step(b, 9); const used = new Set(); for (const u of [...b.team.filter(h => h.hp > 0), ...b.foes]) for (let c = u.c; c < u.c + u.s; c++) for (let r = u.r; r < u.r + u.s; r++) { assert.equal(b.map.g[r][c], 1); if (b.phase === 'fight') { assert.ok(!used.has(c + ',' + r), 'bertumpuk'); used.add(c + ',' + r); } } } }
 });
 // Simpanan satu tokoh (v 1) seperti yang ditulis versi 1.7 ke bawah.
 const single = () => { const S = G.create('mage', T0), h = S.heroes[1]; S.v = 1; Object.assign(S, { cls: 'mage', slots: ['apibola', null, null, null], pas: [null, null, null, null], gear: h.gear }); delete S.heroes; delete S.focus; delete S.hunt; return S; };
@@ -102,7 +104,7 @@ test('skill dipakai bersama: dua tokoh boleh memasang skill yang sama dengan jed
   const S = G.create(['mage', 'mage', 'mage'], T0); for (const h of S.heroes) assert.equal(h.slots[0], 'apibola'); const b = B.start(S, { type: 'stage', n: 1 }); b.team[0].skills[0].cd = 2; assert.equal(b.team[1].skills[0].cd, 0); assert.equal(G.equipSkill(S, S.heroes[0], 0, 'tebas'), false);
 });
 // Tim bertahan melawan satu musuh kuat, untuk memeriksa efek ke sekutu.
-const squad = (skill, pas) => { const S = G.create(['warrior', 'mage', 'mage'], T0); S.level = 60; const b = B.start(S, { type: 'stage', n: 1 }); B.step(b, 9); B.setRng(() => .5); for (const u of b.team) { u.skills = []; u.next = 1e6; u.a.dodge = u.a.block = u.a.crit = 0; } const h = b.team[0]; if (skill) h.skills = [{ id: skill, slot: 0, def: D.SKILLS[skill], mult: 1, cd: 0 }]; if (pas) Object.assign(h.a.trig, D.SKILLS[pas].trig); b.foes.length = 1; const f = b.foes[0]; f.hp = f.max = 1e12; f.next = 1e6; f.a.atk = 50; b.pet = null; return { b, h, f, ally: b.team[1], go: u => { u.next = b.now; b.ev.length = 0; B.step(b, 9); return b.ev; } }; };
+const squad = (skill, pas) => { const S = G.create(['warrior', 'mage', 'mage'], T0); S.level = 60; const b = field(S); B.setRng(() => .5); for (const u of b.team) { u.skills = []; u.next = 1e6; u.a.dodge = u.a.block = u.a.crit = 0; } const h = b.team[0]; if (skill) h.skills = [{ id: skill, slot: 0, def: D.SKILLS[skill], mult: 1, cd: 0 }]; if (pas) Object.assign(h.a.trig, D.SKILLS[pas].trig); b.foes.length = 1; const f = b.foes[0]; f.hp = f.max = 1e12; f.next = 1e6; f.a.atk = 50; b.pet = null; return { b, h, f, ally: b.team[1], go: u => { u.next = b.now; b.ev.length = 0; B.step(b, 9); return b.ev; } }; };
 test('efek tim: sembuh, perisai, buff sekutu, Taunt, dan Vigil', () => {
   let { b, h, f, ally, go } = squad('cahaya'); for (const u of b.team) u.hp = u.a.hp * .5; go(h); for (const u of b.team) assert.ok(u.hp > u.a.hp * .5);
   ({ b, h, ally, go } = squad('embun')); ally.hp = 1; go(h); near(ally.hp, 1 + Math.min(ally.a.hp - 1, h.a.hp * .22), 1e-3); assert.equal(b.team[2].hp, b.team[2].a.hp);
@@ -121,10 +123,30 @@ test('Resilience: bos menahan Stun sampai baliknya habis, musuh biasa makin suli
 });
 test('semua tahap, ujian, dan lantai menara bisa dimulai dan pasti berakhir', () => {
   const S = G.create('mage', T0); S.level = 30; const modes = []; for (let n = 1; n <= 260; n += 7) modes.push({ type: 'stage', n }, { type: 'stage', n: Math.ceil(n / 15) * 15 }); for (const key in D.TRIALS) modes.push({ type: 'trial', key, lv: 3 }); for (let f = 1; f < 12; f++) modes.push({ type: 'tower', f });
-  for (const m of modes) { const b = B.start(S, m); let i = 0; while (b.phase !== 'won' && b.phase !== 'lost' && i++ < 4000) B.step(b, 1); assert.ok(b.phase === 'won' || b.phase === 'lost', JSON.stringify(m)); }
+  for (const m of modes) { const b = B.start(S, m); let i = 0; b.auto = true; while (b.phase !== 'won' && b.phase !== 'lost' && i++ < 9000) B.step(b, 1); assert.ok(b.phase === 'won' || b.phase === 'lost', JSON.stringify(m)); }
 });
-test('kalah lalu lebih kuat: tantangan diulang otomatis', () => {
-  const S = G.create('warrior', T0); S.best = 5; S.stage = 6; G.loseStage(S, 6); assert.equal(S.stage, 5); assert.equal(G.retry(S), false); S.level = 9; assert.ok(G.retry(S)); assert.equal(S.stage, 6);
+const P = require('../src/map.js');
+test('peta: semua peti, monster, dan gerbang tahap 1 sampai 240 bisa dicapai, dan peta tahap yang sama selalu sama', () => {
+  for (let n = 1; n <= 240; n++) { const w = B.wavesOf({ type: 'stage', n }).waves, make = () => P.make(n, w.map(x => x.length), n % 15 === 0), m = make(); assert.equal(m.foes.length, w.flat().length);
+    for (const x of [...m.objs, ...m.foes]) assert.ok(P.path(m, m.start, [x.c, x.r]), 'tahap ' + n); if (n % 24 === 1) assert.deepEqual(make().g, m.g); }
+});
+const walkTo = (b, end) => { let i = 0; while (!end() && i++ < 3000) B.step(b, 1); return b; }, strong = n => { const S = G.create('warrior', T0); S.level = 60; S.best = n - 1; return S; };
+test('jelajah: berbaris, monster dihindari kecuali dituju, dan pertarungan mulai di petak yang sedang diinjak', () => {
+  const S = strong(7), b = B.start(S, { type: 'stage', n: 7 }), chest = b.map.objs.find(o => o.k === 'kayu'); assert.equal(b.phase, 'walk'); assert.ok(B.visit(b, [chest.c, chest.r])); let was = null;
+  walkTo(b, () => { if (b.phase === 'fight') return true; const l = [...b.team].sort((x, y) => x.pos - y.pos).map(h => [h.c, h.r]); if (was && l[0] + '' !== was[0] + '' && l[1] + '' !== l[2] + '') assert.deepEqual(l[1], was[0]); was = l; return false; });
+  assert.equal(b.wave, 0); assert.equal(b.ev.filter(e => e.e === 'open').length, 0); assert.deepEqual([...b.team].sort((x, y) => x.pos - y.pos).map(h => [h.c, h.r])[0], was[0]); // peti yang dijaga memulai pertarungan
+  walkTo(b, () => b.phase !== 'fight'); assert.equal(b.phase, 'walk'); assert.ok(b.beat.has(0)); assert.ok(b.team.every(h => h.hp > 0)); B.visit(b, [chest.c, chest.r]); walkTo(b, () => b.ev.some(e => e.e === 'open' && e.k === 'kayu')); assert.equal(b.phase, 'walk');
+});
+test('gerbang baru bisa dilewati setelah penjaganya kalah, dan ruang harta boleh dilewatkan', () => {
+  const b = B.start(strong(7), { type: 'stage', n: 7 }), gate = b.map.objs.find(o => o.k === 'gerbang'); for (let i = 0; i < 9 && b.phase !== 'won'; i++) { B.visit(b, [gate.c, gate.r]); walkTo(b, () => b.phase === 'won' || b.phase === 'walk' && !b.path && !b.team.some(h => h.way.length)); } assert.equal(b.phase, 'won'); assert.ok(b.beat.has(2)); assert.ok(!b.got.size);
+});
+test('simpanan di tengah tahap: tempat, HP, dan kelompok yang sudah kalah kembali sama', () => {
+  const S = strong(8), b = B.start(S, { type: 'stage', n: 8 }); b.auto = true; walkTo(b, () => b.beat.size && b.phase === 'walk'); S.run = B.place(b); const T = G.load(JSON.stringify(S), T0), c = B.resume(T, T.run); assert.deepEqual(c.team.map(h => [h.c, h.r]), b.team.map(h => [h.c, h.r])); assert.deepEqual([...c.beat], [...b.beat]); assert.equal(B.waiting(c).length, B.waiting(b).length); c.auto = true; walkTo(c, () => c.phase === 'won' || c.phase === 'lost'); assert.equal(c.phase, 'won');
+});
+test('peti dan bintang: hanya sekali per tahap, dan Quick Explore 20 kali sehari', () => {
+  const S = G.create('warrior', T0), ore = S.res.ore; assert.ok(G.openChest(S, 1, 'kayu').ore > 0); assert.equal(G.openChest(S, 1, 'kayu'), null); assert.ok(S.res.ore > ore); assert.equal(G.stars(S, 1), 0); assert.equal(G.quick(S, 1, []), null); assert.equal(G.openChest(S, 1, 'emas').items.length, 1); assert.equal(G.stars(S, 1), 1);
+  assert.ok(G.winStage(S, 1, false).first); assert.equal(G.stars(S, 1), 2); assert.ok(!G.winStage(S, 1, true).first); assert.equal(G.stars(S, 1), 3); assert.equal(S.best, 1); const w = B.wavesOf({ type: 'stage', n: 1 }).waves, kills = S.n.kills; let n = 0; while (G.quick(S, 1, w)) n++; assert.equal(n, 20); assert.equal(S.n.kills, kills + 20 * w.flat().length); G.newDay(S, T0 + 26 * H); assert.ok(G.quick(S, 1, w));
+  const old = G.create('warrior', T0); old.best = 12; delete old.camp; delete old.quick; delete old.run; old.push = true; old.lossPower = 4; const L = G.load(JSON.stringify(old), T0); assert.equal(G.stars(L, 12), 1); assert.equal(G.stars(L, 13), 0); assert.equal(L.quick, 0);
 });
 test('simpanan rusak ditolak', () => { assert.throws(() => G.load('{}', T0)); assert.throws(() => G.load('rusak', T0)); });
 test('setiap skill aktif punya gerakan yang berawal dan berakhir di posisi diam', () => {

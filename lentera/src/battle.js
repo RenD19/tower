@@ -1,4 +1,6 @@
-// Pertarungan otomatis bergiliran di atas petak 8 x 10 yang tegak (tim 3 tokoh di bawah, musuh dari atas dan samping), mengikuti alur Sword x Staff:
+// Perjalanan di peta (berbaris, peti, gerbang) dan pertarungan otomatis bergiliran yang terjadi di petak peta yang sama.
+// B.phase: 'walk' = menjelajah (explore), 'fight' = bertarung melawan satu kelompok (turn), 'won' / 'lost' = selesai.
+// Alur pertarungannya mengikuti Sword x Staff:
 // - Jeda giliran = 1000 / akar(SPD), jadi SPD empat kali lipat memberi giliran dua kali lebih sering.
 // - Satu ronde = jumlah aksi sebanyak peserta (tokoh dan musuh). Peliharaan dan panggilan tidak dihitung.
 // - Jeda skill dan lama status dihitung dari giliran pemiliknya sendiri.
@@ -7,8 +9,9 @@
 const Battle = (() => {
   const D = typeof Data !== 'undefined' ? Data : require('./data.js');
   const G = typeof Game !== 'undefined' ? Game : require('./game.js');
+  const P = typeof Peta !== 'undefined' ? Peta : require('./map.js');
   const { T, FOES, REGIONS, SKILLS, PETS, STATUS } = D;
-  const COLS = 8, ROWS = 10, HOME = [[3, 7], [5, 8], [1, 9]], WALK = .9, DOT_TURNS = 3, FOE_ID = 10; // HOME: depan, tengah, belakang
+  const PACE = .2, DOT_TURNS = 3, FOE_ID = 10; // PACE: detik per petak saat berjalan
   let rng = Math.random;
   const regionOf = n => REGIONS[Math.floor((n - 1) / D.PER_REGION) % REGIONS.length], pick = a => a[Math.floor(rng() * a.length)], mine = u => u.id < FOE_ID;
 
@@ -24,11 +27,12 @@ const Battle = (() => {
     else waves.push(six(i => reg.foes[i % 3]), mode.f % 5 === 0 ? [{ k: reg.boss, boss: 2 }] : [{ k: reg.foes[mode.f % 3], boss: 1 }, ...pack([reg.foes[0], reg.foes[1]], 1)]);
     return { n, reg, waves };
   }
-  function start(S, mode) {
-    const { n, reg, waves } = wavesOf(mode);
-    const B = { mode, n, region: reg, waves, wave: -1, phase: 'walk', wait: WALK, now: 0, round: 1, acts: 0, max: mode.type === 'stage' ? T.stageRounds : T.trialRounds, foes: [], ev: [], uid: FOE_ID, kills: 0, mark: null, pet: null, raised: false,
-      team: S.heroes.map((h, i) => { const a = G.stats(S, h), [c, r] = HOME[h.pos]; return { id: i, pos: h.pos, c, r, s: 1, hp: a.hp, shield: 0, shieldT: 0, st: {}, next: 0, a, dead: false, turns: 0, dealt: 0, hard: 0, summon: null, revived: false, skills: [] }; }) };
-    B.team.forEach((u, i) => wear(S, B, u, S.heroes[i])); setPet(S, B); return B;
+  function start(S, mode, salt = 0) {
+    const { n, reg, waves } = wavesOf(mode), stage = mode.type === 'stage', count = waves.map(w => w.length), big = waves[waves.length - 1][0].boss === 2, map = stage ? P.make(n, count, big, salt) : P.single(n + (mode.type === 'tower' ? 500 : 0), count, big);
+    const B = { mode, n, region: reg, waves, map, wave: -1, phase: 'walk', wait: 0, now: 0, round: 1, acts: 0, max: stage ? T.stageRounds : T.trialRounds, foes: [], ev: [], uid: FOE_ID, kills: 0, mark: null, pet: null, raised: false, late: false,
+      auto: false, path: null, seen: new Set([0]), beat: new Set(), got: new Set(), fell: 0, found: S.camp && stage ? G.found(S, n) : {},
+      team: S.heroes.map((h, i) => { const a = G.stats(S, h), [c, r] = [[0, 0], [0, 1], [0, 2]][h.pos]; return { id: i, pos: h.pos, c: map.start[0] + c, r: map.start[1] + r, s: 1, way: [], hp: a.hp, shield: 0, shieldT: 0, st: {}, next: 0, a, dead: false, turns: 0, dealt: 0, hard: 0, summon: null, revived: false, skills: [] }; }) };
+    B.team.forEach((u, i) => wear(S, B, u, S.heroes[i])); setPet(S, B); B.groups = waves.map((_, i) => spawn(B, i)); for (const o of map.objs) if (B.found[o.k]) B.got.add(o.id); return B;
   }
   function wear(S, B, u, h) {
     const old = Object.fromEntries(u.skills.map(s => [s.id, s.cd])); u.cls = h.cls; u.pos = h.pos; u.look = { cls: h.cls, sex: h.sex, hair: h.hair };
@@ -42,16 +46,19 @@ const Battle = (() => {
   // ---- Petak
   const alive = B => B.foes.filter(f => f.hp > 0), up = B => B.team.filter(h => h.hp > 0);
   const units = B => [...up(B), ...alive(B)];
+  // Petak yang bisa diinjak dalam pertarungan ini: lantai di ruangan kelompok itu dan sedikit di luar bukaannya, tanpa petak milik kelompok lain.
+  const open = (B, c, r) => { const z = B.zone; return c >= z[0] && r >= z[1] && c <= z[2] && r <= z[3] && B.map.g[r][c] === 1 && !(B.shut && B.shut.has(r * B.map.W + c)); };
+  const over = (f, c, r) => c >= f.c && c < f.c + f.s && r >= f.r && r < f.r + f.s;
   const dist = (a, b, c = a.c, r = a.r) => Math.max(0, b.c - (c + a.s - 1), c - (b.c + b.s - 1)) + Math.max(0, b.r - (r + a.s - 1), r - (b.r + b.s - 1));
   const gap = (a, b, c = a.c, r = a.r) => Math.max(b.c - (c + a.s - 1), c - (b.c + b.s - 1), b.r - (r + a.s - 1), r - (b.r + b.s - 1), 0); // jarak termasuk diagonal
-  const free = (B, u, c, r) => c >= 0 && r >= 0 && c + u.s <= COLS && r + u.s <= ROWS && !units(B).some(o => o !== u && c < o.c + o.s && o.c < c + u.s && r < o.r + o.s && o.r < r + u.s);
+  const free = (B, u, c, r) => { for (let i = 0; i < u.s; i++) for (let j = 0; j < u.s; j++) if (!open(B, c + i, r + j)) return false; return !units(B).some(o => o !== u && c < o.c + o.s && o.c < c + u.s && r < o.r + o.s && o.r < r + u.s); };
   function reach(B, u, move) { // semua petak yang bisa dicapai beserta langkahnya
     if (has(u, 'diam')) move = 0;
-    const seen = new Map([[u.r * COLS + u.c, 0]]), out = [{ c: u.c, r: u.r, d: 0 }];
+    const COLS = B.map.W, seen = new Map([[u.r * COLS + u.c, 0]]), out = [{ c: u.c, r: u.r, d: 0 }];
     for (let i = 0; i < out.length; i++) { const p = out[i]; if (p.d < move) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = p.c + x, r = p.r + y, k = r * COLS + c; if (!seen.has(k) && free(B, u, c, r)) { seen.set(k, 1); out.push({ c, r, d: p.d + 1 }); } } }
     return out;
   }
-  const jump = (B, h, n) => { if (has(h, 'diam')) return [{ c: h.c, r: h.r, d: 0 }]; const o = []; for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) { const d = Math.abs(c - h.c) + Math.abs(r - h.r); if (d <= n && free(B, h, c, r)) o.push({ c, r, d }); } return o; };
+  const jump = (B, h, n) => { if (has(h, 'diam')) return [{ c: h.c, r: h.r, d: 0 }]; const o = []; for (let c = h.c - n; c <= h.c + n; c++) for (let r = h.r - n; r <= h.r + n; r++) { const d = Math.abs(c - h.c) + Math.abs(r - h.r); if (d <= n && free(B, h, c, r)) o.push({ c, r, d }); } return o; };
   const marked = (B, c, r) => B.mark && B.mark.cells.some(m => m[0] === c && m[1] === r);
   function go(B, u, p, leap) { if (p.c === u.c && p.r === u.r) return; const d = Math.abs(p.c - u.c) + Math.abs(p.r - u.r), t = leap ? .22 : .12 + d * .04; u.c = p.c; u.r = p.r; B.ev.push({ e: 'move', id: u.id, c: p.c, r: p.r, at: B.t0, d: t, leap: leap ? 1 : 0 }); B.t0 += t + .02; }
 
@@ -189,7 +196,7 @@ const Battle = (() => {
     if (B.mark && B.mark.by === u.id) { // jurus bos yang sudah diancang-ancang satu giliran sebelumnya
       const cells = B.mark.cells; B.mark = null; B.ev.push({ e: 'slam', id: u.id, cells, at: B.t0 }); for (const h of up(B)) if (cells.some(m => m[0] === h.c && m[1] === h.r)) { strike(B, u, h, 2.4, u.f.el, { kind: 'slam', sure: true }); afflict(B, u, h, u.f.st, !(u.f.st && STATUS[u.f.st[0]].ail)); } return;
     }
-    if (u.boss === 2 && ++u.count % 3 === 0) { const h = up(B).sort((a, b) => b.dealt - a.dealt)[0], cells = []; for (let c = h.c - 1; c <= h.c + 1; c++) for (let r = h.r - 1; r <= h.r + 1; r++) if (c >= 0 && r >= 0 && c < COLS && r < ROWS && (rng() < .8 || (c === h.c && r === h.r))) cells.push([c, r]); B.mark = { by: u.id, cells }; B.ev.push({ e: 'aim', id: u.id, at: B.t0 }); return; }
+    if (u.boss === 2 && ++u.count % 3 === 0) { const h = up(B).sort((a, b) => b.dealt - a.dealt)[0], cells = []; for (let c = h.c - 1; c <= h.c + 1; c++) for (let r = h.r - 1; r <= h.r + 1; r++) if (open(B, c, r) && (rng() < .8 || (c === h.c && r === h.r))) cells.push([c, r]); B.mark = { by: u.id, cells }; B.ev.push({ e: 'aim', id: u.id, at: B.t0 }); return; }
     const h = prey(B, u), cells = reach(B, u, u.a.move), ok = cells.filter(p => dist(u, h, p.c, p.r) <= u.a.range), p = ok.length ? ok.sort((a, b) => (u.a.range > 1 ? dist(u, h, b.c, b.r) - dist(u, h, a.c, a.r) : 0) || a.d - b.d + (level(h, { r: b.r, s: u.s }) - level(h, { r: a.r, s: u.s })) * 1.5)[0] : cells.sort((a, b) => dist(u, h, a.c, a.r) - dist(u, h, b.c, b.r) || a.d - b.d)[0];
     go(B, u, p); const t = ok.length ? h : up(B).find(x => dist(u, x) <= u.a.range && !has(u, 'tantang')); if (!t) return; // jalan ke sasaran tertutup: pukul siapa pun yang terjangkau
     B.ev.push({ e: 'attack', id: u.id, to: t.id, el: u.f.el, far: u.a.range > 1, at: B.t0 }); const v = strike(B, u, t, 1, u.f.el, { kind: 'foe' });
@@ -198,19 +205,70 @@ const Battle = (() => {
   const dotOf = (B, u, h, k) => k === 'bakar' || k === 'racun' ? atkOf(B, u) ** 2 / (atkOf(B, u) + defOf(B, h)) * .25 : 0;
 
   // ---- Alur
-  const SPOTS = [[3, 3], [5, 3], [1, 4], [6, 5], [4, 1], [2, 1], [1, 6], [6, 2], [0, 2]], AROUND = [[1, 4], [6, 4], [0, 2], [7, 2]]; // AROUND: teman bos besar
-  function spawn(B) {
-    for (const h of B.team) if (h.dead) { h.dead = false; h.hp = h.a.hp * T.comeback; B.ev.push({ e: 'revive', id: h.id, hp: h.hp, at: 0 }); }
-    const huge = B.waves[B.wave].some(w => w.boss === 2);
-    B.foes = B.waves[B.wave].map((w, i) => {
-      const f = FOES[w.k], s = w.boss === 2 ? 3 : 1, part = w.part || 1, late = Math.max(0, B.n - T.lateFrom), base = T.foeHp * T.teamHp * Math.pow(T.foeHpGrow, B.n - 1) * Math.pow(T.lateHp, late), hp = base * f.hp * (w.boss === 2 ? T.boss : w.boss ? T.mini : part), at = s === 3 ? [3, 2] : huge ? AROUND[i - 1] : SPOTS[i];
-      return { id: B.uid++, k: w.k, f, boss: w.boss || 0, part, c: at[0], r: at[1], s, hp, max: hp, weak: f.weak, res: f.res, st: {}, shield: 0, count: 0, hard: 0, resil: w.boss ? T.resil : 0, broken: 0,
-        a: { atk: T.foeDmg * T.teamDmg * Math.pow(T.foeDmgGrow, B.n - 1) * Math.pow(T.lateDmg, late) * f.atk * (w.boss === 2 ? 1.5 : w.boss ? 1.25 : part), def: base / T.teamHp * f.def * T.foeDef, spd: f.spd * (w.boss === 2 ? 1.25 : 1) * (w.boss ? T.bossSpd : 1), crit: .05, critd: 1.5, critres: w.boss ? .05 : 0, block: f.block || 0, acc: Math.min(.25, B.n * .002), dodge: f.dodge || 0, resist: { [f.res]: .35, [f.weak]: -.25 }, range: f.range || 1, move: f.move }, next: 0 };
+  // Semua kelompok sudah berdiri di tempatnya sejak awal. Yang besar mengambil tempat 3x3.
+  function spawn(B, w) {
+    const at = B.map.foes.filter(f => f.group === w).sort((a, b) => b.s - a.s);
+    return B.waves[w].map((x, i) => {
+      const f = FOES[x.k], s = x.boss === 2 ? 3 : 1, part = x.part || 1, late = Math.max(0, B.n - T.lateFrom), base = T.foeHp * T.teamHp * Math.pow(T.foeHpGrow, B.n - 1) * Math.pow(T.lateHp, late), hp = base * f.hp * (x.boss === 2 ? T.boss : x.boss ? T.mini : part);
+      return { id: B.uid++, k: x.k, f, group: w, boss: x.boss || 0, part, c: at[i].c, r: at[i].r, s, hp, max: hp, weak: f.weak, res: f.res, st: {}, shield: 0, count: 0, hard: 0, resil: x.boss ? T.resil : 0, broken: 0,
+        a: { atk: T.foeDmg * T.teamDmg * Math.pow(T.foeDmgGrow, B.n - 1) * Math.pow(T.lateDmg, late) * f.atk * (x.boss === 2 ? 1.5 : x.boss ? 1.25 : part), def: base / T.teamHp * f.def * T.foeDef, spd: f.spd * (x.boss === 2 ? 1.25 : 1) * (x.boss ? T.bossSpd : 1), crit: .05, critd: 1.5, critres: x.boss ? .05 : 0, block: f.block || 0, acc: Math.min(.25, B.n * .002), dodge: f.dodge || 0, resist: { [f.res]: .35, [f.weak]: -.25 }, range: f.range || 1, move: f.move }, next: 0 };
     });
-    for (const u of B.foes) { u.next = B.now + delay(u) * (.7 + rng() * .4); B.ev.push({ e: 'spawn', u, at: 0 }); }
-    for (const h of B.team) { h.next = B.now + delay(h) * (.45 + h.pos * .05); if (h.a.trig.ward) { h.shield = Math.max(h.shield, h.a.hp * h.a.trig.ward); h.shieldT = 4; h.ward = 1; sync(B, h); } }
-    B.ev.push({ e: 'wave', boss: huge, at: 0 });
   }
+  const waiting = B => B.groups.flatMap((g, i) => B.beat.has(i) ? [] : g); // musuh yang masih berjaga
+  // Pertarungan dimulai dari petak tempat semua orang sedang berdiri.
+  function engage(B, w) {
+    const room = B.map.foes.find(f => f.group === w).room; B.wave = w; B.foes = B.groups[w]; B.path = null; B.zone = [room.ox - 3, room.oy - 3, room.ox + P.IW + 2, room.oy + P.IH + 2].map((v, i) => Math.max(0, Math.min((i % 2 ? B.map.H : B.map.W) - 1, v)));
+    B.shut = new Set(); for (const f of waiting(B)) if (f.group !== w) for (let i = 0; i < f.s; i++) for (let j = 0; j < f.s; j++) B.shut.add((f.r + j) * B.map.W + f.c + i);
+    B.seen.add(room.id); spread(B); B.phase = 'fight'; B.round = 1; B.acts = 0; B.mark = null; B.wait = .45;
+    for (const u of B.foes) u.next = B.now + delay(u) * (.7 + rng() * .4);
+    for (const h of B.team) { h.next = B.now + delay(h) * (.45 + h.pos * .05); if (h.a.trig.ward) { h.shield = Math.max(h.shield, h.a.hp * h.a.trig.ward); h.shieldT = 4; h.ward = 1; sync(B, h); } }
+    B.ev.push({ e: 'wave', w, boss: Math.max(...B.waves[w].map(x => x.boss || 0)), at: 0 });
+  }
+  function cleared(B) { // satu kelompok kalah: pulih sedikit, yang tumbang bangkit, lalu kembali berbaris
+    B.beat.add(B.wave); B.foes = []; B.mark = null; B.zone = null; const last = B.beat.size === B.groups.length;
+    for (const h of B.team) { if (h.hp > 0) heal(B, h, h, .12); h.st = {}; h.summon = null; if (h.dead) { h.dead = false; h.hp = h.a.hp * T.comeback; B.ev.push({ e: 'revive', id: h.id, hp: h.hp, at: B.t0 + .35 }); } }
+    B.ev.push({ e: 'clear', w: B.wave, at: B.t0 }); if (B.mode.type !== 'stage' && last) { B.phase = 'won'; B.ev.push({ e: 'won', at: B.t0 }); return; }
+    B.phase = 'walk'; B.wait = B.t0 + .7; regroup(B);
+  }
+
+  // ---- Menjelajah
+  const line = B => [...B.team].sort((a, b) => a.pos - b.pos), guarded = (B, o) => o.group !== undefined && !B.beat.has(o.group) && !!B.groups[o.group];
+  const foeAt = (B, c, r) => waiting(B).find(f => over(f, c, r)), blocked = B => (c, r) => !!foeAt(B, c, r);
+  // Petak kosong terdekat dari p yang belum dipakai.
+  function nearest(B, p, used) { const q = [p], seen = new Set([p + '']); for (const a of q) { if (!used.some(u => u[0] === a[0] && u[1] === a[1])) return a; for (const [x, y] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const n = [a[0] + x, a[1] + y]; if (B.map.g[n[1]] && B.map.g[n[1]][n[0]] === 1 && !foeAt(B, n[0], n[1]) && !seen.has(n + '')) { seen.add(n + ''); q.push(n); } } } return p; }
+  function spread(B) { const used = []; for (const h of line(B)) { h.way = []; const p = nearest(B, [h.c, h.r], used); used.push(p); if (p[0] !== h.c || p[1] !== h.r) walk(B, h, p); } } // berbalik arah bisa membuat dua tokoh sepetak
+  function walk(B, h, p) { h.c = p[0]; h.r = p[1]; B.ev.push({ e: 'move', id: h.id, c: p[0], r: p[1], at: 0, d: PACE, walk: 1 }); }
+  function regroup(B) { const l = line(B), used = [[l[0].c, l[0].r]]; let to = used[0]; for (const h of l.slice(1)) { to = nearest(B, to, used); used.push(to); const p = P.path(B.map, [h.c, h.r], to, blocked(B)); h.way = p ? p.slice(1) : [to]; } }
+  const leader = B => line(B)[0];
+  // Tujuan: petak, monster, atau benda. Rutenya menghindari monster lain; kalau jalannya tertutup mereka, langsung menuju mereka.
+  function route(B, to, force) {
+    const h = leader(B), foe = foeAt(B, to[0], to[1]), ends = foe ? Array.from({ length: foe.s * foe.s }, (_, i) => [foe.c + i % foe.s, foe.r + Math.floor(i / foe.s)]) : [to]; let best = null;
+    for (const e of ends) { const p = P.path(B.map, [h.c, h.r], e, blocked(B)); if (p && (!best || p.length < best.length)) best = p; } if (!best && force) best = P.path(B.map, [h.c, h.r], to); return best;
+  }
+  function visit(B, to) { if (B.phase !== 'walk') return false; const p = route(B, to, true); if (!p) return false; B.path = p.slice(1); return true; }
+  const spotOf = o => [o.c, o.r];
+  // Auto: harta terdekat dulu, kuil hanya kalau ada yang terluka, lalu gerbang.
+  function choose(B) {
+    if (B.mode.type !== 'stage') { const w = B.groups.findIndex((_, i) => !B.beat.has(i)), h = leader(B); if (w < 0) return; const p = B.groups[w].map(f => route(B, [f.c, f.r], true)).filter(Boolean).sort((a, b) => a.length - b.length)[0]; if (p) B.path = p.slice(1); return; }
+    const want = B.map.objs.filter(o => o.k !== 'gerbang' && !B.got.has(o.id) && (o.k !== 'kuil' || B.team.some(h => h.hp < h.a.hp * .85))), list = want.map(o => route(B, spotOf(o))).filter(Boolean).sort((a, b) => a.length - b.length);
+    const p = list[0] || (want[0] && route(B, spotOf(want[0]), true)) || route(B, spotOf(B.map.objs.find(o => o.k === 'gerbang')), true); if (p) B.path = p.slice(1);
+  }
+  function touch(B, o) {
+    if (guarded(B, o)) { engage(B, o.group); return; } if (B.got.has(o.id) && o.k !== 'gerbang') return;
+    if (o.k === 'gerbang') { B.phase = 'won'; B.ev.push({ e: 'exit', at: 0 }, { e: 'won', at: 0 }); return; }
+    B.got.add(o.id); B.ev.push({ e: 'open', id: o.id, k: o.k, c: o.c, r: o.r, at: 0 }); B.wait = .5; if (o.k === 'kuil') for (const h of B.team) { B.t0 = 0; heal(B, h, h, .3); }
+  }
+  function explore(B) { // satu langkah
+    if (B.team.some(h => h.way.length)) { B.wait = PACE; for (const h of line(B)) if (h.way.length) walk(B, h, h.way.shift()); return; }
+    if (!(B.path && B.path.length)) { if (B.path) { B.path = null; spread(B); } if (B.auto) { choose(B); if (B.path && !B.path.length) B.path = null; } if (!B.path) { B.wait = .05; return; } }
+    const to = B.path[0], foe = foeAt(B, to[0], to[1]); if (foe) { engage(B, foe.group); return; } const o = B.map.objs.find(x => x.r === to[1] && to[0] >= x.c && to[0] < x.c + x.w); if (o) { B.path = null; spread(B); touch(B, o); return; }
+    B.path.shift(); B.wait = PACE; let p = to; for (const h of line(B)) { const old = [h.c, h.r]; if (p[0] !== h.c || p[1] !== h.r) walk(B, h, p); p = old; }
+    const room = P.roomAt(B.map, to[0], to[1]); if (room && !B.seen.has(room.id)) { B.seen.add(room.id); B.ev.push({ e: 'room', id: room.id, at: 0 }); }
+  }
+  // Tempat terakhir di sebuah tahap, untuk disimpan. Pertarungan yang belum selesai diulang dari sebelum mulai.
+  const place = B => ({ n: B.n, at: B.team.map(h => [h.c, h.r]), hp: B.team.map(h => +(h.hp / h.a.hp).toFixed(3)), seen: [...B.seen], beat: [...B.beat], got: [...B.got], fell: B.fell });
+  function resume(S, run) { const B = start(S, { type: 'stage', n: run.n }), m = B.map; if (!run.at.every(([c, r]) => m.g[r] && m.g[r][c] === 1)) return B; B.team.forEach((h, i) => { [h.c, h.r] = run.at[i]; h.hp = h.a.hp * Math.max(.05, Math.min(1, run.hp[i])); }); B.seen = new Set(run.seen); B.beat = new Set(run.beat); for (const i of run.got) B.got.add(i); B.fell = run.fell; return B; }
+
   const nextUnit = B => units(B).sort((a, b) => a.next - b.next)[0];
   function turn(B) {
     const u = nextUnit(B), ours = mine(u); B.now = u.next; B.t0 = B.slow = 0; B.actor = u.id; B.ev.push({ e: 'turn', id: u.id, at: 0 });
@@ -222,23 +280,20 @@ const Battle = (() => {
     }
     for (const k in u.st) if (u.st[k].t > 0) u.st[k].t--;
     u.next = B.now + delay(u); if (++B.acts >= units(B).length) { B.acts = 0; B.round++; }
-    B.foes = alive(B); if (B.mark && !B.foes.some(f => f.id === B.mark.by)) B.mark = null; B.wait = B.t0 + (ours ? .42 : .34) + B.slow;
+    B.foes = alive(B); if (B.mark && !B.foes.some(f => f.id === B.mark.by)) B.mark = null; B.wait = B.t0 + (ours ? .42 : .34) + B.slow; if (B.team.some(h => h.dead)) B.fell = 1;
     if (!up(B).length) { B.phase = 'lost'; B.ev.push({ e: 'lost', at: B.t0 + .2 }); }
-    else if (!B.foes.length) {
-      if (B.wave >= B.waves.length - 1) { B.phase = 'won'; B.ev.push({ e: 'won', at: B.t0 }); return; }
-      B.phase = 'walk'; B.wait = B.t0 + WALK + .3; B.mark = null; B.ev.push({ e: 'walk', at: B.t0 + .3 });
-      for (const h of B.team) { if (h.hp > 0) heal(B, h, h, .12); [h.c, h.r] = HOME[h.pos]; B.ev.push({ e: 'move', id: h.id, c: h.c, r: h.r, at: B.t0 + .4, d: .5 }); }
-    } else if (B.round > B.max) { B.phase = 'lost'; B.late = true; B.ev.push({ e: 'lost', at: B.t0 }); }
+    else if (!B.foes.length) cleared(B);
+    else if (B.round > B.max) { B.phase = 'lost'; B.late = true; B.ev.push({ e: 'lost', at: B.t0 }); }
   }
   function step(B, dt) {
     if (B.phase === 'won' || B.phase === 'lost') return; B.wait -= dt; if (B.wait > 0) return;
-    if (B.phase === 'walk') { B.wave++; spawn(B); B.phase = 'fight'; B.wait = .35; return; }
+    if (B.phase === 'walk') { explore(B); return; }
     turn(B);
   }
   // Urutan giliran berikutnya, untuk ditampilkan.
   function order(B, n = 7) { const q = units(B).map(u => ({ u, t: u.next, d: delay(u) })), out = []; while (q.length && out.length < n) { q.sort((a, b) => a.t - b.t); out.push(q[0].u); q[0].t += q[0].d; } return out; }
   // Menjalankan sampai selesai tanpa layar; mengembalikan perkiraan detiknya.
-  function simulate(B, onEvent) { let t = 0; while (B.phase !== 'won' && B.phase !== 'lost') { t += Math.max(0, B.wait); B.wait = 0; step(B, 0); if (onEvent) B.ev.forEach(onEvent); B.ev.length = 0; } return t; }
-  return { start, step, refresh, regionOf, delay, wavesOf, order, simulate, has, lead, mine, FOE_ID, HOME, COLS, ROWS, setRng: f => { rng = f; } };
+  function simulate(B, onEvent) { let t = 0; B.auto = true; for (let i = 0; i < 2e4 && B.phase !== 'won' && B.phase !== 'lost'; i++) { t += Math.max(0, B.wait); B.wait = 0; step(B, 0); if (onEvent) B.ev.forEach(onEvent); B.ev.length = 0; } return t; }
+  return { start, engage, resume, place, visit, leader, guarded, waiting, step, refresh, regionOf, delay, wavesOf, order, simulate, has, lead, mine, FOE_ID, setRng: f => { rng = f; } };
 })();
 if (typeof module !== 'undefined') module.exports = Battle;

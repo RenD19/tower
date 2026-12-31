@@ -31,6 +31,9 @@ SHEETS = {  # berkas: (kolom, baris, nama tiap sel)
     '7b-pakaian-belakang-warrior.png': (7, 6, [f'back.{c}.{p}' if p in BACK else None for p in PIECE for c in W]),
     '7b-pakaian-belakang-mage.png': (14, 6, [n for p in PIECE for c in M for n in (None, f'back.{c}.{p}' if p in BACK else None)]),
     '11-bos.png': (4, 2, ['boss.' + k for k in 'slime jamur kadal hantu golem babi tengkorak mata'.split()]),
+    # Peta campaign: lima potong untuk tiap daerah (hue 0 sampai 7), lalu benda di peta.
+    '12-peta-rintangan.png': (8, 5, [f'map.{h}.{k}' for k in ('tinggi', 'lebar', 'hal1', 'hal2', 'hias') for h in range(8)]),
+    '13-peta-benda.png': (4, 3, ['obj.' + k for k in 'kayu kayu2 emas emas2 gerbang portal kuil kuil2 bijih kayubakar esensi api'.split()]),
 }
 MID = {'belakang-mage': [65, 165, 279, 373, 480, 578, 690, 790, 903, 1005, 1125, 1230, 1358, 1470]}  # tengah kolom yang jaraknya tidak rata, untuk lebar lembar 1536
 
@@ -127,6 +130,10 @@ def sheet(path, cols, rows, names):
     if 'cart' in out:  # sisa latar yang bercampur cahaya lentera
         a = np.array(out['cart']); c = a.astype(int); a[np.minimum(c[..., 0], c[..., 2]) - c[..., 1] > 70, 3] = 0; out['cart'] = Image.fromarray(a, 'RGBA')
     if '11-bos' in path: out = {k: v.resize([round(n * .74) for n in v.size], Image.LANCZOS) for k, v in out.items()}
+    if '12-peta' in path:  # kerikil lepas milik pulau melayang ikut terpotong di sel bawahnya
+        a = np.array(out['map.7.hal2']); lab, n = ndimage.label(a[..., 3] > 40); size = np.bincount(lab.ravel()); size[0] = 0; a[ndimage.binary_dilation((lab > 0) & (lab != size.argmax()), iterations=2)] = 0; im = Image.fromarray(a, 'RGBA'); out['map.7.hal2'] = im.crop(im.getchannel('A').getbbox())
+        out = {k: v.resize([round(n * .7) for n in v.size], Image.LANCZOS) for k, v in out.items()}
+    if '13-peta' in path: out = {k: v.resize([round(n * (.8 if k in ('obj.gerbang', 'obj.portal') else .55)) for n in v.size], Image.LANCZOS) for k, v in out.items()}
     if '5-status' in path or '3-ikon' in path: out = {k: v.resize([max(1, round(n * 96 / max(v.size))) for n in v.size], Image.LANCZOS) for k, v in out.items()}  # ikon kecil tidak perlu sebesar aslinya
     for c in [n[:-5] for n in names if n and n.endswith('.body') and n[:-5] in SLEEVE]:
         out[c + '.body'], pad = sleeveless(out[c + '.body'], SLEEVE[c])

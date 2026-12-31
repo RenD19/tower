@@ -2,7 +2,7 @@
 const Data = (() => {
   const T = {
     foeHp: 17, foeHpGrow: 1.162, foeDmg: 9, foeDmgGrow: 1.147,
-    foeDef: .12, boss: 7, mini: 3.2, stageRounds: 30, trialRounds: 24,
+    foeDef: .12, boss: 7, mini: 3.2, stageRounds: 15, trialRounds: 14, // batas ronde tiap pertarungan
     teamHp: 2.5, teamDmg: 1.1, bossSpd: 1.3, comeback: .3, lateFrom: 75, lateHp: 1.033, lateDmg: 1.025, // penyesuaian untuk 3 tokoh; comeback = HP tokoh yang bangkit di gelombang berikutnya; late = musuh tumbuh lebih cepat setelah tahap itu
     resil: 100, resilTurns: 3, bag: 120, maxOffline: 24,
   };
@@ -189,17 +189,17 @@ const Data = (() => {
 
   // Misi pemandu, berurutan. Setelah habis, misi tahap terus dibuat otomatis.
   const GUIDE = [
-    { t: 'Clear stage 2', k: 'best', n: 2, r: { ticket: 3 }, tab: 'kemah' },
+    { t: 'Clear stage 2', k: 'best', n: 2, r: { ticket: 3 }, tab: 'arena' },
     { t: 'Summon skills 3 times', k: 'pulls', n: 3, r: { gold: 200 }, tab: 'skill' },
     { t: 'Upgrade gear slots 3 times', k: 'gearUp', n: 3, r: { ore: 30 }, tab: 'karakter' },
-    { t: 'Clear stage 5', k: 'best', n: 5, r: { gem: 300 }, tab: 'kemah' },
+    { t: 'Clear stage 5', k: 'best', n: 5, r: { gem: 300 }, tab: 'arena' },
     { t: 'Upgrade the Cart to level 2', k: 'cart', n: 2, r: { wood: 60, stone: 60 }, tab: 'kemah' },
     { t: 'Claim the cart once', k: 'claims', n: 1, r: { ticket: 5 }, tab: 'kemah' },
     { t: 'Upgrade skill slots 3 times', k: 'skillUp', n: 3, r: { ess: 40 }, tab: 'skill' },
-    { t: 'Clear stage 10', k: 'best', n: 10, r: { gem: 500 }, tab: 'kemah' },
+    { t: 'Clear stage 10', k: 'best', n: 10, r: { gem: 500 }, tab: 'arena' },
     { t: 'Clear the Old Vault once', k: 'trials', n: 1, r: { ticket: 5 }, tab: 'jelajah' },
     { t: 'Upgrade the Tent to level 3', k: 'tent', n: 3, r: { wood: 150, stone: 150 }, tab: 'kemah' },
-    { t: 'Beat the Slime King at stage 15', k: 'best', n: 15, r: { gem: 800 }, tab: 'kemah' },
+    { t: 'Beat the Slime King at stage 15', k: 'best', n: 15, r: { gem: 800 }, tab: 'arena' },
     { t: 'Reach Tower floor 3', k: 'tower', n: 3, r: { egg: 2 }, tab: 'jelajah' },
     { t: 'Hatch 2 eggs', k: 'hatched', n: 2, r: { gem: 300 }, tab: 'hewan' },
     { t: 'Pick a tier 2 class (level 18)', k: 'tier', n: 2, r: { ticket: 20 }, tab: 'karakter' },

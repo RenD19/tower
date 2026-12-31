@@ -12,7 +12,11 @@ function spend(S, now) {
     const all = [0, 1, 2, 3].flatMap(i => [[S.slotLv[i] - 4, G.upSlot, i], [S.pasLv[i], G.upPas, i]]).filter(([, f, i]) => i < (f === G.upSlot ? G.openSlots(S) : G.openPas(S))).sort((a, b) => a[0] - b[0])[0]; if (all[1](S, all[2])) go = true; }
 }
 const SPEED = 2; // pemain simulasi memakai kecepatan 2x
-function fight(S, mode) { const b = B.start(S, mode); b.t = B.simulate(b, e => { if (e.e === 'kill' && mode.type === 'stage') G.onKill(S, b.n, e.boss, e.part); }) / SPEED; rounds.push(b.round); return b; }
+const CUT = 4; // cut-in dan layar hasil, detik per tahap
+// Pemain simulasi memakai Auto: semua peti dibuka dulu, baru ke gerbang.
+function fight(S, mode) {
+  const b = B.start(S, mode); b.t = B.simulate(b, e => { if (mode.type !== 'stage') return; if (e.e === 'kill') G.onKill(S, b.n, e.boss, e.part); else if (e.e === 'open') G.openChest(S, b.n, e.k); }) / SPEED + CUT; rounds.push(b.round); return b;
+}
 const rounds = [];
 function run(plan, days, sd = 7, log = true) {
   G.setRng(seed(sd)); B.setRng(seed(sd + 1)); let now = new Date(2027, 0, 1, 7).getTime(); const S = G.create(plan.map(p => p[0]), now); S.plan = plan; const marks = [];
@@ -20,8 +24,10 @@ function run(plan, days, sd = 7, log = true) {
     G.newDay(S, now); G.claim(S, now); spend(S, now); let left = 720;
     for (const k in D.TRIALS) if (S.level >= D.TRIALS[k].level) while (G.trialLeft(S, k) > 0) { const t = G.trial(S, k); const b = fight(S, { type: 'trial', key: k, lv: t.best + 1 }); left -= b.t; if (b.phase === 'won') G.payTrial(S, k, t.best + 1); else if (t.best) G.payTrial(S, k, t.best); else break; }
     if (S.level >= D.TOWER_LEVEL) for (;;) { const b = fight(S, { type: 'tower', f: S.tower + 1 }); left -= b.t; if (b.phase === 'won') G.winTower(S); else break; }
-    let clock = 0;
-    while (left > 0) { const n = S.stage, b = fight(S, { type: 'stage', n }); left -= b.t + .8; clock += b.t + .8; if (b.phase === 'won') G.winStage(S, n); else G.loseStage(S, n); if (clock > 60) { clock = 0; spend(S, now); } G.retry(S);
+    let clock = 0, lost = 0;
+    while (left > 0) { const n = S.best + 1;
+      if (lost && G.teamPower(S) < lost * 1.04) { while (S.quick < G.QUICK && S.best) { G.quick(S, S.best, B.wavesOf({ type: 'stage', n: S.best }).waves); left -= 2; } spend(S, now); if (G.teamPower(S) < lost * 1.04) break; } // tertahan: Quick Explore, lalu menunggu lebih kuat
+      const b = fight(S, { type: 'stage', n }); left -= b.t; clock += b.t; if (b.phase === 'won') { G.winStage(S, n, !b.fell); lost = 0; } else lost = G.teamPower(S); if (clock > 60) { clock = 0; spend(S, now); }
       if (d === 1 && s === 0) for (const m of [120, 300, 600]) if (720 - left >= m && !marks.includes(m)) { marks.push(m); if (log) console.log(`  menit ${m / 60}: tahap ${S.best}, level ${S.level}`); } }
     now += 720e3; G.accrue(S, now); if (d === 1 && log) console.log(`  sesi ${s + 1}: tahap ${S.best}, level ${S.level}, kekuatan ${G.teamPower(S)}, gerobak ${S.cart}`);
     now += (s === 3 ? 9 : 4.8) * 3600e3; G.accrue(S, now);

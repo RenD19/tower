@@ -16,7 +16,7 @@ const Game = (() => {
   function create(team, now) {
     const list = Array.isArray(team) ? team : [team, team === 'warrior' ? 'mage' : 'warrior', 'mage'];
     const S = {
-      v: 2, heroes: list.map((c, i) => newHero(c, i)), focus: 0, hunt: null, level: 1, exp: 0, stage: 1, best: 0, push: true, lossPower: 0,
+      v: 2, heroes: list.map((c, i) => newHero(c, i)), focus: 0, hunt: null, level: 1, exp: 0, stage: 1, best: 0, camp: {}, run: null, quick: 0,
       res: { gold: 100, gem: 300, ticket: 1, wood: 40, stone: 40, ore: 20, ess: 20, egg: 0 },
       gearLv: {}, bag: [], nextId: 1, melt: -1,
       skills: {}, slotLv: [0, 0, 0, 0], pasLv: [0, 0, 0, 0], pity: 0,
@@ -48,10 +48,11 @@ const Game = (() => {
     const S = JSON.parse(text);
     if (!S || !(S.v === 1 ? CLASSES[S.cls] : S.v === 2 && Array.isArray(S.heroes) && S.heroes.length === TEAM && S.heroes.every(h => CLASSES[h.cls])) || !S.res || !S.afk) throw new Error('Unknown save data');
     if (S.v === 1 && S.slots.length === 5) { // simpanan versi 1: slot kelima menjadi slot pasif pertama, tingkatnya ikut pindah
-      S.pasLv = [S.slotLv[4], 0, 0, 0]; S.pas = [null, null, null, null]; S.slots.length = S.slotLv.length = 4; S.lossPower = 0; S.push = true;
+      S.pasLv = [S.slotLv[4], 0, 0, 0]; S.pas = [null, null, null, null]; S.slots.length = S.slotLv.length = 4; 
       for (const g of [...Object.values(S.gear), ...S.bag]) g.sub = g.sub.map(([k, v]) => k === 'aspd' ? ['spd', v] : k === 'def' ? ['def', v * 4] : [k, v]);
     }
     const base = create('warrior', now); // isi kunci baru yang belum ada di simpanan lama
+    if (!S.camp) for (let n = S.camp = {}, i = 1; i <= S.best; i++) n[i] = 1; delete S.push; delete S.lossPower; // sebelum ada campaign: tahap yang sudah dilewati dianggap selesai dengan satu bintang
     for (const k in base) if (k !== 'heroes' && S[k] === undefined) S[k] = base[k];
     for (const k of ['res', 'n', 'opt', 'gearLv']) S[k] = { ...base[k], ...S[k] };
     for (const k in S.res) if (!Number.isFinite(S.res[k])) S.res[k] = 0;
@@ -255,7 +256,7 @@ const Game = (() => {
   function build(S, k, now) { accrue(S, now); if (!pay(S, buildCost(S, k))) return false; S[k]++; return true; }
 
   // ---- Harian, ujian, menara
-  function newDay(S, now) { const d = dayOf(now); if (d === S.day) return false; S.day = d; S.daily = {}; S.dailyDone = {}; for (const k in S.trials) S.trials[k].used = 0; S.extra = {}; S.res.ticket += 2; return true; }
+  function newDay(S, now) { const d = dayOf(now); if (d === S.day) return false; S.day = d; S.daily = {}; S.dailyDone = {}; for (const k in S.trials) S.trials[k].used = 0; S.extra = {}; S.quick = 0; S.res.ticket += 2; return true; }
   function daily(S, id, n) { S.daily[id] = (S.daily[id] || 0) + n; }
   const dailyProgress = (S, m) => m.id === 'all' ? D.DAILY.filter(x => x.id !== 'all' && S.dailyDone[x.id]).length : Math.min(m.n, S.daily[m.id] || 0);
   const give = (S, r) => { for (const k in r) S.res[k] += r[k]; };
@@ -291,7 +292,7 @@ const Game = (() => {
 
   // ---- Misi pemandu
   function guide(S) {
-    const g = D.GUIDE[S.guide] || (n => ({ t: 'Clear stage ' + n, k: 'best', n, r: { gem: 250, ticket: 2 }, tab: 'kemah' }))(Math.max(20, (S.guide - D.GUIDE.length + 4) * 5));
+    const g = D.GUIDE[S.guide] || (n => ({ t: 'Clear stage ' + n, k: 'best', n, r: { gem: 250, ticket: 2 }, tab: 'arena' }))(Math.max(20, (S.guide - D.GUIDE.length + 4) * 5));
     const v = g.k === 'tier' ? teamTier(S) : g.k in S.n ? S.n[g.k] : S[g.k]; return { ...g, v: Math.min(v, g.n), done: v >= g.n };
   }
   function takeGuide(S) { const g = guide(S); if (!g.done) return null; S.guide++; give(S, g.r); return g.r; }
@@ -299,21 +300,30 @@ const Game = (() => {
   // ---- Hasil pertarungan
   const killGold = n => 2.2 * Math.pow(1.047, n), killExp = n => 3 * Math.pow(1.05, n);
   function onKill(S, n, boss, part = 1) { const m = boss ? 6 : part; S.res.gold += killGold(n) * m; S.n.kills++; daily(S, 'kill', 1); return addExp(S, killExp(n) * m); }
-  function winStage(S, n) {
-    const out = { first: n > S.best };
-    if (out.first) { S.best = n; const big = n % 15 === 0, mid = n % 5 === 0; out.r = { gem: big ? 200 : mid ? 60 : 15, ...(big ? { ticket: 5, egg: 1 } : mid ? { ticket: 1 } : {}), ore: Math.round(9 * Math.pow(1.034, n)), ess: Math.round(7 * Math.pow(1.034, n)) }; }
-    else out.r = { ore: Math.max(1, Math.round(.35 * Math.pow(1.034, n))), ess: Math.max(1, Math.round(.28 * Math.pow(1.034, n))) };
-    give(S, out.r);
-    if (rng() < (out.first ? .5 : .1)) { out.gear = makeGear(S, n, rollRarity(S)); addGear(S, out.gear); }
-    S.stage = S.push || out.first ? S.best + 1 : n;
-    return out;
+  // Catatan tiap tahap (S.camp) = jumlah dari: 1 gerbang tercapai, 2 semua peti terbuka, 4 tidak ada yang tumbang, lalu yang sudah diambil: 8 peti kayu, 16 peti emas, 32 temuan.
+  const BIT = { kayu: 8, emas: 16, bijih: 32, kayubakar: 32, esensi: 32 }, note = (S, n) => S.camp[n] || 0, stars = (S, n) => [1, 2, 4].filter(b => note(S, n) & b).length, mark = (S, n, b) => { S.camp[n] = note(S, n) | b; };
+  const found = (S, n) => Object.fromEntries(Object.keys(BIT).filter(k => note(S, n) & BIT[k]).map(k => [k, 1]));
+  const oreAt = (n, k) => Math.max(1, Math.round(k * Math.pow(1.034, n)));
+  // Isi peti dan temuan hanya sekali untuk tiap tahap. Peti emas selalu berisi perlengkapan.
+  function openChest(S, n, k) {
+    if (!BIT[k] || note(S, n) & BIT[k]) return null; mark(S, n, BIT[k]); if ((note(S, n) & 24) === 24) mark(S, n, 2);
+    const r = { kayu: { ore: oreAt(n, 4), ess: oreAt(n, 3) }, emas: { ore: oreAt(n, 5), ess: oreAt(n, 4) }, bijih: { ore: oreAt(n, 5) }, esensi: { ess: oreAt(n, 5) }, kayubakar: { wood: Math.round(30 + n * 3) } }[k]; give(S, r);
+    if (k === 'emas') { r.items = [makeGear(S, n, rollRarity(S, 1))]; addGear(S, r.items[0]); } return r;
   }
-  function loseStage(S, n) { S.push = false; S.lossPower = teamPower(S); S.stage = Math.max(1, Math.min(n - 1, S.best)); }
-  // Setelah kalah, coba lagi sendiri begitu kekuatan naik 4%.
-  function retry(S) { if (!S.push && teamPower(S) >= S.lossPower * 1.04) { S.push = true; S.stage = S.best + 1; return true; } return false; }
+  function winStage(S, n, clean) { // sampai di gerbang
+    const out = { first: n > S.best }, r = out.r = out.first ? { gem: n % 15 === 0 ? 200 : n % 5 === 0 ? 60 : 15, ...(n % 15 === 0 ? { ticket: 5, egg: 1 } : n % 5 === 0 ? { ticket: 1 } : {}) } : { ore: oreAt(n, .35), ess: oreAt(n, .28) };
+    give(S, r); if (!out.first && rng() < .1) { r.items = [makeGear(S, n, rollRarity(S))]; addGear(S, r.items[0]); }
+    if (out.first) S.best = n; mark(S, n, 1 | (clean ? 4 : 0)); S.stage = Math.min(n + 1, S.best + 1); return out;
+  }
+  // Quick Explore: hasil mengulang tahap yang sudah selesai, tanpa berjalan. waves dari Battle.wavesOf.
+  const QUICK = 20;
+  function quick(S, n, waves) {
+    if (S.quick >= QUICK || n > S.best) return null; S.quick++; const gold = S.res.gold, stage = S.stage; let up = 0, exp = 0; for (const w of waves.flat()) { exp += killExp(n) * (w.boss ? 6 : w.part); up += onKill(S, n, w.boss, w.part); }
+    const r = { ...winStage(S, n, false).r, gold: S.res.gold - gold, exp }; S.stage = stage; return { r, up };
+  }
 
   return { TEAM, NAMES, HAIRS, create, load, stats, power, teamPower, teamTier, lineOf, canAdvance, place, unequip, wearer, swapGear, teamBest, helps, skillValue, skillMult, pasMult, openPas, upPas, fill, starMult, gearMain, expNeed, addExp, pathOf, classChoices, setClass, pool, openSlots, pull, pullCost, autoSkills, equipSkill, slotCost, gearCost,
     makeGear, addGear, equip, equipBest, better, melt, meltAll, meltValue, can, pay, upGear, upSlot, SUMMON, capHours, rates, accrue, claim, build, buildCost, newDay, dailyProgress, takeDaily, trial, trialLeft, buyEntry,
-    EXTRA, trialStage, trialReward, payTrial, towerStage, towerReward, winTower, hatch, guide, takeGuide, onKill, winStage, loseStage, retry, setRng: f => { rng = f; }, dayOf };
+    EXTRA, trialStage, trialReward, payTrial, towerStage, towerReward, winTower, hatch, guide, takeGuide, onKill, winStage, openChest, found, stars, note, quick, QUICK, setRng: f => { rng = f; }, dayOf };
 })();
 if (typeof module !== 'undefined') module.exports = Game;
