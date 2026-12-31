@@ -16,6 +16,8 @@ const VFX = (() => {
   };
   const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
   const blob = (g, x, y, r, stops) => { const q = g.createRadialGradient(x, y, 0, x, y, r); for (const [k, c] of stops) q.addColorStop(k, c); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+  // Bayangan gelap memudar, digambar sekali per warna karena dipakai hampir semua efek.
+  const gelapan = {}, bayang = col => gelapan[col] || (gelapan[col] = (() => { const e = document.createElement('canvas'); e.width = e.height = 128; blob(e.getContext('2d'), 64, 64, 64, [[0, rgba(col, 1)], [.55, rgba(col, .75)], [1, rgba(col, 0)]]); return e; })());
   const poly = (g, pts) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); };
   // Sapuan kuas: busur yang tebal di kepala dan robek di ekor. a0 = ekor, a1 = kepala.
   function brush(g, r, a0, a1, w, { sq = 1, seed = 1, torn = 1, half = 0, tip = 0 } = {}) {
@@ -41,7 +43,7 @@ const VFX = (() => {
   // ---- Bentuk. u = 0..1 sepanjang umur lapisan, R = jari-jari dalam satuan acuan, o = pilihan, c = palet.
   const KIND = {
     // Bercak gelap di tanah: membuat warna terang terbaca di rumput hijau.
-    gelap(g, u, R, o, c) { const a = Math.min(1, u * 6, (1 - u) * 2.2) * (o.a || .62); g.scale(1, o.sq || .8); blob(g, 0, 0, R, [[0, rgba(c.dark, a)], [.55, rgba(c.dark, a * .75)], [1, rgba(c.dark, 0)]]); },
+    gelap(g, u, R, o, c) { const a = Math.min(1, u * 6, (1 - u) * 2.2) * (o.a || .62); g.scale(1, o.sq || .8); g.globalAlpha *= a; g.drawImage(bayang(c.dark), -R, -R, R * 2, R * 2); },
     pijar(g, u, R, o, c) { const a = Math.min(1, u * 8, (1 - u) * 1.8), r = R * mix(o.from === undefined ? .7 : o.from, 1, out(u)); g.scale(1, o.sq || 1); blob(g, 0, 0, r, [[0, rgba(c.core, a)], [.22, rgba(c.hot, a * .95)], [.5, rgba(c.main, a * .6)], [1, rgba(c.main, 0)]]); },
     // Kilat putih satu kedip: menutup badan tepat saat pose berganti.
     kilat(g, u, R, o, c) { const r = R * mix(.75, 1.05, out(u)), a = (1 - u * u); blob(g, 0, 0, r * 1.45, [[0, rgba(c.hot, a)], [.55, rgba(c.main, a * .6)], [1, rgba(c.main, 0)]]); g.globalAlpha = Math.min(1, (1 - u) * 4); g.fillStyle = c.hot; spikes(g, o.n || 13, r * 1.12, .55, o.seed || 3); g.fillStyle = c.core; spikes(g, o.n || 13, r, mix(.6, .4, u), o.seed || 3); },

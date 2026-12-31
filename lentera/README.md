@@ -19,6 +19,10 @@ Buka `index.html` di browser, tanpa langkah build.
 | `sw.js`, `manifest.json` | Versi web tetap jalan offline dan bisa dipasang ke layar utama |
 | `src/main.js` | Tampilan dan tombol |
 
+## Kelancaran
+
+Gambar besar tidak diperkecil tiap frame: `sharp()` di `src/scene.js` memotretnya sekali seukuran piksel layar, `posed()` menyimpan pose tokoh (24 pose per detik), dan `ground()` menempel tanah yang sudah jadi. Ketajaman arena paling tinggi 2x dan turun sendiri kalau HP tetap berat (`pace`). Pengaturan "Show FPS" menampilkan kecepatannya.
+
 ## Pertarungan
 
 - Giliran: jeda = 1000 / akar(SPD). Satu ronde = aksi sebanyak peserta; kalah kalau ketiga tokoh jatuh atau ronde habis. Tokoh yang jatuh bangkit dengan sebagian HP di gelombang berikutnya. Jeda skill dan status dihitung dalam giliran pemiliknya.

@@ -29,10 +29,32 @@ const Scene = (() => {
   let cv, cx, lx, W = 170, H = 280, scale = 2, cam = 0, time = 0, shake = 0, walking = 0, petHop = 0, flash = 0, flashCol = '#fff', banner = null, still = false, cartY = 0, floor = 0, cxHero = 0;
   let nums = [], fx = [], bits = [], queue = [], clock = 0, V = new Map(), cur = null, tiles = [];
   const glow = {}, CW = 20, CH = 20, HEAD = 96, FOOT = 94; // ukuran petak; ruang tombol di atas dan bawah dalam piksel layar
-  let TOP = 43;
+  let TOP = 43, level = 0, slow = 0, seen = 0, spent = 0;
+  // Gambar dipotret sekali dalam ukuran piksel layar, lalu ditempel satu banding satu. Memperkecil gambar besar tiap frame adalah beban terberat di HP.
+  let sharps = new WeakMap();
+  function sharp(img, w, h) {
+    const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale)); if (img.width === cw && img.height === ch || !Sprites.smooth) return img;
+    let m = sharps.get(img); if (!m) sharps.set(img, m = {}); const k = cw + 'x' + ch; if (m[k]) return m[k];
+    const c = canvas(cw, ch), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, cw, ch); return m[k] = c;
+  }
+  const paste = (img, x, y, w, h) => lx.drawImage(sharp(img, w, h), x, y, w, h);
+  // Potret pose tokoh. Pose yang sama dipakai lagi, yang paling lama tidak dipakai diganti (kanvasnya didaur ulang).
+  const BOX = [80, 76, 40, 60], POSES = 120, poses = new Map(); let poseZ = 0;
+  function posed(key, make) {
+    const z = Math.min(scale, 4); if (z !== poseZ) { poses.clear(); poseZ = z; } let c = poses.get(key); if (c) { poses.delete(key); poses.set(key, c); return c; }
+    if (poses.size >= POSES) { const old = poses.keys().next().value; c = poses.get(old); poses.delete(old); } else c = canvas(Math.ceil(BOX[0] * z), Math.ceil(BOX[1] * z));
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'medium'; g.setTransform(z, 0, 0, z, BOX[2] * z, BOX[3] * z); make(g); poses.set(key, c); return c;
+  }
+  // Kalau HP tetap berat, ketajaman arena diturunkan bertahap. Diukur dari jarak antar frame selama arena tampil.
+  const SHARP = [2, 1.6, 1.25]; let before = 0, fixed = false, rate2 = '', worst = 0;
+  function pace(real) {
+    if (real > .25) return; seen += real; spent++; worst = Math.max(worst, real); if (seen < 2) return; const ms = seen / spent * 1000; rate2 = Math.round(1000 / ms) + ' fps, worst ' + Math.round(worst * 1000) + ' ms, ' + cv.width + ' px'; worst = 0; seen = spent = 0; slow = ms > 21 ? slow + 1 : 0; if (fixed) return;
+    if (before && slow) { if (Math.abs(ms - before) < 1.2) { level--; fixed = true; before = 0; size(); return; } before = 0; } // tidak menolong (misalnya mode hemat baterai): kembalikan
+    if (slow >= 2 && level < SHARP.length - 1) { before = ms; level++; slow = 0; size(); }
+  }
   function light(r, col) { return glow[r + col] || (glow[r + col] = (() => { const c = canvas(r * 2, r * 2), g = c.getContext('2d'); for (let k = 4; k > 0; k--) { g.fillStyle = col; g.globalAlpha = .075; const q = r * k / 4; for (let y = -q; y < q; y++) { const w = Math.round(Math.sqrt(q * q - y * y)); g.fillRect(r - w, Math.round(r + y), w * 2, 1); } } return c; })()); }
-  function init(el) { cv = el; cx = lx = cv.getContext('2d'); still = matchMedia('(prefers-reduced-motion: reduce)').matches; size(); addEventListener('resize', size); }
-  function size() { const r = cv.getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1); if (!r.width) return; cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); const bw = Battle.COLS * CW, bh = Battle.ROWS * CH;
+  function init(el) { cv = el; cx = lx = cv.getContext('2d', { alpha: false }); still = matchMedia('(prefers-reduced-motion: reduce)').matches; size(); addEventListener('resize', size); }
+  function size() { const r = cv.getBoundingClientRect(), dpr = Math.min(SHARP[level], devicePixelRatio || 1); if (!r.width) return; sharps = new WeakMap(); plate = null; cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); const bw = Battle.COLS * CW, bh = Battle.ROWS * CH;
     scale = Math.max(1, Math.floor(Math.min(cv.width / (bw + 5), (cv.height - (HEAD + FOOT) * dpr) / (bh + 6)) * 2) / 2); W = Math.ceil(cv.width / scale); H = Math.ceil(cv.height / scale); TOP = Math.round((HEAD * dpr / scale + H - FOOT * dpr / scale - bh) / 2) + 4; }
   const say = (x, y, text, col, big) => { if (nums.length > 40) nums.shift(); const pile = nums.filter(n => n.t < .25 && Math.abs(n.x - x) < 12).length; nums.push({ x, y: y - pile * 6, text, col, big, t: 0, vx: (Math.random() - .5) * 8 }); };
   const spark = (x, y, col, n, sp = 40) => { for (let i = 0; i < n && bits.length < 160; i++) { const a = Math.random() * 7, v = sp * (.3 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, col, t: .3 + Math.random() * .35 }); } };
@@ -54,7 +76,7 @@ const Scene = (() => {
   // Bila banyak sasaran, efeknya digambar sekali ke lembar bantu lalu ditempel ke tiap sasaran (g), supaya ringan di HP.
   const drawCode = (f, z) => {
     const k = CW / VFX.T * f.z, S = { x: (f.from.x - f.x) / k, y: (f.from.y - f.y) / k, tx: 0, ty: 0, arah: f.arah === 'kiri' && f.flip ? 'kanan' : f.arah, musuh: f.musuh }, o = { pal: f.pal, skip: (kind, l) => kind === 'angka' || (l.at || 'diri') !== f.at }; if (f.at === 'diri') S.x = S.y = 0; else if (f.flip) S.x = -S.x;
-    if (f.g) { const R = CW * 2.6 * f.z, n = Math.ceil(R * 2 * scale), b = f.g[z] || (f.g[z] = { c: canvas(n, n), t: -1 }); if (b.t !== f.t) { b.t = f.t; const q = b.c.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, n, n); q.setTransform(k * scale, 0, 0, k * scale, n / 2, n / 2); VFX.draw(q, f.code, f.t, S, z, o); } lx.drawImage(b.c, f.x - n / scale / 2, f.y - n / scale / 2, n / scale, n / scale); return; }
+    if (f.g) { const R = CW * 2.6 * f.z, n = Math.ceil(R * 2 * scale), m = Math.ceil(n * .6), b = f.g[z] || (f.g[z] = { c: canvas(m, m), t: -1 }), tick = Math.floor(f.t * 30); if (b.t !== tick) { b.t = tick; const q = b.c.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, m, m); q.setTransform(k * scale * .6, 0, 0, k * scale * .6, m / 2, m / 2); VFX.draw(q, f.code, f.t, S, z, o); } lx.drawImage(b.c, f.x - n / scale / 2, f.y - n / scale / 2, n / scale, n / scale); return; }
     lx.save(); lx.translate(f.x, f.y); lx.scale(f.flip ? -k : k, k); VFX.draw(lx, f.code, f.t, S, z, o); lx.restore();
   };
   const act = (v, name) => { v.act = name; v.at = 0; };
@@ -108,15 +130,31 @@ const Scene = (() => {
   }
   const ease = k => 1 - (1 - k) * (1 - k), pos = v => { const k = 1 - ease(Math.min(1, v.mt / v.md)); return { x: v.x + v.fx * k, y: v.y + v.fy * k, moving: v.mt < v.md }; };
   // Tanah ditambah petak catur samar yang ikut bergeser saat berjalan.
+  // Tanah dan petaknya dipotret; saat diam hanya satu tempelan, saat berjalan potongan yang sama digeser.
+  let plate = null;
   const ground = (img, off, hue) => {
-    const o = half(off), w = img.wide ? Math.max(W, Battle.COLS * CW) : img.w, h = img.wide ? Math.round(w * img.height / img.width * 2) / 2 : img.h, x0 = (W - w) / 2; for (let y = o % h - h; y < H; y += h) lx.drawImage(img, x0, y, w, h);
-    lx.fillStyle = THEME[hue][0]; lx.globalAlpha = img.wide ? .13 : .2; const y0 = TOP + o, n = Math.ceil((y0 + CH) / CH), rows = Math.ceil(H / CH) + 1; for (let i = 0; i < rows; i++) { const r = i - n, y = y0 + r * CH; for (let c = -2; c < Battle.COLS + 2; c++) if ((r + c) & 1) lx.fillRect(left() + c * CW, y, CW, CH); } lx.globalAlpha = 1;
+    const w = img.wide ? Math.max(W, Battle.COLS * CW) : img.w, h = Math.round((img.wide ? w * img.height / img.width : img.h) * scale) / scale, o = Math.round(off * scale) / scale, id = hue + '|' + cv.width + '|' + cv.height;
+    if (!plate || plate.id !== id) { // petak: dua baris lebih tinggi dari layar supaya bisa digeser
+      const c = canvas(cv.width, Math.ceil((H + CH * 2) * scale)), g = c.getContext('2d'); g.scale(scale, scale); g.fillStyle = THEME[hue][0]; g.globalAlpha = img.wide ? .13 : .2; const y0 = TOP % (CH * 2) - CH * 2;
+      for (let r = 0; r * CH < H + CH * 5; r++) for (let q = -2; q < Battle.COLS + 2; q++) if ((r + q) & 1) g.fillRect(left() + q * CW, y0 + r * CH, CW, CH); plate = { id, grid: c, still: canvas(cv.width, cv.height), at: null };
+    }
+    const lay = g => { const im = sharp(img, w, h), x0 = Math.round((W - w) / 2 * scale), hh = Math.round(h * scale), oo = Math.round(o * scale), two = Math.round(CH * 2 * scale); for (let y = oo % hh - hh; y < cv.height; y += hh) g.drawImage(im, x0, y, Math.round(w * scale), hh); g.drawImage(plate.grid, 0, oo % two - two); };
+    if (shake > .2) { lx.save(); const m = lx.getTransform(); lx.setTransform(1, 0, 0, 1, m.e, m.f); } else { lx.save(); lx.setTransform(1, 0, 0, 1, 0, 0); }
+    if (walking > .05) lay(lx); else { if (plate.at !== o) { plate.at = o; lay(plate.still.getContext('2d')); } lx.drawImage(plate.still, 0, 0); } lx.restore();
   };
-  const shadow = (x, y, w) => { lx.fillStyle = '#1b143055'; if (Sprites.smooth) { lx.beginPath(); lx.ellipse(x, y + .5, w * .6, w * .17, 0, 0, 7); return lx.fill(); } lx.fillRect(Math.round(x - w / 2), Math.round(y), w, 2); lx.fillRect(Math.round(x - w / 2) + 1, Math.round(y) - 1, w - 2, 4); };
+  const blots = {}, blot = w => blots[w] || (blots[w] = (() => { const c = canvas(Math.ceil(w * 1.2 * 4), Math.ceil(w * .34 * 4)), g = c.getContext('2d'); g.fillStyle = '#1b143055'; g.beginPath(); g.ellipse(c.width / 2, c.height / 2, c.width / 2, c.height / 2, 0, 0, 7); g.fill(); return c; })());
+  const shadow = (x, y, w) => { lx.fillStyle = '#1b143055'; if (Sprites.smooth) return paste(blot(w), x - w * .6, y + .5 - w * .17, w * 1.2, w * .34); lx.fillRect(Math.round(x - w / 2), Math.round(y), w, 2); lx.fillRect(Math.round(x - w / 2) + 1, Math.round(y) - 1, w - 2, 4); };
   const half = v => Math.round(v * 2) / 2; // posisi kelipatan setengah, sama dengan piksel gambar lembar
-  const put = (img, x, y) => { const w = img.w || img.width, h = img.h || img.height; lx.drawImage(img, half(x - w / 2), half(y - h), w, h); };
+  const put = (img, x, y) => { const w = img.w || img.width, h = img.h || img.height; paste(img, half(x - w / 2), half(y - h), w, h); };
   const cellBox = (c, r, s, col, a) => { lx.globalAlpha = a; lx.fillStyle = col; lx.fillRect(left() + c * CW + 1, TOP + r * CH + 1, s * CW - 2, s * CH - 2); lx.globalAlpha = 1; };
 
+  // Tulisan bergaris tepi dipotret sekali; angka yang sama dipakai lagi.
+  const labels = new Map();
+  function label(text, col, font) {
+    const k = text + col + font; let c = labels.get(k); if (c) return c; if (labels.size > 80) labels.delete(labels.keys().next().value);
+    cx.font = font; const px = parseFloat(font.slice(4)), line = scale * 1.6, w = Math.ceil(cx.measureText(text).width + line * 2 + 2); c = canvas(w, Math.ceil(px * 1.5 + line)); c.base = Math.round(px * 1.1 + line / 2);
+    const g = c.getContext('2d'); g.font = font; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = line; g.strokeStyle = Sprites.INK; g.strokeText(text, w / 2, c.base); g.fillStyle = col; g.fillText(text, w / 2, c.base); labels.set(k, c); return c;
+  }
   function drawFx(f) {
     const k = f.t / f.d; if (f.im) { const im = f.im, e = f.hit ? k : k * k, z = f.z * (f.hit ? .7 + .3 * Math.min(1, k * 5) : .5 + .5 * Math.min(1, k * 3)), y = f.y + (f.y2 - f.y) * e + (f.base ? im.h * (f.z - z) / 2 : 0);
       lx.save(); lx.globalAlpha = f.hit ? Math.min(1, (1 - k) * 3) : 1; lx.translate(half(f.x + (f.x2 - f.x) * e), half(y)); lx.scale(f.flip ? -z : z, z); if (f.rot) lx.rotate(f.rot); lx.drawImage(im, -im.w / 2, -im.h / 2, im.w, im.h); lx.restore(); return; }
@@ -133,14 +171,19 @@ const Scene = (() => {
     else ring(5 + k * 18);
   }
 
+  // Arena tertutup tab lain: kejadian tetap diikuti, tanpa menggambar.
+  function skip(B, dt) {
+    clock += dt; if (cur !== B) reset(B); flushTo(B, clock); nums = []; fx = []; bits = []; tiles = []; shake = flash = 0;
+    for (const [id, v] of V) if (v.gone) V.delete(id); else { v.mt += dt; v.at = (v.at || 0) + dt; v.hurt = 0; }
+  }
   function draw(B, S, real, fmt, speed = 1) {
-    show = fmt; const raw = Math.min(real, .05), dt = raw * speed; time += raw; clock += dt; if (cur !== B) reset(B); flushTo(B, clock);
+    show = fmt; const raw = Math.min(real, .05), dt = raw * speed; time += raw; clock += dt; pace(real); if (cur !== B) reset(B); flushTo(B, clock);
     const bg = background(B.region.hue), walk = B.phase === 'walk';
     walking += ((walk ? 1 : 0) - walking) * Math.min(1, dt * 8); cam += 62 * dt * walking; if (walking < .05 && !walk) cam += (Math.round(cam / (CH * 2)) * CH * 2 - cam) * Math.min(1, dt * 8); floor += ((walk ? 0 : 1) - floor) * Math.min(1, dt * 6);
     petHop = Math.max(0, petHop - dt * 4); flash = Math.max(0, flash - raw); shake = Math.max(0, shake - raw * 9); tiles = tiles.filter(t => (t.t -= dt) > 0);
     for (const v of V.values()) { v.mt += dt; v.at = (v.at || 0) + dt; v.hurt = Math.max(0, v.hurt - raw); v.swing = Math.max(0, v.swing - dt * 3.4); }
     const oy = 0;
-    lx.imageSmoothingEnabled = Sprites.smooth; lx.imageSmoothingQuality = 'high'; lx.setTransform(1, 0, 0, 1, 0, 0); lx.fillStyle = THEME[B.region.hue][0]; lx.fillRect(0, 0, cv.width, cv.height); lx.setTransform(scale, 0, 0, scale, 0, oy);
+    lx.imageSmoothingEnabled = Sprites.smooth; lx.imageSmoothingQuality = 'low'; lx.setTransform(1, 0, 0, 1, 0, 0); lx.fillStyle = THEME[B.region.hue][0]; if (shake > .2) lx.fillRect(0, 0, cv.width, cv.height); lx.setTransform(scale, 0, 0, scale, 0, oy);
     lx.save(); if (shake > .2) lx.translate(Math.round((Math.random() - .5) * shake * 2), Math.round((Math.random() - .5) * shake));
     ground(bg, cam, B.region.hue);
     // Petak merah berdenyut untuk jurus bos yang akan jatuh
@@ -165,32 +208,34 @@ const Scene = (() => {
     lx.restore(); lx.setTransform(1, 0, 0, 1, 0, 0);
     const X = x => x * scale, Y = y => oy + y * scale, font = p => `800 ${Math.round(p * scale)}px Nunito, sans-serif`;
     cx.textAlign = 'center'; cx.lineJoin = 'round'; nums = nums.filter(n => (n.t += raw * Math.sqrt(speed)) < .85);
-    for (const n of nums) { cx.font = font(n.big ? 8.5 : 6.6); cx.globalAlpha = Math.min(1, (.85 - n.t) * 4); cx.lineWidth = scale * 1.6; cx.strokeStyle = Sprites.INK; const w = cx.measureText(n.text).width / 2 + 4, x = Math.max(w, Math.min(cv.width - w, X(n.x + n.vx * n.t))), y = Math.max(Y(TOP - 6), Y(n.y - Math.min(1, n.t * 4) * 7 - n.t * 6)); cx.strokeText(n.text, x, y); cx.fillStyle = n.col; cx.fillText(n.text, x, y); } cx.globalAlpha = 1;
+    for (const n of nums) { const im = n.im || (n.im = label(n.text, n.col, font(n.big ? 8.5 : 6.6))); cx.globalAlpha = Math.min(1, (.85 - n.t) * 4); const w = im.width / 2, x = Math.max(w, Math.min(cv.width - w, X(n.x + n.vx * n.t))), y = Math.max(Y(TOP - 6), Y(n.y - Math.min(1, n.t * 4) * 7 - n.t * 6)); cx.drawImage(im, Math.round(x - w), Math.round(y - im.base)); } cx.globalAlpha = 1;
+    if (S.opt.fps && rate2) { cx.font = font(6); cx.textAlign = 'left'; cx.fillStyle = '#1b1430cc'; cx.fillRect(0, Y(TOP - 14), cx.measureText(rate2).width + 6 * scale, 9 * scale); cx.fillStyle = '#ffe98a'; cx.fillText(rate2, 3 * scale, Y(TOP - 7.5)); cx.textAlign = 'center'; }
     if (banner) { banner.t += real; const k = Math.min(1, banner.t * 4) * Math.min(1, Math.max(0, (1.6 - banner.t) * 4)); cx.globalAlpha = k; cx.fillStyle = '#1b1430cc'; cx.fillRect(0, Y(H * .42), cv.width, 22 * scale); cx.font = font(12).replace('Nunito', 'Pixelify'); cx.fillStyle = '#ffd24a'; cx.fillText(banner.text, cv.width / 2, Y(H * .42 + 15)); cx.globalAlpha = 1; if (banner.t > 1.6) banner = null; }
   }
   // Batang HP dan tanda status di atas kepala
   function bar(v, x, y, w, col) {
     lx.fillStyle = Sprites.INK; lx.fillRect(half(x - w / 2) - .5, y - .5, w + 1, 3); lx.fillStyle = col; lx.fillRect(half(x - w / 2), y, w * Math.max(0, Math.min(1, v.hp / v.max)), 2); if (v.sh > 0) { lx.fillStyle = '#a5e8ff'; lx.fillRect(half(x - w / 2), y, Math.min(w, w * v.sh / v.max), .8); }
-    const list = Object.keys(v.u.st).filter(k => v.u.st[k].t > 0).slice(0, 5); list.forEach((k, i) => { const im = Sprites.pip(k); lx.drawImage(im, half(x - list.length * 3.5 + i * 7), y - 7.5, 6.5, 6.5); });
+    const list = Object.keys(v.u.st).filter(k => v.u.st[k].t > 0).slice(0, 5); list.forEach((k, i) => { const im = Sprites.pip(k); paste(im, half(x - list.length * 3.5 + i * 7), y - 7.5, 6.5, 6.5); });
   }
   function foe(B, v) {
     const f = v.u, sp = Sprites.foe(f.k, B.region.hue, f.boss), p = pos(v), stop = Battle.has(f, 'beku') || Battle.has(f, 'pingsan'), fly = f.f.fly || 0, img = v.hurt > (f.boss ? .08 : 0) ? sp.hurt : sp.img, iw = img.w, ih = img.h;
     const hop = fly ? fly + (stop ? 0 : Math.sin(time * 4 + f.id) * 1.5) : p.moving ? Math.abs(Math.sin(time * 14)) * 3 : 0, sq = fly || stop ? 0 : (Math.sin(time * 4 + f.id) + 1) * .5, k = Math.sin(v.swing * 3.14) * 7, face = v.u.s > 1 || !v.face ? (cxHero > p.x + 4 ? 1 : -1) : v.face, dx = half(p.x + (v.tx || 0) * k), dy = half(p.y + 1 - hop - ih + sq + (v.ty || 0) * k);
-    shadow(p.x, p.y, Math.round(iw * .7)); lx.save(); lx.translate(dx, dy); if (face > 0) lx.scale(-1, 1); lx.drawImage(img, half(-iw / 2), 0, iw, ih - sq); lx.restore();
+    shadow(p.x, p.y, Math.round(iw * .7)); lx.save(); lx.translate(dx, dy); if (face > 0) lx.scale(-1, 1); lx.drawImage(sharp(img, iw, ih), half(-iw / 2), 0, iw, ih - sq); lx.restore();
     if (Battle.has(f, 'beku')) { lx.globalAlpha = .55; lx.fillStyle = '#bfeaff'; lx.fillRect(half(p.x - iw * .4), half(p.y - ih * .8), iw * .8, ih * .8 + 1); lx.globalAlpha = 1; }
     bar(v, p.x, Math.max(TOP - 8, Math.round(p.y - ih - fly - 3)), f.boss === 2 ? 44 : f.boss ? 26 : 15, '#ff6f7f');
   }
   function hero(B, v, walk) {
     const sp = Sprites.hero(v.u.look), p = pos(v), far = v.u.a.range > 1, sw = v.swing, run = walk || p.moving, step = run ? Math.sin(time * 14) : 0, bob = run ? Math.round(Math.abs(step) * 1.5) : 0, toon = sp.rig && sp.rig.draw, lunge = far || toon ? 0 : Math.sin(sw * 3.14) * 9, y = Math.round(p.y + (v.ty || 0) * lunge), x = half(p.x + (v.tx || 0) * lunge), up = back(v), flip = up ? v.face > 0 : v.face < 0 && !walk; // punggung digambar menghadap kiri atas
-    const busy = v.act && Rig.CLIPS[v.act] && v.at < Rig.CLIPS[v.act].d; if (B.phase === 'won' && !busy && !v.down) act(v, 'menang'); const q = sp.rig && Rig.pose(v.act, v.at || 0); if (up) { q.v = 1; q.x = -q.x; } const maju = toon ? q.x * (flip ? -1 : 1) : 0; // tokoh kartun hanya maju kurang dari setengah petak supaya tidak tertutup lawan
+    const busy = v.act && Rig.CLIPS[v.act] && v.at < Rig.CLIPS[v.act].d; if (B.phase === 'won' && !busy && !v.down) act(v, 'menang'); const at = toon && busy ? Math.floor(v.at * 24) / 24 : v.at || 0, q = sp.rig && Rig.pose(v.act, at); if (up) { q.v = 1; q.x = -q.x; } const maju = toon ? q.x * (flip ? -1 : 1) : 0; // tokoh kartun hanya maju kurang dari setengah petak supaya tidak tertutup lawan
     shadow(x + maju * .4, toon ? y + (/^(tebas|tusuk|tikam|tombak).*\./.test(v.act) && busy ? q.y : 0) : y, 14); const im0 = sp.art || sp.body;
     if (v.down) { if (walk) return; /* naik gerobak sampai gelombang berikutnya */ if (sp.rig && toon) { lx.save(); lx.globalAlpha = .75; lx.translate(x - 12, y - 3); lx.rotate(-1.57); lx.scale(.95, .95); Rig.draw(lx, sp.rig, Rig.zero()); lx.restore(); return; } lx.save(); lx.translate(x, y - 5); lx.rotate(-1.57); const w = im0.w || im0.width, h = im0.h || im0.height; lx.drawImage(im0, -5, -h / 2 - 2, w, h); lx.restore(); return; }
     if (Object.keys(v.u.st).some(k => v.u.st[k].t > 0 && Data.STATUS[k].buff)) { lx.globalCompositeOperation = 'lighter'; lx.drawImage(light(18, '#ff8a4c'), x - 18, y - 28); lx.globalCompositeOperation = 'source-over'; }
     lx.save(); lx.translate(sp.rig ? half(p.x - maju * .6) : x, (sp.rig ? y + 1 : y + 1 - bob) - (v.leap && p.moving ? Math.sin(Math.min(1, v.mt / v.md) * 3.14) * 22 : 0)); if (flip) lx.scale(-1, 1);
     if (sp.rig) { // gerakan dasar (diam atau lari) ditambah gerakan skill yang sedang dipakai
-      const s1 = Math.sin(time * 3), r1 = Math.sin(time * 14);
-      if (run && sp.rig.draw) { q.run = time * 13; q.flow = 16 + r1 * 4; } else if (run) Rig.add(q, { f: r1 * 32, b: -r1 * 32, a: -r1 * 14, l: 7, h: -r1 * 2, y: -Math.abs(r1) * 1.6, flow: 14 + r1 * 4 }); else Rig.add(q, { h: s1 * 2, a: s1 * 3, y: 0, q: (s1 + 1) * .012, flow: s1 * 3 });
-      Rig.draw(lx, sp.rig, q, v.hurt > 0);
+      const step = Math.floor(time * 13 / 6.2832 * 14) % 14, s1 = !toon ? Math.sin(time * 3) : busy ? 0 : Math.round(Math.sin(time * 3) * 6) / 6, r1 = toon ? Math.sin(step / 14 * 6.2832) : Math.sin(time * 14);
+      if (run && sp.rig.draw) { q.run = step / 14 * 6.2832; q.flow = 16 + r1 * 4; } else if (run) Rig.add(q, { f: r1 * 32, b: -r1 * 32, a: -r1 * 14, l: 7, h: -r1 * 2, y: -Math.abs(r1) * 1.6, flow: 14 + r1 * 4 }); else Rig.add(q, { h: s1 * 2, a: s1 * 3, y: 0, q: (s1 + 1) * .012, flow: s1 * 3 });
+      if (!toon) Rig.draw(lx, sp.rig, q, v.hurt > 0);
+      else lx.drawImage(posed([Object.values(v.u.look), run ? 'lari' + step : 'diam' + s1, busy ? v.act + at : '', up, v.hurt > 0].join(), g => { Rig.draw(g, sp.rig, q); if (v.hurt > 0) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .6; g.fillStyle = '#fff'; g.fillRect(-BOX[2], -BOX[3], BOX[0], BOX[1]); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; } }), -BOX[2], -BOX[3], BOX[0], BOX[1]);
     } else if (sp.art) { // badan condong mengikuti ayunan
       const im = v.hurt > 0 ? sp.hurt : sp.art, sq = run ? 0 : Math.sin(time * 3) * .4 + .4; lx.rotate((far ? Math.sin(sw * 3.14) * -.1 : sw > .6 ? -.16 : Math.sin(sw / .6 * 3.14) * .26) + step * .04); lx.drawImage(im, half(-im.w / 2 + 1), -im.h + sq, im.w, im.h - sq);
     } else {
@@ -201,5 +246,5 @@ const Scene = (() => {
     if (v.sh > 0) { lx.strokeStyle = '#a5e8ff'; lx.globalAlpha = .5 + Math.sin(time * 8) * .2; lx.lineWidth = 1; lx.beginPath(); lx.arc(x + .5, y - 11, 16, 0, 7); lx.stroke(); lx.globalAlpha = 1; }
     if (!walk) bar(v, x, Math.round(p.y) - 30, 18, '#5fd39a');
   }
-  return { init, size, draw, events, view: id => V.get(id) };
+  return { init, size, draw, skip, events, view: id => V.get(id) };
 })();

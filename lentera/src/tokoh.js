@@ -89,8 +89,9 @@ cape: { ax: .5, ay: 0, x: 176, y: 122, s: .9 }, off: { ax: .5, ay: .5, s: .72 },
         else if (f > th || f < -1.6) { const u = dx * ct + dy * st, v = dy * ct - dx * st; if (v < 0) continue; x = R - u; y = y0 + th * R + v; }
         else if (y > y0) continue;
       }
-      x = x * sg + P; y += P; const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= S - 1 || yi >= S - 1) continue; const fx = x - xi, fy = y - yi, q = (yi * S + xi) * 4, w = [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy], e = [q, q + 4, q + S * 4, q + S * 4 + 4];
-      let A = 0, r = 0, gg = 0, b = 0; for (let z = 0; z < 4; z++) { const a = D[e[z] + 3] * w[z]; A += a; r += D[e[z]] * a; gg += D[e[z] + 1] * a; b += D[e[z] + 2] * a; }
+      x = x * sg + P; y += P; const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= S - 1 || yi >= S - 1) continue; const q = (yi * S + xi) * 4, q2 = q + S * 4, a0 = D[q + 3], a1 = D[q + 7], a2 = D[q2 + 3], a3 = D[q2 + 7]; if (!(a0 | a1 | a2 | a3)) continue; // kosong
+      const fx = x - xi, fy = y - yi, w0 = (1 - fx) * (1 - fy) * a0, w1 = fx * (1 - fy) * a1, w2 = (1 - fx) * fy * a2, w3 = fx * fy * a3, A = w0 + w1 + w2 + w3;
+      const r = D[q] * w0 + D[q + 4] * w1 + D[q2] * w2 + D[q2 + 4] * w3, gg = D[q + 1] * w0 + D[q + 5] * w1 + D[q2 + 1] * w2 + D[q2 + 5] * w3, b = D[q + 2] * w0 + D[q + 6] * w1 + D[q2 + 2] * w2 + D[q2 + 6] * w3;
       if (A > 0) { const t = (j * S + i) * 4; O[t] = r / A; O[t + 1] = gg / A; O[t + 2] = b / A; O[t + 3] = A; }
     }
     g.putImageData(out, 0, 0); return m.bent[k] = c;
