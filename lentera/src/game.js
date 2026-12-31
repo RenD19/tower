@@ -298,8 +298,10 @@ const Game = (() => {
   function takeGuide(S) { const g = guide(S); if (!g.done) return null; S.guide++; give(S, g.r); return g.r; }
 
   // ---- Hasil pertarungan
+  // Kelonggaran versi percobaan (src/percobaan.js). Di game asli tidak pernah dipasang: open = tahap yang terbuka sejak awal, kill = bagian EXP satu level dari tiap musuh.
+  const boost = { open: 0, kill: 0 }, topStage = S => Math.max(S.best + 1, boost.open), expOf = (S, n, m) => Math.max(killExp(n) * m, boost.kill * expNeed(S.level) * m);
   const killGold = n => 2.2 * Math.pow(1.047, n), killExp = n => 3 * Math.pow(1.05, n);
-  function onKill(S, n, boss, part = 1) { const m = boss ? 6 : part; S.res.gold += killGold(n) * m; S.n.kills++; daily(S, 'kill', 1); return addExp(S, killExp(n) * m); }
+  function onKill(S, n, boss, part = 1) { const m = boss ? 6 : part; S.res.gold += killGold(n) * m; S.n.kills++; daily(S, 'kill', 1); return addExp(S, expOf(S, n, m)); }
   // Catatan tiap tahap (S.camp) = jumlah dari: 1 gerbang tercapai, 2 semua peti terbuka, 4 tidak ada yang tumbang, lalu yang sudah diambil: 8 peti kayu, 16 peti emas, 32 temuan.
   const BIT = { kayu: 8, emas: 16, bijih: 32, kayubakar: 32, esensi: 32 }, note = (S, n) => S.camp[n] || 0, stars = (S, n) => [1, 2, 4].filter(b => note(S, n) & b).length, mark = (S, n, b) => { S.camp[n] = note(S, n) | b; };
   const found = (S, n) => Object.fromEntries(Object.keys(BIT).filter(k => note(S, n) & BIT[k]).map(k => [k, 1]));
@@ -311,19 +313,19 @@ const Game = (() => {
     if (k === 'emas') { r.items = [makeGear(S, n, rollRarity(S, 1))]; addGear(S, r.items[0]); } return r;
   }
   function winStage(S, n, clean) { // sampai di gerbang
-    const out = { first: n > S.best }, r = out.r = out.first ? { gem: n % 15 === 0 ? 200 : n % 5 === 0 ? 60 : 15, ...(n % 15 === 0 ? { ticket: 5, egg: 1 } : n % 5 === 0 ? { ticket: 1 } : {}) } : { ore: oreAt(n, .35), ess: oreAt(n, .28) };
+    const out = { first: !(note(S, n) & 1) }, r = out.r = out.first ? { gem: n % 15 === 0 ? 200 : n % 5 === 0 ? 60 : 15, ...(n % 15 === 0 ? { ticket: 5, egg: 1 } : n % 5 === 0 ? { ticket: 1 } : {}) } : { ore: oreAt(n, .35), ess: oreAt(n, .28) };
     give(S, r); if (!out.first && rng() < .1) { r.items = [makeGear(S, n, rollRarity(S))]; addGear(S, r.items[0]); }
-    if (out.first) S.best = n; mark(S, n, 1 | (clean ? 4 : 0)); S.stage = Math.min(n + 1, S.best + 1); return out;
+    S.best = Math.max(S.best, n); mark(S, n, 1 | (clean ? 4 : 0)); S.stage = Math.min(n + 1, topStage(S)); return out;
   }
   // Quick Explore: hasil mengulang tahap yang sudah selesai, tanpa berjalan. waves dari Battle.wavesOf.
   const QUICK = 20;
   function quick(S, n, waves) {
-    if (S.quick >= QUICK || n > S.best) return null; S.quick++; const gold = S.res.gold, stage = S.stage; let up = 0, exp = 0; for (const w of waves.flat()) { exp += killExp(n) * (w.boss ? 6 : w.part); up += onKill(S, n, w.boss, w.part); }
+    if (S.quick >= QUICK || !(note(S, n) & 1)) return null; S.quick++; const gold = S.res.gold, stage = S.stage; let up = 0, exp = 0; for (const w of waves.flat()) { exp += expOf(S, n, w.boss ? 6 : w.part); up += onKill(S, n, w.boss, w.part); }
     const r = { ...winStage(S, n, false).r, gold: S.res.gold - gold, exp }; S.stage = stage; return { r, up };
   }
 
   return { TEAM, NAMES, HAIRS, create, load, stats, power, teamPower, teamTier, lineOf, canAdvance, place, unequip, wearer, swapGear, teamBest, helps, skillValue, skillMult, pasMult, openPas, upPas, fill, starMult, gearMain, expNeed, addExp, pathOf, classChoices, setClass, pool, openSlots, pull, pullCost, autoSkills, equipSkill, slotCost, gearCost,
     makeGear, addGear, equip, equipBest, better, melt, meltAll, meltValue, can, pay, upGear, upSlot, SUMMON, capHours, rates, accrue, claim, build, buildCost, newDay, dailyProgress, takeDaily, trial, trialLeft, buyEntry,
-    EXTRA, trialStage, trialReward, payTrial, towerStage, towerReward, winTower, hatch, guide, takeGuide, onKill, winStage, openChest, found, stars, note, quick, QUICK, setRng: f => { rng = f; }, dayOf };
+    EXTRA, trialStage, trialReward, payTrial, towerStage, towerReward, winTower, hatch, guide, takeGuide, onKill, boost, topStage, winStage, openChest, found, stars, note, quick, QUICK, setRng: f => { rng = f; }, dayOf };
 })();
 if (typeof module !== 'undefined') module.exports = Game;

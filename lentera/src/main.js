@@ -1,7 +1,7 @@
 // Tampilan, sentuhan, simpanan, dan putaran waktu.
 (() => {
   const D = Data, G = Game, $ = id => document.getElementById(id), KEY = 'jejak-lentera', app = window.Android; // Android = jembatan APK, boleh tidak ada
-  let hudT = 0, S = null, B = null, tab = 'kemah', stats = null, speed = 1, dirty = true, last = 0, saveT = 0, uiT = 0, pressing = false, sheet = null, wait = 0, frame = '', hi = 0, sub = '', moving = -1, prev = null, draft = null, sel = 0, haul = null, next = 0; // sel = tahap yang dipilih di Campaign, haul = hasil peti selama penjelajahan ini, next = hitung mundur ke tahap berikutnya
+  let hudT = 0, S = null, B = null, tab = 'kemah', stats = null, speed = 1, dirty = true, last = 0, saveT = 0, uiT = 0, pressing = false, sheet = null, wait = 0, frame = '', hi = 0, sub = '', moving = -1, prev = null, draft = null, sel = 0, extra = typeof Percobaan !== 'undefined' ? Percobaan : null, haul = null, next = 0; // sel = tahap yang dipilih di Campaign, haul = hasil peti selama penjelajahan ini, next = hitung mundur ke tahap berikutnya
   // hi = tokoh yang sedang dilihat, sub = 'gear' di tab Team, moving = posisi formasi yang dipilih
 
   // ---- Tulisan
@@ -73,10 +73,10 @@
     skill: S.res.ticket >= 1 || S.slotLv.some((lv, i) => i < G.openSlots(S) && lv < S.level + 10 && G.can(S, G.slotCost(lv))) || S.pasLv.some((lv, i) => i < G.openPas(S) && lv < S.level + 10 && G.can(S, G.slotCost(lv))), jelajah: Object.keys(D.TRIALS).some(k => S.level >= D.TRIALS[k].level && G.trialLeft(S, k) > 0), hewan: S.level >= D.PET_LEVEL && S.res.egg > 0 });
   const PANEL = {
     arena() {
-      if (B) return ''; const top = S.best + 1; if (!sel || sel > top) sel = Math.min(top, S.run ? S.run.n : top); const per = D.PER_REGION, ch = Math.floor((sel - 1) / per), n0 = ch * per, reg = Battle.regionOf(sel), w = Battle.wavesOf({ type: 'stage', n: sel }).waves, kinds = [...new Set(w.flat().map(x => x.k))], bits = G.note(S, sel), run = S.run && S.run.n === sel, left = G.QUICK - S.quick, cleared = sel <= S.best;
+      if (B) return ''; const top = G.topStage(S); if (!sel || sel > top) sel = Math.min(top, S.run ? S.run.n : S.best + 1); const per = D.PER_REGION, ch = Math.floor((sel - 1) / per), n0 = ch * per, reg = Battle.regionOf(sel), w = Battle.wavesOf({ type: 'stage', n: sel }).waves, kinds = [...new Set(w.flat().map(x => x.k))], bits = G.note(S, sel), run = S.run && S.run.n === sel, left = G.QUICK - S.quick, cleared = !!(bits & 1);
       const total = Array.from({ length: per }, (_, i) => G.stars(S, n0 + i + 1)).reduce((a, b) => a + b, 0), bg = Sprites.toon('bg.' + reg.hue);
       return `<div class="chapter"${bg ? ` style="background-image:linear-gradient(#1b143000,#1b1430c0),url(${Sprites.url(bg)})"` : ''}><button class="calm" data-do="chapter" data-v="${ch - 1}" aria-label="Previous chapter" ${ch ? '' : 'disabled'}>◀</button><div><h2>${reg.name}</h2><p>Chapter ${ch + 1}, ${total}/${per * 3} stars</p></div><img src="${Sprites.url(Sprites.foe(reg.boss, reg.hue, 2).img)}" alt="${reg.bossName}"><button class="calm" data-do="chapter" data-v="${ch + 1}" aria-label="Next chapter" ${(ch + 1) * per < top ? '' : 'disabled'}>▶</button></div>
-        <div class="stages">${Array.from({ length: per }, (_, i) => n0 + i + 1).map(n => `<button data-do="stage" data-v="${n}" aria-pressed="${n === sel}" class="${n % per === 0 ? 'boss' : n % 5 === 0 ? 'mid' : ''} ${n === top ? 'new' : ''}" ${n > top ? 'disabled' : ''}>${n > top ? ic('lock') : `<b>${n}</b>`}${three(n)}</button>`).join('')}</div>
+        <div class="stages">${Array.from({ length: per }, (_, i) => n0 + i + 1).map(n => `<button data-do="stage" data-v="${n}" aria-pressed="${n === sel}" class="${n % per === 0 ? 'boss' : n % 5 === 0 ? 'mid' : ''} ${n === S.best + 1 ? 'new' : ''}" ${n > top ? 'disabled' : ''}>${n > top ? ic('lock') : `<b>${n}</b>`}${three(n)}</button>`).join('')}</div>
         <div class="box"><div class="row between"><h3>${reg.name} ${sel}${sel % per === 0 ? ': ' + reg.bossName : sel % 5 === 0 ? ': mini-boss' : ''}</h3>${act('open', 'enemies', 'Enemies', 'class="calm"')}</div>
           <div class="row foes">${kinds.map(k => `<img src="${Sprites.url(Sprites.foe(k, reg.hue, 0).img)}" alt="${D.FOES[k].name}">`).join('')}<span class="grow"></span><span class="loot2">${[['kayu', 8], ['emas', 16]].map(([k, b]) => { const im = Sprites.toon('obj.' + k + (bits & b ? '2' : '')); return im ? `<img class="${bits & b ? 'got' : ''}" src="${Sprites.url(im)}" alt="${FOUND[k]} ${bits & b ? 'opened' : 'closed'}">` : ''; }).join('')}</span></div>
           <div class="goals">${GOALS.map(([b, t]) => `<div class="${bits & b ? 'on' : ''}"><i>★</i>${t}</div>`).join('')}</div>
@@ -93,7 +93,7 @@
         <h2>Buildings</h2>
         ${build('cart', 'Cart', 'cart', `${fmt(r.gold)} gold and ${fmt(r.wood)} wood per hour`, cartNext)}
         ${build('tent', 'Tent', 'tent', `${fmt(r.exp)} EXP per hour, holds ${G.capHours(S)} h`, G.capHours(S) < D.T.maxOffline ? 'Next: +1 h and +10% EXP' : 'Next: +10% EXP')}
-        <h2>Supplies</h2><div class="box">${resList({ wood: S.res.wood, stone: S.res.stone, ore: S.res.ore, ess: S.res.ess, ticket: S.res.ticket, egg: S.res.egg })}</div>`;
+        ${extra ? extra.box(act) : ''}<h2>Supplies</h2><div class="box">${resList({ wood: S.res.wood, stone: S.res.stone, ore: S.res.ore, ess: S.res.ess, ticket: S.res.ticket, egg: S.res.egg })}</div>`;
     },
     karakter() {
       if (sub === 'gear') return gearPage();
@@ -218,8 +218,8 @@
   // ---- Tombol
   const many = (n, f) => { let k = 0; while (k < n && f()) k++; return k; };
   const DO = {
-    none() { toast('Not owned. Hatch eggs to get it'); }, tab(v) { sub = ''; tab = v; moving = -1; $('panel').scrollTop = 0; frame = ''; },
-    stage(v) { sel = +v; }, chapter(v) { sel = Math.min(S.best + 1, +v * D.PER_REGION + (+v * D.PER_REGION < S.best ? Math.min(D.PER_REGION, S.best + 1 - v * D.PER_REGION) : 1)); }, go(v) { shut2(); enter({ type: 'stage', n: Math.min(+v, S.best + 1) }); }, fresh(v) { S.run = null; DO.go(v); }, leave() { shut2(); if (B && !isStage()) leave('jelajah'); else leave(); },
+    boost(v) { const up = extra ? extra.level(S, +v) : 0; levelUp(up); if (up) toast(`Level ${S.level}`); }, none() { toast('Not owned. Hatch eggs to get it'); }, tab(v) { sub = ''; tab = v; moving = -1; $('panel').scrollTop = 0; frame = ''; },
+    stage(v) { sel = +v; }, chapter(v) { const a = +v * D.PER_REGION + 1; sel = Math.max(a, Math.min(a + D.PER_REGION - 1, S.best + 1)); }, go(v) { shut2(); enter({ type: 'stage', n: Math.min(+v, G.topStage(S)) }); }, fresh(v) { S.run = null; DO.go(v); }, leave() { shut2(); if (B && !isStage()) leave('jelajah'); else leave(); },
     auto() { B.auto = !B.auto; if (isStage()) S.opt.auto = B.auto; if (B.auto) { B.path = null; toast('Auto: chests first, then the exit'); } },
     quick(v) { const n = +v, q = G.quick(S, n, Battle.wavesOf({ type: 'stage', n }).waves); if (!q) { toast('No Quick Explore left today'); return; } levelUp(q.up); beep(GOOD); const left = G.QUICK - S.quick; open({ html: () => `<h2>Quick Explore</h2><p>Stage ${n}${q.up ? `. Your team is now level ${S.level}` : ''}</p>${resList(q.r)}${q.r.items ? items(q.r.items) : ''}<div class="acts two">${act('quick', n, `Again (${left})`, left > 0 ? '' : 'disabled')}${act('close', '', 'Close', 'class="calm"')}</div>` }); },
     hero(v) { hi = +v; stats = null; }, team() { sub = ''; $('panel').scrollTop = 0; }, look(v) { hi = +v; open({ k: 'look' }); }, pick(v) { hi = +v; open({ k: 'class' }); }, skills(v) { hi = +v; DO.tab('skill'); }, gear(v) { hi = +v; DO.tab('karakter'); sub = 'gear'; }, visit(v) { hi = +v; if (tab !== 'karakter') DO.tab('karakter'); },
@@ -245,7 +245,7 @@
     restore() { try { S = decode($('code').value); } catch (e) { toast('This code cannot be read. Copy the whole code and try again'); return; } hi = 0; sel = 0; B = null; save(); shut(); DO.tab('kemah'); Scene.cut = S.opt.cut || 0; toast('Save restored'); if (S.joined) open({ k: 'joined', must: true }); },
     reset() { try { localStorage.removeItem(KEY); } catch (e) { /* dilarang */ } if (app && app.save) app.save(''); S = null; B = null; shut(); $('app').className = 'empty'; choose(); },
     draft(v) { const [i, k] = v.split(':'), h = draft[+i]; if (k === 'cls') h.cls = h.cls === 'warrior' ? 'mage' : 'warrior'; else if (k === 'sex') h.sex = h.sex === 'pria' ? 'wanita' : 'pria'; else h.hair = G.HAIRS[(G.HAIRS.indexOf(h.hair) + 1) % 5]; drawSheet(); },
-    start() { S = G.create(draft.map(h => h.cls), Date.now()); S.heroes.forEach((h, i) => { h.sex = draft[i].sex; h.hair = draft[i].hair; }); hi = 0; sub = ''; sheet = null; $('sheet').hidden = true; if (app && app.awake) app.awake(S.opt.awake); sel = 0; B = null; enter({ type: 'stage', n: 1 }); save(); toast('Tap a tile to walk. Tap a monster to fight it'); },
+    start() { S = G.create(draft.map(h => h.cls), Date.now()); S.heroes.forEach((h, i) => { h.sex = draft[i].sex; h.hair = draft[i].hair; }); hi = 0; sub = ''; sheet = null; $('sheet').hidden = true; if (app && app.awake) app.awake(S.opt.awake); sel = 0; B = null; enter({ type: 'stage', n: 1 }); save(); toast('Tap a tile to walk. A fight starts when you enter a guarded room'); },
   };
   document.addEventListener('click', e => { if (e.target === $('sheet')) { shut(); return; } const b = e.target.closest('[data-do]'); if (!b || b.disabled) return; DO[b.dataset.do](b.dataset.v); if (!S) return; changed(); if (sheet && !sheet.html) drawSheet(); render(); });
   addEventListener('pointerdown', () => { pressing = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { pressing = false; }, 60));
@@ -314,7 +314,7 @@
       levelUp(up); if (Scene.busy !== $('app').cut) $('app').classList.toggle('cut', $('app').cut = Scene.busy); Scene.draw(B, S, real, fmt, Scene.busy ? 0 : rate); if ((hudT += real) > .05) { hudT = 0; hud(); }
       if ((B.phase === 'won' || B.phase === 'lost') && !B.done) { wait += real; if (wait > (B.phase === 'won' ? .9 / rate : 1.4)) ended(); } if (next > 0 && B) { const was = Math.ceil(next); if ((next -= real) <= 0) DO.go(B.n + 1); else if (Math.ceil(next) !== was) drawSheet(); }
     }
-    if ((uiT += real) > 1 && !pressing) { uiT = 0; const now = Date.now(); G.accrue(S, now); if (G.newDay(S, now)) toast('New day: trial entries are back, plus 2 free scrolls'); render(); if (sheet && sheet.k === 'daily') drawSheet(); }
+    if ((uiT += real) > 1 && !pressing) { uiT = 0; const now = Date.now(); G.accrue(S, now); if (extra) extra.fill(S); if (G.newDay(S, now)) toast('New day: trial entries are back, plus 2 free scrolls'); render(); if (sheet && sheet.k === 'daily') drawSheet(); }
     if ((saveT += real) > 10) { saveT = 0; save(); }
   }
   // Waktu tertutup atau di latar belakang dihitung dari jam HP saat kembali.

@@ -19,6 +19,7 @@ Buka `index.html` di browser, tanpa langkah build.
 | `src/art.js` | Dibuat otomatis dari lembar aset oleh `tools/slice.py` |
 | `sw.js`, `manifest.json` | Versi web tetap jalan offline dan bisa dipasang ke layar utama |
 | `src/main.js` | Tampilan dan tombol |
+| `src/percobaan.js` | Kelonggaran Lentera Trial: semua tahap terbuka, level cepat, persediaan terisi terus. Tidak dimuat `index.html`; hanya disisipkan pembuat versi percobaan. Jangan dibawa ke game asli |
 
 ## Kelancaran
 
@@ -26,7 +27,7 @@ Gambar besar tidak diperkecil tiap frame: `sharp()` di `src/scene.js` memotretny
 
 ## Campaign
 
-- 8 daerah x 15 tahap; setelah tahap 120 daerahnya berulang. Tiap tahap punya 3 kelompok penjaga: jalan (peti kayu), ruang samping (peti emas, boleh dilewatkan), dan gerbang. Pertarungan mulai saat pemimpin barisan melangkah ke petak monster, atau menyentuh peti dan gerbang yang masih dijaga.
+- 8 daerah x 15 tahap; setelah tahap 120 daerahnya berulang. Tiap tahap punya 3 kelompok penjaga: jalan (peti kayu), ruang samping (peti emas, boleh dilewatkan), dan gerbang. Pertarungan mulai begitu tim masuk ke ruangan yang masih dijaga (`muster`): ketiganya masuk dulu, lalu bertarung dari petak masing-masing.
 - `S.camp[n]` menyimpan bintang dan peti yang sudah diambil sebagai satu angka. `S.run` menyimpan tempat terakhir di tengah tahap; pertarungan yang ditinggalkan diulang dari sebelum mulai.
 - Quick Explore: 20 kali sehari untuk tahap yang sudah selesai. Ujian dan menara memakai peta satu ruangan (`Peta.single`).
 - Gambar rintangan dan benda: lembar `12-peta-rintangan.png` dan `13-peta-benda.png`, dipotong `tools/slice_kartun.py`.

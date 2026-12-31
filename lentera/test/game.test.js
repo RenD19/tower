@@ -131,14 +131,15 @@ test('peta: semua peti, monster, dan gerbang tahap 1 sampai 240 bisa dicapai, da
     for (const x of [...m.objs, ...m.foes]) assert.ok(P.path(m, m.start, [x.c, x.r]), 'tahap ' + n); if (n % 24 === 1) assert.deepEqual(make().g, m.g); }
 });
 const walkTo = (b, end) => { let i = 0; while (!end() && i++ < 3000) B.step(b, 1); return b; }, strong = n => { const S = G.create('warrior', T0); S.level = 60; S.best = n - 1; return S; };
-test('jelajah: berbaris, monster dihindari kecuali dituju, dan pertarungan mulai di petak yang sedang diinjak', () => {
+test('jelajah: berbaris, dan pertarungan mulai saat tim masuk ke ruangan yang dijaga', () => {
   const S = strong(7), b = B.start(S, { type: 'stage', n: 7 }), chest = b.map.objs.find(o => o.k === 'kayu'); assert.equal(b.phase, 'walk'); assert.ok(B.visit(b, [chest.c, chest.r])); let was = null;
-  walkTo(b, () => { if (b.phase === 'fight') return true; const l = [...b.team].sort((x, y) => x.pos - y.pos).map(h => [h.c, h.r]); if (was && l[0] + '' !== was[0] + '' && l[1] + '' !== l[2] + '') assert.deepEqual(l[1], was[0]); was = l; return false; });
-  assert.equal(b.wave, 0); assert.equal(b.ev.filter(e => e.e === 'open').length, 0); assert.deepEqual([...b.team].sort((x, y) => x.pos - y.pos).map(h => [h.c, h.r])[0], was[0]); // peti yang dijaga memulai pertarungan
+  walkTo(b, () => { if (b.phase === 'fight') return true; if (b.muster >= 0) return false; const l = [...b.team].sort((x, y) => x.pos - y.pos).map(h => [h.c, h.r]); if (was && l[0] + '' !== was[0] + '' && l[1] + '' !== l[2] + '') assert.deepEqual(l[1], was[0]); was = l; return false; });
+  assert.equal(b.wave, 0); const q = b.map.rooms.find(r => r.kind === 'guard'); assert.ok(b.team.every(h => h.c >= q.ox && h.c < q.ox + P.IW && h.r >= q.oy && h.r < q.oy + P.IH)); assert.equal(new Set(b.team.map(h => h.c + ',' + h.r)).size, 3); // ketiganya sudah di dalam ruangan
+  assert.equal(b.foes.length, b.groups[0].length); assert.equal(b.ev.filter(e => e.e === 'open').length, 0);
   walkTo(b, () => b.phase !== 'fight'); assert.equal(b.phase, 'walk'); assert.ok(b.beat.has(0)); assert.ok(b.team.every(h => h.hp > 0)); B.visit(b, [chest.c, chest.r]); walkTo(b, () => b.ev.some(e => e.e === 'open' && e.k === 'kayu')); assert.equal(b.phase, 'walk');
 });
 test('gerbang baru bisa dilewati setelah penjaganya kalah, dan ruang harta boleh dilewatkan', () => {
-  const b = B.start(strong(7), { type: 'stage', n: 7 }), gate = b.map.objs.find(o => o.k === 'gerbang'); for (let i = 0; i < 9 && b.phase !== 'won'; i++) { B.visit(b, [gate.c, gate.r]); walkTo(b, () => b.phase === 'won' || b.phase === 'walk' && !b.path && !b.team.some(h => h.way.length)); } assert.equal(b.phase, 'won'); assert.ok(b.beat.has(2)); assert.ok(!b.got.size);
+  const b = B.start(strong(7), { type: 'stage', n: 7 }), gate = b.map.objs.find(o => o.k === 'gerbang'); for (let i = 0; i < 9 && b.phase !== 'won'; i++) { B.visit(b, [gate.c, gate.r]); walkTo(b, () => b.phase === 'won' || b.phase === 'walk' && b.muster < 0 && !b.path && !b.team.some(h => h.way.length)); } assert.equal(b.phase, 'won'); assert.ok(b.beat.has(2)); assert.ok(!b.got.size);
 });
 test('simpanan di tengah tahap: tempat, HP, dan kelompok yang sudah kalah kembali sama', () => {
   const S = strong(8), b = B.start(S, { type: 'stage', n: 8 }); b.auto = true; walkTo(b, () => b.beat.size && b.phase === 'walk'); S.run = B.place(b); const T = G.load(JSON.stringify(S), T0), c = B.resume(T, T.run); assert.deepEqual(c.team.map(h => [h.c, h.r]), b.team.map(h => [h.c, h.r])); assert.deepEqual([...c.beat], [...b.beat]); assert.equal(B.waiting(c).length, B.waiting(b).length); c.auto = true; walkTo(c, () => c.phase === 'won' || c.phase === 'lost'); assert.equal(c.phase, 'won');
@@ -147,6 +148,11 @@ test('peti dan bintang: hanya sekali per tahap, dan Quick Explore 20 kali sehari
   const S = G.create('warrior', T0), ore = S.res.ore; assert.ok(G.openChest(S, 1, 'kayu').ore > 0); assert.equal(G.openChest(S, 1, 'kayu'), null); assert.ok(S.res.ore > ore); assert.equal(G.stars(S, 1), 0); assert.equal(G.quick(S, 1, []), null); assert.equal(G.openChest(S, 1, 'emas').items.length, 1); assert.equal(G.stars(S, 1), 1);
   assert.ok(G.winStage(S, 1, false).first); assert.equal(G.stars(S, 1), 2); assert.ok(!G.winStage(S, 1, true).first); assert.equal(G.stars(S, 1), 3); assert.equal(S.best, 1); const w = B.wavesOf({ type: 'stage', n: 1 }).waves, kills = S.n.kills; let n = 0; while (G.quick(S, 1, w)) n++; assert.equal(n, 20); assert.equal(S.n.kills, kills + 20 * w.flat().length); G.newDay(S, T0 + 26 * H); assert.ok(G.quick(S, 1, w));
   const old = G.create('warrior', T0); old.best = 12; delete old.camp; delete old.quick; delete old.run; old.push = true; old.lossPower = 4; const L = G.load(JSON.stringify(old), T0); assert.equal(G.stars(L, 12), 1); assert.equal(G.stars(L, 13), 0); assert.equal(L.quick, 0);
+});
+test('kelonggaran versi percobaan terpisah: game asli tidak memuatnya, dan simpanan lama ikut mendapatkannya', () => {
+  const fs = require('node:fs'), at = f => require('node:path').join(__dirname, '..', f); for (const f of ['index.html', 'sw.js', 'build.js']) assert.ok(!fs.readFileSync(at(f), 'utf8').includes('percobaan'), f); assert.deepEqual(G.boost, { open: 0, kill: 0 });
+  const S = G.create('warrior', T0); S.best = 3; for (let n = 1; n < 4; n++) S.camp[n] = 1; assert.equal(G.topStage(S), 4); const T = new Function('Game', fs.readFileSync(at('src/percobaan.js'), 'utf8') + ';return Percobaan')(G);
+  assert.equal(G.topStage(S), 120); T.fill(S); assert.ok(S.res.gold >= 1e9 && S.res.gem >= 1e6); assert.equal(T.level(S, 10), 10); assert.equal(S.level, 11); let up = 0; for (const w of B.wavesOf({ type: 'stage', n: 1 }).waves.flat()) up += G.onKill(S, 1, w.boss, w.part); assert.ok(up >= 1); assert.equal(G.quick(S, 50, []), null); G.winStage(S, 90, true); assert.equal(S.best, 90); assert.ok(G.winStage(S, 50, true).first); assert.equal(S.best, 90); Object.assign(G.boost, { open: 0, kill: 0 });
 });
 test('simpanan rusak ditolak', () => { assert.throws(() => G.load('{}', T0)); assert.throws(() => G.load('rusak', T0)); });
 test('setiap skill aktif punya gerakan yang berawal dan berakhir di posisi diam', () => {
