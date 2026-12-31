@@ -20,11 +20,13 @@
   </header>
   <main>
     <canvas id="field" aria-label="Battlefield"></canvas>
-    <button id="where" data-do="open" data-v="enemies" aria-label="See enemies in this stage"><b id="stage"></b><span id="waves"></span><span id="clock"></span></button>
+    <button id="where" data-do="open" data-v="enemies" aria-label="See enemies in this stage"><b id="stage"></b><span id="clock"></span></button>
     <button id="speed" data-do="speed" aria-label="Battle speed"></button>
     <div id="order" aria-label="Turn order"></div>
     <div id="boss" hidden><b></b><span></span><i></i><u></u></div>
-    <button id="push" hidden></button>
+    <canvas id="mini" aria-label="Map" hidden></canvas>
+    <button id="leave" class="calm" data-do="leave">Leave</button>
+    <button id="auto" data-do="auto" aria-pressed="false">Auto</button>
     <div id="party"></div>
   </main>
   <button id="guide" data-do="guide"><img data-icon="map" alt=""><span></span><b></b></button>
@@ -35,6 +37,7 @@
 <div id="toast" role="status"></div>
 <script src="src/data.js"></script>
 <script src="src/game.js"></script>
+<script src="src/map.js"></script>
 <script src="src/battle.js"></script>
 <script src="src/art.js"></script>
 <script src="src/sprites.js"></script>

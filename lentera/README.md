@@ -8,7 +8,8 @@ Buka `index.html` di browser, tanpa langkah build.
 |---|---|
 | `src/data.js` | Kelas, skill, perlengkapan, musuh, daerah, misi, dan angka penyeimbang (`T`) |
 | `src/game.js` | Simpanan, ekonomi, AFK (`accrue`, `rates`, `claim`), gacha, ujian harian |
-| `src/battle.js` | Pertarungan otomatis bergiliran di arena tegak 8 x 10 petak. Aturan (`turn`) terpisah dari tempo (`step`) dan tampilan (`B.ev`) |
+| `src/map.js` | Pembuat peta campaign: ruangan 12 x 14 petak, jalan utama, ruang samping, penjaga, peti, dan rintangan. Nomor tahap = benih |
+| `src/battle.js` | Menjelajah berbaris (`explore`) dan pertarungan otomatis bergiliran di petak peta yang sama. Aturan (`turn`) terpisah dari tempo (`step`) dan tampilan (`B.ev`) |
 | `src/rig.js` | Rangka tokoh dan gerakan tiap skill (`CLIPS`) |
 | `src/sprites.js`, `src/scene.js` | Gambar dan lapangan top-down |
 | `src/tokoh.js` | Tokoh modular gaya kartun: tubuh pria/wanita, rambut, pakaian per kelas, dan senjata. Tampak depan dan belakang (kunci gerakan `v: 1` = membelakangi layar, dengan seluruh pose tercermin; separuh putaran `s` juga memperlihatkan punggung). Baru dimuat di versi percobaan |
@@ -21,11 +22,18 @@ Buka `index.html` di browser, tanpa langkah build.
 
 ## Kelancaran
 
-Gambar besar tidak diperkecil tiap frame: `sharp()` di `src/scene.js` memotretnya sekali seukuran piksel layar, `posed()` menyimpan pose tokoh (24 pose per detik), dan `ground()` menempel tanah yang sudah jadi. Ketajaman arena paling tinggi 2x dan turun sendiri kalau HP tetap berat (`pace`). Pengaturan "Show FPS" menampilkan kecepatannya.
+Gambar besar tidak diperkecil tiap frame: `sharp()` di `src/scene.js` memotretnya sekali seukuran piksel layar, `posed()` menyimpan pose tokoh (24 pose per detik), dan `bake()` memotret tiap ruangan peta satu kali; `ground()` hanya menempelnya, paling banyak 6 ruangan disimpan. `cover()` menggambar ulang pohon dan batu hanya di kotak tokoh yang berdiri di belakangnya. Ketajaman arena paling tinggi 2x dan turun sendiri kalau HP tetap berat (`pace`). Pengaturan "Show FPS" menampilkan kecepatannya.
+
+## Campaign
+
+- 8 daerah x 15 tahap; setelah tahap 120 daerahnya berulang. Tiap tahap punya 3 kelompok penjaga: jalan (peti kayu), ruang samping (peti emas, boleh dilewatkan), dan gerbang. Pertarungan mulai saat pemimpin barisan melangkah ke petak monster, atau menyentuh peti dan gerbang yang masih dijaga.
+- `S.camp[n]` menyimpan bintang dan peti yang sudah diambil sebagai satu angka. `S.run` menyimpan tempat terakhir di tengah tahap; pertarungan yang ditinggalkan diulang dari sebelum mulai.
+- Quick Explore: 20 kali sehari untuk tahap yang sudah selesai. Ujian dan menara memakai peta satu ruangan (`Peta.single`).
+- Gambar rintangan dan benda: lembar `12-peta-rintangan.png` dan `13-peta-benda.png`, dipotong `tools/slice_kartun.py`.
 
 ## Pertarungan
 
-- Giliran: jeda = 1000 / akar(SPD). Satu ronde = aksi sebanyak peserta; kalah kalau ketiga tokoh jatuh atau ronde habis. Tokoh yang jatuh bangkit dengan sebagian HP di gelombang berikutnya. Jeda skill dan status dihitung dalam giliran pemiliknya.
+- Giliran: jeda = 1000 / akar(SPD). Satu ronde = aksi sebanyak peserta; kalah kalau ketiga tokoh jatuh atau ronde habis. Tokoh yang jatuh bangkit dengan 30% HP setelah pertarungan; batas ronde berlaku per pertarungan. Jeda skill dan status dihitung dalam giliran pemiliknya.
 - Dmg: buta dan menghindar dulu, lalu ATK x skill x ATK / (ATK + DEF) x elemen x penguat, terakhir kritikal atau block (dmg 50%, dikurangi akurasi penyerang).
 - Bos besar mengancang-ancang satu giliran (petak merah), lalu menghantam petak itu.
 - Tiap tokoh: 4 Technique (aktif) dan 4 Charm (pasif) dari jalur kelasnya. Skill dipakai bersama; satu perlengkapan hanya untuk satu tokoh. Level dan peningkatan slot juga bersama.

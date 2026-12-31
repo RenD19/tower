@@ -1,7 +1,8 @@
 // Tampilan, sentuhan, simpanan, dan putaran waktu.
 (() => {
   const D = Data, G = Game, $ = id => document.getElementById(id), KEY = 'jejak-lentera', app = window.Android; // Android = jembatan APK, boleh tidak ada
-  let hudT = 0, S = null, B = null, tab = 'arena', stats = null, speed = 1, dirty = true, last = 0, saveT = 0, uiT = 0, pressing = false, sheet = null, wait = 0, frame = '', hi = 0, sub = '', moving = -1, prev = null, draft = null; // hi = tokoh yang sedang dilihat, sub = 'gear' di tab Team, moving = posisi formasi yang dipilih
+  let hudT = 0, S = null, B = null, tab = 'kemah', stats = null, speed = 1, dirty = true, last = 0, saveT = 0, uiT = 0, pressing = false, sheet = null, wait = 0, frame = '', hi = 0, sub = '', moving = -1, prev = null, draft = null, sel = 0, haul = null, next = 0; // sel = tahap yang dipilih di Campaign, haul = hasil peti selama penjelajahan ini, next = hitung mundur ke tahap berikutnya
+  // hi = tokoh yang sedang dilihat, sub = 'gear' di tab Team, moving = posisi formasi yang dipilih
 
   // ---- Tulisan
   const UNITS = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi'];
@@ -29,7 +30,7 @@
   const TAP = [440], GOOD = [523, 659, 784], WOW = [523, 659, 784, 1047, 1319];
 
   // ---- Simpanan. Di APK juga ditulis ke berkas aplikasi, jadi tidak bergantung pada penyimpanan WebView saja.
-  function save() { if (!S) return; G.accrue(S, Date.now()); const t = JSON.stringify(S); try { localStorage.setItem(KEY, t); } catch (e) { /* penuh atau dilarang */ } if (app && app.save) app.save(t); }
+  function save() { if (!S) return; note(); G.accrue(S, Date.now()); const t = JSON.stringify(S); try { localStorage.setItem(KEY, t); } catch (e) { /* penuh atau dilarang */ } if (app && app.save) app.save(t); }
   function read() {
     let t = null; try { t = localStorage.getItem(KEY); } catch (e) { /* dilarang */ } const f = app && app.load ? app.load() : null, list = [t, f].filter(Boolean).map(x => { try { return G.load(x, Date.now()); } catch (e) { return null; } }).filter(Boolean); const best = list.sort((a, b) => b.playSec - a.playSec)[0] || null;
     // Simpanan satu tokoh dicadangkan dulu sebelum diubah menjadi tim.
@@ -38,25 +39,49 @@
   const pack = t => btoa(unescape(encodeURIComponent(t))), encode = () => pack(JSON.stringify(S)), decode = t => G.load(decodeURIComponent(escape(atob(t.trim()))), Date.now());
 
   // ---- Pertarungan
-  const startBattle = mode => { B = Battle.start(S, mode); wait = 0; };
-  const backToStage = () => { $('app').className = ''; startBattle({ type: 'stage', n: S.stage }); };
+  const onMap = () => !!B && tab === 'arena', isStage = () => !!B && B.mode.type === 'stage';
+  function note() { if (isStage() && B.phase === 'walk') S.run = Battle.place(B); } // tempat terakhir di tahap ini
+  function enter(mode) {
+    note(); const old = mode.type === 'stage' && S.run && S.run.n === mode.n ? S.run : null; if (mode.type === 'stage') { sel = S.stage = mode.n; S.run = null; }
+    B = old ? Battle.resume(S, old) : Battle.start(S, mode); B.auto = mode.type !== 'stage' || !!S.opt.auto; wait = 0; next = 0; haul = {}; if (sheet) shut(); DO.tab('arena'); render(); Scene.size(); hud();
+  }
+  function leave(to = 'arena') { note(); B = null; next = 0; DO.tab(to); render(); }
   function changed() { stats = null; if (B && B.phase !== 'lost' && B.phase !== 'won') Battle.refresh(S, B); dirty = true; }
   function levelUp(n) { if (!n) return; changed(); beep(WOW); if (S.heroes.some(h => { const c = G.classChoices(S, h); return c.up.length && S.level >= c.need && S.level - n < c.need; })) toast(`Level ${S.level}! Your heroes can pick new classes`); else if ([...D.SLOT_LEVEL, ...D.PASSIVE_LEVEL].some(l => l > S.level - n && l <= S.level)) toast(`Level ${S.level}! New skill slot unlocked`); }
+  const gather = r => { for (const k in r) haul[k] = k === 'items' ? [...(haul.items || []), ...r.items] : (haul[k] || 0) + r[k]; };
+  const FOUND = { kayu: 'Wooden chest', emas: 'Golden chest', bijih: 'Ore', kayubakar: 'Wood', esensi: 'Essence flower' };
+  function found(e) {
+    if (e.k === 'kuil') { beep(GOOD); toast('Lantern shrine: the team recovers 30% HP'); return; } const r = G.openChest(S, B.n, e.k); if (!r) return; beep(GOOD); gather(r);
+    toast(FOUND[e.k] + ': ' + Object.keys(r).map(k => k === 'items' ? `${D.RARITY[r.items[0].r].name} ${D.GEAR[r.items[0].slot].name.toLowerCase()}` : `+${fmt(r[k])} ${D.RES[k].toLowerCase()}`).join(', '));
+  }
+  const three = n => `<span class="stars">${[1, 2, 4].map(b => `<i class="${G.note(S, n) & b ? 'on' : ''}">★</i>`).join('')}</span>`, GOALS = [[1, 'Reach the exit'], [2, 'Open both chests'], [4, 'No hero falls']];
   function ended() {
-    const m = B.mode, won = B.phase === 'won';
-    if (m.type === 'stage') { if (won) { const r = G.winStage(S, m.n); if (r.first && m.n % D.PER_REGION === 0) { beep(WOW); toast('New region unlocked: ' + Battle.regionOf(m.n + 1).name); } } else { G.loseStage(S, m.n); toast(B.late ? 'Out of rounds. Get stronger and the stage retries by itself' : 'Defeated. Get stronger and the stage retries by itself'); } G.retry(S); }
-    else if (m.type === 'trial') { if (won) reward(D.TRIALS[m.key].name + ' level ' + m.lv, G.payTrial(S, m.key, m.lv)); else toast('Trial failed. No entry was used'); }
-    else if (won) { reward('Tower floor ' + m.f, G.winTower(S)); } else toast('Floor ' + m.f + ' not cleared yet');
-    dirty = true; save(); backToStage();
+    const m = B.mode, won = B.phase === 'won', late = B.late; dirty = true;
+    if (m.type === 'stage') {
+      S.run = null; const n = m.n; if (!won) { B.done = 1; open({ must: true, html: () => `<h2>${late ? 'Out of rounds' : 'Defeated'}</h2><p>The stage starts again from the entrance. Chests you opened stay yours.</p><p>Upgrade gear slots, skills or the Cart in Camp to get stronger.</p><div class="acts">${act('go', n, 'Try again')}${act('leave', '', 'Campaign', 'class="calm"')}</div>` }); save(); return; }
+      const r = G.winStage(S, n, !B.fell); gather(r.r); beep(r.first ? WOW : GOOD); B.done = 1; next = B.auto ? 4 : 0;
+      open({ must: true, html: () => `<h2>Stage ${n} cleared</h2><div class="goals">${GOALS.map(([b, t]) => `<div class="${G.note(S, n) & b ? 'on' : ''}"><i>★</i>${t}</div>`).join('')}</div>${resList(haul)}${haul.items ? items(haul.items) : ''}${r.first && n % D.PER_REGION === 0 ? `<p style="margin-top:12px">New region unlocked: ${Battle.regionOf(n + 1).name}</p>` : ''}<div class="acts">${act('go', n + 1, next ? `Next stage (${Math.ceil(next)})` : 'Next stage')}${act('leave', '', 'Campaign', 'class="calm"')}</div>` });
+    } else { B = null; DO.tab('jelajah'); if (m.type === 'trial') { if (won) reward(D.TRIALS[m.key].name + ' level ' + m.lv, G.payTrial(S, m.key, m.lv)); else toast('Trial failed. No entry was used'); } else if (won) reward('Tower floor ' + m.f, G.winTower(S)); else toast('Floor ' + m.f + ' not cleared yet'); render(); }
+    save();
   }
   function reward(title, r) { if (!r) return; beep(GOOD); open({ html: () => `<h2>${title}</h2><p>You received</p>${resList(r)}${r.items ? items(r.items) : ''}<div class="acts">${act('close', '', 'Continue')}</div>` }); }
   const items = list => '<div class="grid" style="margin-top:12px">' + list.slice().sort((a, b) => b.r - a.r || b.il - a.il).slice(0, 12).map(g => `<div class="tile" style="--r:${D.RARITY[g.r].col}">${ic(gearIcon(g), D.RARITY[g.r].col)}${D.RARITY[g.r].name}<small>Lv ${g.il}</small></div>`).join('') + '</div>';
 
   // ---- Panel
-  const TABS = { arena: ['Arena', 'sword'], kemah: ['Camp', 'tent'], karakter: ['Team', 'helm'], skill: ['Skills', 'book'], jelajah: ['Explore', 'map'], hewan: ['Pets', 'paw'] };
+  const TABS = { kemah: ['Camp', 'tent'], arena: ['Campaign', 'map'], karakter: ['Team', 'helm'], skill: ['Skills', 'book'], jelajah: ['Trials', 'tower'], hewan: ['Pets', 'paw'] };
   const dots = () => ({ kemah: S.afk.sec >= G.capHours(S) * 1800 || ['cart', 'tent'].some(k => G.can(S, G.buildCost(S, k))), karakter: S.heroes.some(h => G.canAdvance(S, h) || G.better(S, h)) || Object.keys(D.GEAR).some(k => S.gearLv[k] < S.level + 10 && G.can(S, G.gearCost(S.gearLv[k]))),
     skill: S.res.ticket >= 1 || S.slotLv.some((lv, i) => i < G.openSlots(S) && lv < S.level + 10 && G.can(S, G.slotCost(lv))) || S.pasLv.some((lv, i) => i < G.openPas(S) && lv < S.level + 10 && G.can(S, G.slotCost(lv))), jelajah: Object.keys(D.TRIALS).some(k => S.level >= D.TRIALS[k].level && G.trialLeft(S, k) > 0), hewan: S.level >= D.PET_LEVEL && S.res.egg > 0 });
   const PANEL = {
+    arena() {
+      if (B) return ''; const top = S.best + 1; if (!sel || sel > top) sel = Math.min(top, S.run ? S.run.n : top); const per = D.PER_REGION, ch = Math.floor((sel - 1) / per), n0 = ch * per, reg = Battle.regionOf(sel), w = Battle.wavesOf({ type: 'stage', n: sel }).waves, kinds = [...new Set(w.flat().map(x => x.k))], bits = G.note(S, sel), run = S.run && S.run.n === sel, left = G.QUICK - S.quick, cleared = sel <= S.best;
+      const total = Array.from({ length: per }, (_, i) => G.stars(S, n0 + i + 1)).reduce((a, b) => a + b, 0), bg = Sprites.toon('bg.' + reg.hue);
+      return `<div class="chapter"${bg ? ` style="background-image:linear-gradient(#1b143000,#1b1430c0),url(${Sprites.url(bg)})"` : ''}><button class="calm" data-do="chapter" data-v="${ch - 1}" aria-label="Previous chapter" ${ch ? '' : 'disabled'}>◀</button><div><h2>${reg.name}</h2><p>Chapter ${ch + 1}, ${total}/${per * 3} stars</p></div><img src="${Sprites.url(Sprites.foe(reg.boss, reg.hue, 2).img)}" alt="${reg.bossName}"><button class="calm" data-do="chapter" data-v="${ch + 1}" aria-label="Next chapter" ${(ch + 1) * per < top ? '' : 'disabled'}>▶</button></div>
+        <div class="stages">${Array.from({ length: per }, (_, i) => n0 + i + 1).map(n => `<button data-do="stage" data-v="${n}" aria-pressed="${n === sel}" class="${n % per === 0 ? 'boss' : n % 5 === 0 ? 'mid' : ''} ${n === top ? 'new' : ''}" ${n > top ? 'disabled' : ''}>${n > top ? ic('lock') : `<b>${n}</b>`}${three(n)}</button>`).join('')}</div>
+        <div class="box"><div class="row between"><h3>${reg.name} ${sel}${sel % per === 0 ? ': ' + reg.bossName : sel % 5 === 0 ? ': mini-boss' : ''}</h3>${act('open', 'enemies', 'Enemies', 'class="calm"')}</div>
+          <div class="row foes">${kinds.map(k => `<img src="${Sprites.url(Sprites.foe(k, reg.hue, 0).img)}" alt="${D.FOES[k].name}">`).join('')}<span class="grow"></span><span class="loot2">${[['kayu', 8], ['emas', 16]].map(([k, b]) => { const im = Sprites.toon('obj.' + k + (bits & b ? '2' : '')); return im ? `<img class="${bits & b ? 'got' : ''}" src="${Sprites.url(im)}" alt="${FOUND[k]} ${bits & b ? 'opened' : 'closed'}">` : ''; }).join('')}</span></div>
+          <div class="goals">${GOALS.map(([b, t]) => `<div class="${bits & b ? 'on' : ''}"><i>★</i>${t}</div>`).join('')}</div>
+          <div class="acts ${cleared || run ? 'two' : ''}">${act('go', sel, run ? 'Continue' : 'Explore')}${run ? act('fresh', sel, 'Start over', 'class="calm"') : cleared ? act('quick', sel, 'Quick Explore', `class="calm" ${left > 0 ? '' : 'disabled'}`) : ''}</div>${cleared ? `<p style="margin-top:8px">Quick Explore finishes a cleared stage at once. ${left} left today.</p>` : ''}</div>`;
+    },
     kemah() {
       const cap = G.capHours(S) * 3600, r = G.rates(S), loot = S.afk.loot, full = S.afk.sec >= cap - 1;
       const build = (k, name, icon, now, next) => { const c = G.buildCost(S, k), ok = G.can(S, c); return `<div class="box row"><img class="big" src="${Sprites.icon(icon)}" alt=""><div class="grow"><h3>${name} level ${S[k]}</h3><p>${now}</p><p class="up">${next}</p></div>${act('build', k, cost(c), ok ? '' : 'disabled')}</div>`; };
@@ -165,11 +190,11 @@
     },
     pslot(i) { return SHEETS.sslot(i, true); },
     skill(id) { const o = S.skills[id], k = D.SKILLS[id], need = o && D.COPIES[o.star], ids = k.pas ? H().pas : H().slots, n = k.pas ? G.openPas(S) : G.openSlots(S); return `<h2>${k.name}</h2><p>${D.CLASSES[k.cls].name} ${k.pas ? 'Charm' : 'Technique'}${k.el ? ' ' + el(k.el) : ''}</p><div class="box"><p style="font-size:15px">${skillText(id)}</p></div><p style="margin-top:10px">${o ? `${stars(o.star)}${need ? `, ${o.n}/${need} copies to the next star` : ', max stars'}` : 'Not owned. Get it from Summon skills.'}</p>${o ? n ? `<div class="grid four">${ids.map((x, i) => i < n ? act('equipSkill', i + ':' + id, x === id ? 'Here' : 'Slot ' + (i + 1), `style="padding:4px 2px 7px;font-size:14px" ${x === id ? 'disabled' : ''}`) : '').join('')}</div>` : `<p>The first Charm slot unlocks at level ${D.PASSIVE_LEVEL[0]}.</p>` : ''}<div class="acts">${close}</div>`; },
-    enemies() { const kinds = [...new Set(B.waves.flat().map(w => w.k))], basic = S.heroes.map(h => `${esc(h.name)} ${D.ELEM[D.CLASSES[h.cls].el].name}`).join(', '); return `<h2>Enemies here</h2><p>Hitting a weakness deals 33% more DMG. Basic attacks: ${basic}.</p>${kinds.map(k => { const f = D.FOES[k]; return `<div class="box row"><img class="big" style="object-fit:contain" src="${Sprites.url(Sprites.foe(k, B.region.hue, 0).img)}" alt=""><div class="grow"><h3>${f.name}</h3><p>Weak to ${el(f.weak)}</p><p>Resists ${el(f.res)}</p><p>Attacks with ${el(f.el)}</p>${f.st ? `<p>Can inflict ${kw(f.st[0])}: ${D.STATUS[f.st[0]].text}</p>` : f.knock ? '<p>Can knock you back</p>' : ''}</div></div>`; }).join('')}<p style="margin-top:10px">Red tiles mark where the boss will strike next turn, around the hero who dealt the most DMG. Mini-bosses and bosses resist Frozen, Stun and Immobilize until their Resilience breaks. A fallen hero returns next wave with ${pct(D.T.comeback)} HP.</p><div class="acts">${close}</div>`; },
+    enemies() { const at = B || (w => ({ waves: w.waves, region: w.reg }))(Battle.wavesOf({ type: 'stage', n: sel })), kinds = [...new Set(at.waves.flat().map(w => w.k))], basic = S.heroes.map(h => `${esc(h.name)} ${D.ELEM[D.CLASSES[h.cls].el].name}`).join(', '); return `<h2>Enemies here</h2><p>Hitting a weakness deals 33% more DMG. Basic attacks: ${basic}.</p>${kinds.map(k => { const f = D.FOES[k]; return `<div class="box row"><img class="big" style="object-fit:contain" src="${Sprites.url(Sprites.foe(k, at.region.hue, 0).img)}" alt=""><div class="grow"><h3>${f.name}</h3><p>Weak to ${el(f.weak)}</p><p>Resists ${el(f.res)}</p><p>Attacks with ${el(f.el)}</p>${f.st ? `<p>Can inflict ${kw(f.st[0])}: ${D.STATUS[f.st[0]].text}</p>` : f.knock ? '<p>Can knock you back</p>' : ''}</div></div>`; }).join('')}<p style="margin-top:10px">Red tiles mark where the boss will strike next turn, around the hero who dealt the most DMG. Mini-bosses and bosses resist Frozen, Stun and Immobilize until their Resilience breaks. After each fight a fallen hero returns with ${pct(D.T.comeback)} HP.</p><div class="acts">${close}</div>`; },
     odds() { const h = H(), t = D.CLASSES[h.cls].tier; return `<h2>Summon odds</h2><p>Only skills from ${esc(h.name)}'s class line can appear.</p><div class="box dl" style="grid-template-columns:1fr auto">${[1, 2, 3, 4].filter(x => x <= t).map(x => `<span>${D.CLASSES[G.pathOf(h.cls)[x - 1]].name} skills</span><b>${t === 1 ? '100%' : x === t ? '22%' : pct(.78 / (t - 1))}</b>`).join('')}</div><p style="margin-top:10px">A ${D.CLASSES[h.cls].name} skill is guaranteed within ${Math.max(1, 10 - S.pity)} summons.</p><div class="acts">${close}</div>`; },
     daily() { return `<h2>Daily quests</h2><p>They reset when the date on your phone changes.</p>${D.DAILY.map(m => { const v = G.dailyProgress(S, m), got = S.dailyDone[m.id]; return `<div class="box row"><div class="grow"><h3 style="font:700 15px/1.2 Nunito">${m.t}</h3><p>${fmt(v)}/${m.n}</p>${resList(m.r)}</div>${got ? ic('check').replace('<img', '<img class="big" style="width:28px;height:28px"') : act('daily', m.id, 'Claim', v >= m.n ? '' : 'disabled')}</div>`; }).join('')}<div class="acts">${close}</div>`; },
     menu() {
-      return `<h2>Settings</h2><div class="acts">${act('opt', 'sound', `Sound: ${S.opt.sound ? 'on' : 'off'}`, 'class="calm"')}${act('opt', 'fps', `Show FPS: ${S.opt.fps ? 'on' : 'off'}`, 'class="calm"')}${app && app.awake ? act('opt', 'awake', `Keep screen on: ${S.opt.awake ? 'yes' : 'no'}`, 'class="calm"') : ''}${act('opt', 'melt', `Auto melt: ${S.melt < 0 ? 'off' : D.RARITY[S.melt].name + ' and below'}`, 'class="calm"')}${act('open', 'words', 'Glossary', 'class="calm"')}${act('open', 'export', 'Back up save', 'class="calm"')}${hasOld() ? act('open', 'oldsave', 'Single-hero save', 'class="calm"') : ''}${act('open', 'import', 'Restore save', 'class="calm"')}${act('open', 'reset', 'Start over', 'class="calm"')}${act('close', '', 'Back to game')}</div><p style="margin-top:12px">Your save is only on this device. Back it up before you remove the game or change phones.</p>`;
+      return `<h2>Settings</h2><div class="acts">${act('opt', 'sound', `Sound: ${S.opt.sound ? 'on' : 'off'}`, 'class="calm"')}${act('opt', 'fps', `Show FPS: ${S.opt.fps ? 'on' : 'off'}`, 'class="calm"')}${app && app.awake ? act('opt', 'awake', `Keep screen on: ${S.opt.awake ? 'yes' : 'no'}`, 'class="calm"') : ''}${act('opt', 'melt', `Auto melt: ${S.melt < 0 ? 'off' : D.RARITY[S.melt].name + ' and below'}`, 'class="calm"')}${act('opt', 'cut', `Battle cut-in: ${['full', 'short', 'off'][S.opt.cut || 0]}`, 'class="calm"')}${act('open', 'words', 'Glossary', 'class="calm"')}${act('open', 'export', 'Back up save', 'class="calm"')}${hasOld() ? act('open', 'oldsave', 'Single-hero save', 'class="calm"') : ''}${act('open', 'import', 'Restore save', 'class="calm"')}${act('open', 'reset', 'Start over', 'class="calm"')}${act('close', '', 'Back to game')}</div><p style="margin-top:12px">Your save is only on this device. Back it up before you remove the game or change phones.</p>`;
     },
     word(k) { const w = D.STATUS[k]; return `<h2>${w.name}</h2><div class="box row"><img class="big" src="${Sprites.url(Sprites.pip(k))}" alt=""><p style="font-size:15px">${w.text[0].toUpperCase() + w.text.slice(1)}.</p></div><div class="acts two">${act('open', 'words', 'All terms', 'class="calm"')}${prev ? act('backTo', '', 'Back') : close}</div>`; },
     words() { const list = (t, f) => `<h2 style="font-size:19px;margin-top:14px">${t}</h2>${Object.keys(D.STATUS).filter(f).map(k => `<div class="term"><img src="${Sprites.url(Sprites.pip(k))}" alt=""><span><b>${D.STATUS[k].name}</b>: ${D.STATUS[k].text}</span></div>`).join('')}`, R = [['Base Chance', 'the final chance is raised by Effect Hit Rate and lowered by the target\'s Effect RES. Each repeat of Frozen, Stun or Immobilize on the same target halves the chance'], ['Resilience', `mini-bosses and bosses have ${D.T.resil}. Frozen and Stun remove 50, Immobilize 30. At 0 it breaks for ${D.T.resilTurns} turns`], ['Unique', 'the same aura from two heroes does not stack. The stronger one applies'], ['Knockback', 'hitting an obstacle deals 10% max HP, up to 60% ATK of the attacker'], ['Technique and Charm', 'Techniques are cast in battle. Charms are always on']]; return `<h2>Glossary</h2>${list('Debuffs', k => !D.STATUS[k].buff)}${list('Buffs', k => D.STATUS[k].buff)}<h2 style="font-size:19px;margin-top:14px">Rules</h2>${R.map(([n, t]) => `<p style="margin-bottom:7px"><b>${n}</b>: ${t}.</p>`).join('')}<div class="acts">${close}</div>`; },
@@ -182,6 +207,7 @@
   const hasOld = () => { try { return !!localStorage.getItem(KEY + '-v1'); } catch (e) { return false; } };
   function open(o) { sheet = o; drawSheet(); }
   function drawSheet() { const html = sheet && (sheet.html ? sheet.html() : SHEETS[sheet.k](sheet.v)); if (!html) { sheet = null; $('sheet').hidden = true; return; } const y = $('card').scrollTop, fresh = $('sheet').hidden; $('sheet').hidden = false; $('card').innerHTML = html; $('card').scrollTop = fresh ? 0 : y; }
+  const shut2 = () => { sheet = null; next = 0; $('sheet').hidden = true; };
   const shut = () => { if (sheet && sheet.must) return; sheet = null; $('sheet').hidden = true; dirty = true; };
 
   function afkSheet(gap) {
@@ -193,8 +219,11 @@
   const many = (n, f) => { let k = 0; while (k < n && f()) k++; return k; };
   const DO = {
     none() { toast('Not owned. Hatch eggs to get it'); }, tab(v) { sub = ''; tab = v; moving = -1; $('panel').scrollTop = 0; frame = ''; },
+    stage(v) { sel = +v; }, chapter(v) { sel = Math.min(S.best + 1, +v * D.PER_REGION + (+v * D.PER_REGION < S.best ? Math.min(D.PER_REGION, S.best + 1 - v * D.PER_REGION) : 1)); }, go(v) { shut2(); enter({ type: 'stage', n: Math.min(+v, S.best + 1) }); }, fresh(v) { S.run = null; DO.go(v); }, leave() { shut2(); if (B && !isStage()) leave('jelajah'); else leave(); },
+    auto() { B.auto = !B.auto; if (isStage()) S.opt.auto = B.auto; if (B.auto) { B.path = null; toast('Auto: chests first, then the exit'); } },
+    quick(v) { const n = +v, q = G.quick(S, n, Battle.wavesOf({ type: 'stage', n }).waves); if (!q) { toast('No Quick Explore left today'); return; } levelUp(q.up); beep(GOOD); const left = G.QUICK - S.quick; open({ html: () => `<h2>Quick Explore</h2><p>Stage ${n}${q.up ? `. Your team is now level ${S.level}` : ''}</p>${resList(q.r)}${q.r.items ? items(q.r.items) : ''}<div class="acts two">${act('quick', n, `Again (${left})`, left > 0 ? '' : 'disabled')}${act('close', '', 'Close', 'class="calm"')}</div>` }); },
     hero(v) { hi = +v; stats = null; }, team() { sub = ''; $('panel').scrollTop = 0; }, look(v) { hi = +v; open({ k: 'look' }); }, pick(v) { hi = +v; open({ k: 'class' }); }, skills(v) { hi = +v; DO.tab('skill'); }, gear(v) { hi = +v; DO.tab('karakter'); sub = 'gear'; }, visit(v) { hi = +v; if (tab !== 'karakter') DO.tab('karakter'); },
-    form(v) { v = +v; if (moving < 0) { moving = v; return; } if (moving !== v) { G.place(S, S.heroes.findIndex(h => h.pos === moving), v); beep(TAP); toast('Formation changed. It applies from the next wave'); } moving = -1; },
+    form(v) { v = +v; if (moving < 0) { moving = v; return; } if (moving !== v) { G.place(S, S.heroes.findIndex(h => h.pos === moving), v); beep(TAP); toast('Formation changed'); } moving = -1; },
     name() { const n = $('name').value.trim().slice(0, 12); if (n) { H().name = n; toast('Name saved'); } }, sex(v) { H().sex = v; }, hair(v) { H().hair = v; }, hunt(v) { S.hunt = v || null; }, meet() { delete S.joined; sheet = null; $('sheet').hidden = true; DO.tab('karakter'); sub = ''; save(); }, backTo() { const p = prev; prev = null; if (p) open(p); else shut(); },
     lock(v) { const g = S.bag.find(x => x.id === +v); if (g) g.lock = g.lock ? 0 : 1; }, unequip(v) { if (G.unequip(S, H(), v)) { shut(); beep(TAP); } else toast('Your bag is full'); }, swap(v) { const [i, k] = v.split(':'); G.swapGear(H(), S.heroes[+i], k); shut(); beep(TAP); toast('Gear swapped'); },
     teamBest() { const n = G.teamBest(S); if (n) beep(GOOD); toast(n ? 'The whole team is wearing its best gear' : 'Your team already wears its best gear'); },
@@ -208,22 +237,26 @@
     autoSkills() { G.autoSkills(S, H()); toast('Skills rearranged'); }, equipSkill(v) { const [i, id] = v.split(':'); G.equipSkill(S, H(), +i, id); shut(); beep(TAP); },
     pull(v) { S.focus = hi; const out = G.pull(S, +v); if (!out) return; beep(out.some(o => o.fresh) ? WOW : GOOD); open({ html: () => `<h2>Skills gained</h2><div class="grid" style="margin-top:12px">${out.map(o => { const k = D.SKILLS[o.id]; return `<div class="tile" style="--r:${k.col}">${sic(k)}${k.name}<small class="${o.fresh ? 'up' : ''}">${o.fresh ? 'New' : stars(S.skills[o.id].star)}</small></div>`; }).join('')}</div><div class="acts two">${act('pull', v, `${v} more ${cost(G.pullCost(S, +v))}`, S.res.gem >= G.pullCost(S, +v).gem ? '' : 'disabled')}${close}</div>` }); },
     hatch(v) { const out = G.hatch(S, +v); if (!out) return; beep(WOW); open({ html: () => `<h2>Eggs hatched</h2><div class="grid slots" style="margin-top:12px">${out.map(o => { const p = D.PETS[o.id]; return `<div class="tile" style="--r:${D.RARITY[p.r].col}"><img style="width:auto;height:36px" src="${Sprites.url(Sprites.pet(o.id))}" alt="">${p.name}<small class="${o.fresh ? 'up' : ''}">${o.fresh ? 'New' : stars(S.pets[o.id].star)}</small></div>`; }).join('')}</div><div class="acts">${close}</div>` }); }, pet(v) { S.pet = v; toast(D.PETS[v].name + ' joins the fight'); },
-    trial(v) { if (G.trialLeft(S, v) > 0) { startBattle({ type: 'trial', key: v, lv: G.trial(S, v).best + 1 }); DO.tab('arena'); toast(D.TRIALS[v].name + ' started'); } }, sweep(v) { const lv = G.trial(S, v).best; if (lv) reward(D.TRIALS[v].name + ' level ' + lv, G.payTrial(S, v, lv)); }, entry(v) { G.buyEntry(S, v); }, tower() { startBattle({ type: 'tower', f: S.tower + 1 }); DO.tab('arena'); toast('Tower floor ' + (S.tower + 1) + ' started'); },
-    push() { if (B.mode.type !== 'stage') { backToStage(); return; } S.push = true; S.stage = S.best + 1; backToStage(); },
+    trial(v) { if (G.trialLeft(S, v) > 0) { enter({ type: 'trial', key: v, lv: G.trial(S, v).best + 1 }); } }, sweep(v) { const lv = G.trial(S, v).best; if (lv) reward(D.TRIALS[v].name + ' level ' + lv, G.payTrial(S, v, lv)); }, entry(v) { G.buyEntry(S, v); }, tower() { enter({ type: 'tower', f: S.tower + 1 }); },
     class(v) { if (G.setClass(S, H(), v)) { beep(WOW); shut(); toast(`${H().name} is now a ${D.CLASSES[v].name}`); } }, daily(v) { if (G.takeDaily(S, v)) beep(GOOD); },
     guide() { const g = G.guide(S); if (g.done) { G.takeGuide(S); beep(GOOD); toast('Quest reward: ' + Object.keys(g.r).map(k => fmt(g.r[k]) + ' ' + D.RES[k].toLowerCase()).join(', ')); } else DO.tab(g.tab); },
-    opt(v) { if (v === 'melt') S.melt = S.melt >= 2 ? -1 : S.melt + 1; else S.opt[v] = !S.opt[v]; if (app && app.awake) app.awake(S.opt.awake); },
+    opt(v) { if (v === 'melt') S.melt = S.melt >= 2 ? -1 : S.melt + 1; else if (v === 'cut') { S.opt.cut = ((S.opt.cut || 0) + 1) % 3; Scene.cut = S.opt.cut; } else S.opt[v] = !S.opt[v]; if (app && app.awake) app.awake(S.opt.awake); },
     copy() { const t = $('code'); t.focus(); t.select(); let ok = false; if (app && app.copy) { app.copy(t.value); ok = true; } else try { ok = document.execCommand('copy'); } catch (e) { /* salin manual */ } toast(ok ? 'Code copied' : 'Press and hold the code to copy it'); },
-    restore() { try { S = decode($('code').value); } catch (e) { toast('This code cannot be read. Copy the whole code and try again'); return; } hi = 0; save(); shut(); backToStage(); toast('Save restored'); if (S.joined) open({ k: 'joined', must: true }); },
+    restore() { try { S = decode($('code').value); } catch (e) { toast('This code cannot be read. Copy the whole code and try again'); return; } hi = 0; sel = 0; B = null; save(); shut(); DO.tab('kemah'); Scene.cut = S.opt.cut || 0; toast('Save restored'); if (S.joined) open({ k: 'joined', must: true }); },
     reset() { try { localStorage.removeItem(KEY); } catch (e) { /* dilarang */ } if (app && app.save) app.save(''); S = null; B = null; shut(); $('app').className = 'empty'; choose(); },
     draft(v) { const [i, k] = v.split(':'), h = draft[+i]; if (k === 'cls') h.cls = h.cls === 'warrior' ? 'mage' : 'warrior'; else if (k === 'sex') h.sex = h.sex === 'pria' ? 'wanita' : 'pria'; else h.hair = G.HAIRS[(G.HAIRS.indexOf(h.hair) + 1) % 5]; drawSheet(); },
-    start() { S = G.create(draft.map(h => h.cls), Date.now()); S.heroes.forEach((h, i) => { h.sex = draft[i].sex; h.hair = draft[i].hair; }); hi = 0; sub = ''; sheet = null; $('sheet').hidden = true; if (app && app.awake) app.awake(S.opt.awake); backToStage(); save(); },
+    start() { S = G.create(draft.map(h => h.cls), Date.now()); S.heroes.forEach((h, i) => { h.sex = draft[i].sex; h.hair = draft[i].hair; }); hi = 0; sub = ''; sheet = null; $('sheet').hidden = true; if (app && app.awake) app.awake(S.opt.awake); sel = 0; B = null; enter({ type: 'stage', n: 1 }); save(); toast('Tap a tile to walk. Tap a monster to fight it'); },
   };
   document.addEventListener('click', e => { if (e.target === $('sheet')) { shut(); return; } const b = e.target.closest('[data-do]'); if (!b || b.disabled) return; DO[b.dataset.do](b.dataset.v); if (!S) return; changed(); if (sheet && !sheet.html) drawSheet(); render(); });
   addEventListener('pointerdown', () => { pressing = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { pressing = false; }, 60));
-  $('push').dataset.do = 'push';
+  // Menyentuh peta: berjalan ke petak, monster, atau peti itu. Saat cut-in tampil, sentuhan melewatinya.
+  let from = null; $('field').addEventListener('pointerdown', e => { from = [e.clientX, e.clientY]; }); $('field').addEventListener('pointerup', e => {
+    if (!from || !onMap() || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 24) return; if (Scene.busy) { Scene.skipCut(); return; } if (B.phase !== 'walk') return;
+    const [c, r] = Scene.tile(e.clientX, e.clientY), g = B.map.g, foe = Battle.waiting(B).find(f => f.boss === 2 && c >= f.c && c < f.c + 3 && r === f.r - 1), gate = B.map.objs.find(o => o.k === 'gerbang' && c >= o.c && c < o.c + 2 && (r === o.r || r === o.r - 1)), at = foe ? [foe.c + 1, foe.r + 2] : gate ? [Math.min(gate.c + 1, c), gate.r] : [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]].map(([a, b]) => [c + a, r + b]).find(([x, y]) => g[y] && (g[y][x] === 1 || g[y][x] === 3));
+    if (at && Battle.visit(B, at)) { if (B.auto) { B.auto = false; if (isStage()) S.opt.auto = false; toast('Auto off'); } }
+  });
   // Tombol kembali Android: tutup lembar dulu, baru keluar.
-  window.goBack = () => { if (sheet && !sheet.must) { shut(); return true; } if (S && tab !== 'arena') { DO.tab('arena'); render(); return true; } return false; };
+  window.goBack = () => { if (sheet && !sheet.must) { shut(); return true; } if (S && onMap() && !sheet) { DO.leave(); return true; } if (S && !sheet && tab !== 'kemah') { DO.tab('kemah'); render(); return true; } return false; };
 
   function choose() {
     draft = G.create('warrior', 0).heroes.map(h => ({ name: h.name, cls: h.cls, sex: h.sex, hair: h.hair })); const soft = Sprites.smooth, calm = 'class="calm"';
@@ -233,14 +266,14 @@
   // ---- Gambar ulang
   const text = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
   function render() {
-    if (!S || !B) return; stats = G.stats(S, H()); dirty = false;
+    if (!S) return; $('app').classList.remove('empty'); stats = G.stats(S, H()); dirty = false;
     const h = H(), p = G.power(S, h); bagBetter = new Set(tab === 'karakter' && sub === 'gear' ? S.bag.filter(g => G.power(S, h, g) > p).map(g => g.id) : []);
     text('lvl', 'Lv ' + S.level); $('expbar').firstChild.style.width = Math.min(100, S.exp / G.expNeed(S.level) * 100) + '%'; text('power', fmt(G.teamPower(S))); text('gold', fmt(S.res.gold)); text('gem', fmt(S.res.gem));
     const f = face(S.heroes[0]); if ($('face').src !== f) $('face').src = f;
     $('dailydot').hidden = !D.DAILY.some(m => !S.dailyDone[m.id] && G.dailyProgress(S, m) >= m.n);
     const g = G.guide(S), ge = $('guide'); ge.className = g.done ? 'done' : ''; ge.children[1].textContent = g.t; ge.children[2].textContent = g.done ? 'Claim reward' : `${fmt(g.v)}/${g.n}`;
     const d = dots(), nav = Object.keys(TABS).map(k => `<button data-do="tab" data-v="${k}" aria-current="${k === tab}">${ic(TABS[k][1])}${TABS[k][0]}${d[k] ? '<em></em>' : ''}</button>`).join(''); if ($('nav').last !== nav) { $('nav').last = nav; $('nav').innerHTML = nav; }
-    $('app').dataset.tab = tab; const page = PANEL[tab] ? PANEL[tab]() : ''; if (page !== frame) { frame = page; const y = $('panel').scrollTop; $('panel').innerHTML = page; $('panel').scrollTop = y; }
+    $('app').dataset.tab = onMap() ? 'peta' : tab; const page = PANEL[tab] ? PANEL[tab]() : ''; if (page !== frame) { frame = page; const y = $('panel').scrollTop; $('panel').innerHTML = page; $('panel').scrollTop = y; }
   }
   let skKey = '', ordKey = ''; const LAYER = ['#8a6ae0', '#f2647c', '#f0a04a'], text2 = (e, v) => { if (e.textContent !== v) e.textContent = v; };
   // Garis waktu: makin ke kanan makin dekat gilirannya. Satu potret untuk tiap petarung.
@@ -250,12 +283,20 @@
     const t = list.map(u => u.next - B.now), first = Math.min(...t), span = Math.max(...t.map((x, i) => Math.max(x, Battle.delay(list[i])))) - first || 1;
     list.forEach((u, i) => { const e = box.children[i], p = Math.round((1 - (t[i] - first) / span) * 100); if (e.p !== p) { e.p = p; e.style.left = p + '%'; e.style.zIndex = p + (Battle.mine(u) ? 1 : 0); } e.classList.toggle('now', t[i] === first); });
   }
-  const html = (id, v) => { const e = $(id); if (e.last !== v) { e.last = v; e.innerHTML = v; } };
+  // Peta kecil: ruangan yang sudah dilihat terang, sisanya gelap.
+  let miniKey = '';
+  function mini() {
+    const m = B.map, l = Battle.leader(B), here = Peta.roomAt(m, l.c, l.r), key = [m.W, B.n, [...B.seen], [...B.got], [...B.beat], here && here.id].join('|'); if (key === miniKey) return; miniKey = key;
+    const c = $('mini'), K = 18, w = m.BW * (K + 4) + 8, h = m.BH * (K + 6) + 6; c.width = w * 2; c.height = h * 2; c.style.width = w + 'px'; c.style.height = h + 'px'; const g = c.getContext('2d'); g.scale(2, 2);
+    for (const r of m.rooms) for (const q of r.links) if (B.seen.has(r.id) || B.seen.has(q.id)) { g.fillStyle = '#7a6bb8'; const x = 6 + r.x * (K + 4), y = 5 + r.y * (K + 6); if (q.x > r.x) g.fillRect(x + K - 1, y + 8, 6, 5); if (q.y > r.y) g.fillRect(x + 7, y + K, 5, 8); }
+    for (const r of m.rooms) { const x = 6 + r.x * (K + 4), y = 5 + r.y * (K + 6), seen = B.seen.has(r.id), close = r.links.some(q => B.seen.has(q.id)); g.fillStyle = r === here ? '#ffc85a' : seen ? '#8fc27a' : close ? '#5a4c96' : '#3d3270'; g.beginPath(); g.roundRect(x, y, K, K + 1, 4); g.fill();
+      const o = m.objs.find(o => o.room === r), done = o && (o.k === 'gerbang' ? B.beat.has(2) : B.got.has(o.id)); if (seen && o) { g.fillStyle = done ? '#1b143060' : o.k === 'gerbang' ? '#4f7fd1' : '#a5562f'; g.beginPath(); g.arc(x + K / 2, y + K / 2 + .5, 4.2, 0, 7); g.fill(); } }
+  }
   function hud() {
-    const m = B.mode; text('stage', m.type === 'stage' ? `${B.region.name} ${m.n}` : m.type === 'tower' ? `Tower floor ${m.f}` : `${D.TRIALS[m.key].name} level ${m.lv}`);
-    html('waves', B.waves.map((w, i) => `<i class="${i <= B.wave ? 'on' : ''} ${w.some(x => x.boss) ? 'boss' : ''}"></i>`).join(''));
-    text('clock', `Round ${Math.min(B.round, B.max)}/${B.max}`); $('clock').className = B.max - B.round < 5 ? 'soon' : ''; text('speed', (S.opt.speed || 1) + 'x');
-    const farm = m.type === 'stage' && !S.push; $('push').hidden = !(farm || m.type !== 'stage'); text('push', farm ? `Challenge stage ${S.best + 1}` : 'Leave');
+    if (!onMap()) return;
+    const m = B.mode, fight = B.phase === 'fight', chests = B.map.objs.filter(o => o.k === 'kayu' || o.k === 'emas'); text('stage', m.type === 'stage' ? `${B.region.name} ${m.n}` : m.type === 'tower' ? `Tower floor ${m.f}` : `${D.TRIALS[m.key].name} level ${m.lv}`);
+    text('clock', fight ? `Round ${Math.min(B.round, B.max)}/${B.max}` : m.type !== 'stage' ? `Groups ${B.beat.size}/${B.groups.length}` : B.beat.has(2) ? `Exit open, chests ${chests.filter(o => B.got.has(o.id)).length}/2` : `Chests ${chests.filter(o => B.got.has(o.id)).length}/2`); $('clock').className = fight && B.max - B.round < 4 ? 'soon' : ''; text('speed', (S.opt.speed || 1) + 'x');
+    $('auto').setAttribute('aria-pressed', B.auto); $('mini').hidden = fight || m.type !== 'stage'; if (!$('mini').hidden) mini();
     timeline(); const big = B.phase === 'fight' && B.foes.find(f => f.boss === 2), bv = big && Scene.view(big.id); $('boss').hidden = !bv;
     if (bv) { const N = 10, k = Math.max(0, bv.hp / bv.max) * N, n = Math.ceil(k), e = $('boss').children; text2(e[0], B.region.bossName); text2(e[1], n > 1 ? '×' + n : ''); e[2].style.width = (n ? (k - n + 1) * 100 : 0) + '%'; $('boss').style.setProperty('--a', LAYER[n % 3]); $('boss').style.setProperty('--b', n > 1 ? LAYER[(n + 2) % 3] : 'var(--ink)'); e[3].style.width = Math.max(0, bv.resil ?? big.resil) / D.T.resil * 100 + '%'; }
     const n = G.openSlots(S), key = S.heroes.map(h => h.name + h.cls + h.sex + h.hair + h.slots).join() + n;
@@ -266,13 +307,14 @@
     });
   }
   function tick(t) {
-    requestAnimationFrame(tick); if (t - last < 10) return; /* layar 120 Hz: cukup 60 gambar per detik */ const real = Math.min(5, (t - last) / 1000 || 0); last = t; if (!S || !B || document.hidden) return;
-    let left = Math.min(real, .25), up = 0; S.playSec += left;
-    const rate = speed * (S.opt.speed || 1); while (left > 0) { const dt = Math.min(1 / 30, left); left -= dt; Battle.step(B, dt * rate); Scene.events(B); for (const e of B.ev) if (e.e === 'kill' && B.mode.type === 'stage') up += G.onKill(S, B.n, e.boss, e.part); B.ev.length = 0; }
-    levelUp(up);
-    if (tab === 'arena') Scene.draw(B, S, real, fmt, rate); else Scene.skip(B, real * rate); if ((hudT += real) > .05) { hudT = 0; hud(); }
-    if (B.phase === 'won' || B.phase === 'lost') { wait += real; if (wait > (B.phase === 'won' ? .9 / rate : 1.4)) ended(); }
-    if ((uiT += real) > 1 && !pressing) { uiT = 0; const now = Date.now(); G.accrue(S, now); if (G.newDay(S, now)) toast('New day: trial entries are back, plus 2 free scrolls'); if (B.mode.type === 'stage' && G.retry(S)) toast('You got stronger. Challenging stage ' + S.stage); render(); if (sheet && sheet.k === 'daily') drawSheet(); }
+    requestAnimationFrame(tick); if (t - last < 10) return; /* layar 120 Hz: cukup 60 gambar per detik */ const real = Math.min(5, (t - last) / 1000 || 0); last = t; if (!S || document.hidden) return;
+    let left = Math.min(real, .25), up = 0; S.playSec += left; const rate = speed * (S.opt.speed || 1);
+    if (onMap()) { // di tab lain atau saat ada lembar terbuka, penjelajahan berhenti menunggu
+      if (!sheet && !B.done) while (left > 0 && !Scene.busy) { const dt = Math.min(1 / 30, left); left -= dt; Battle.step(B, dt * rate); const ev = B.ev.slice(); Scene.events(B); B.ev.length = 0; for (const e of ev) { if (e.e === 'kill' && isStage()) up += G.onKill(S, B.n, e.boss, e.part); else if (e.e === 'open') found(e); else if (e.e === 'wave' && isStage()) S.run = Battle.place(B); } }
+      levelUp(up); if (Scene.busy !== $('app').cut) $('app').classList.toggle('cut', $('app').cut = Scene.busy); Scene.draw(B, S, real, fmt, Scene.busy ? 0 : rate); if ((hudT += real) > .05) { hudT = 0; hud(); }
+      if ((B.phase === 'won' || B.phase === 'lost') && !B.done) { wait += real; if (wait > (B.phase === 'won' ? .9 / rate : 1.4)) ended(); } if (next > 0 && B) { const was = Math.ceil(next); if ((next -= real) <= 0) DO.go(B.n + 1); else if (Math.ceil(next) !== was) drawSheet(); }
+    }
+    if ((uiT += real) > 1 && !pressing) { uiT = 0; const now = Date.now(); G.accrue(S, now); if (G.newDay(S, now)) toast('New day: trial entries are back, plus 2 free scrolls'); render(); if (sheet && sheet.k === 'daily') drawSheet(); }
     if ((saveT += real) > 10) { saveT = 0; save(); }
   }
   // Waktu tertutup atau di latar belakang dihitung dari jam HP saat kembali.
@@ -283,7 +325,7 @@
   Promise.all([Sprites.ready(), typeof Tokoh !== 'undefined' && Tokoh.ready(), typeof VFX !== 'undefined' && VFX.ready()]).then(() => {
     document.body.classList.toggle('halus', Sprites.smooth);
     document.querySelectorAll('[data-icon]').forEach(e => { e.src = Sprites.icon(e.dataset.icon); });
-    Scene.init($('field')); S = read(); if (S) { if (app && app.awake) app.awake(S.opt.awake); backToStage(); render(); back(); if (S.joined) open({ k: 'joined', must: true }); } else choose();
+    Scene.init($('field')); S = read(); if (S) { if (app && app.awake) app.awake(S.opt.awake); Scene.cut = S.opt.cut || 0; render(); back(); if (S.joined) open({ k: 'joined', must: true }); } else choose();
     requestAnimationFrame(tick);
   });
   if (location.protocol.startsWith('http') && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // versi web: bisa dibuka tanpa internet
