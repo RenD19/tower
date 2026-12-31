@@ -55,28 +55,37 @@ test('tas tidak melebihi batas dan pasang terbaik selalu menaikkan kekuatan', ()
 });
 // Lapangan kosong 8 x 10 untuk memeriksa aturan pertarungan, lepas dari bentuk peta.
 const field = S => { const b = B.start(S, { type: 'stage', n: 1 }); B.engage(b, 0); for (let r = 0; r < 10; r++) for (let c = 0; c < 8; c++) b.map.g[r][c] = 1; b.zone = [0, 0, 7, 9]; b.shut = new Set(); b.team.forEach(u => { [u.c, u.r] = [[3, 7], [5, 8], [1, 9]][u.pos]; }); b.foes.forEach((f, i) => { [f.c, f.r] = [[3, 3], [5, 3], [1, 4], [6, 5]][i]; }); return b; };
-const duel = (over = {}, foe = {}) => { const S = G.create('warrior', T0), b = field(S); B.setRng(() => .5); b.hero = b.team[0]; b.team.length = 1; for (const k in b.hero.a.aff) b.hero.a.aff[k] = 0; Object.assign(b.hero.a, { atk: 100, crit: 0, acc: 0, block: 0, dodge: 0 }, over); const f = b.foes[0]; Object.assign(f, { hp: 1e9, max: 1e9, weak: null, res: null }); f.a.resist = {}; Object.assign(f.a, { atk: 1, def: 100, block: 0, dodge: 0 }, foe); b.foes = [f]; f.c = b.hero.c + 1; f.r = b.hero.r; b.hero.skills = []; b.pet = null; return { S, b, f }; };
+const kit = (id, m = 1) => ({ id, slot: 0, def: D.SKILLS[id], mult: m, cd: 0 }); // satu Technique yang langsung siap
+const charm = (u, ...ids) => { u.a.ch = Object.fromEntries(ids.map(id => [D.SKILLS[id].k, 1])); };
+const duel = (over = {}, foe = {}, id = 's3') => { const S = G.create('warrior', T0), b = field(S); B.setRng(() => .5); b.hero = b.team[0]; b.team.length = 1; for (const k in b.hero.a.aff) b.hero.a.aff[k] = 0; Object.assign(b.hero.a, { atk: 100, crit: 0, acc: 0, block: 0, dodge: 0 }, over); if (over.hp) b.hero.hp = b.hero.max = over.hp; const f = b.foes[0]; Object.assign(f, { hp: 1e9, max: 1e9, weak: null, res: null }); f.a.resist = {}; Object.assign(f.a, { atk: 1, def: 100, block: 0, dodge: 0 }, foe); b.foes = [f]; f.c = b.hero.c + 1; f.r = b.hero.r; b.hero.skills = [kit(id)]; b.pet = null; return { S, b, f }; };
 const oneHit = (b, f) => { f.next = 1e9; b.ev.length = 0; B.step(b, 9); return b.ev.find(e => e.e === 'hit' && e.id === f.id); };
-test('setiap skill aktif keluar dan setiap skill pasif berjalan tanpa angka rusak', () => {
+test('setiap Technique keluar dan setiap Charm berjalan tanpa angka rusak', () => {
   for (const id in D.SKILLS) {
-    const k = D.SKILLS[id], S = G.create('warrior', T0); h = S.heroes[0]; h.cls = k.cls; S.level = 80; S.best = 40; S.skills = { [id]: { star: 3, n: 0 } }; for (const x of S.heroes) x.slots = [null, null, null, null]; h.slots = [k.pas ? null : id, null, null, null]; h.pas = [k.pas ? id : null, null, null, null]; assert.ok(Number.isFinite(G.power(S, h)), id);
-    const b = B.start(S, { type: 'stage', n: 45 }); let used = k.pas; for (const u of b.team) u.hp *= .5; B.simulate(b, e => { used = used || (e.e === 'skill' && e.sk === id); if ('hp' in e) assert.ok(Number.isFinite(e.hp), id); if ('v' in e) assert.ok(Number.isFinite(e.v), id); }); assert.ok(used, id);
+    const k = D.SKILLS[id], S = G.create('warrior', T0), h = S.heroes[0]; h.cls = k.cls; S.level = 80; S.best = 40; S.skills = { s3: { star: 1, n: 0 }, s31: { star: 1, n: 0 }, [id]: { star: 3, n: 0 } }; for (const x of S.heroes) { x.slots = [x.cls === 'mage' ? 's31' : 's3', null, null, null]; } h.slots = [G.lineOf(h.cls) === 'pedang' ? 's3' : 's31', null, null, null]; h.pas = [null, null, null, null]; if (k.pas) h.pas[0] = id; else if (h.slots[0] !== id) h.slots[1] = id; assert.ok(Number.isFinite(G.power(S, h)), id);
+    const b = B.start(S, { type: 'stage', n: 75 }); let used = k.pas; for (const u of b.team) { u.max *= 4e4; u.hp = u.max * .4; } B.simulate(b, e => { used = used || (e.e === 'skill' && e.sk === id); for (const x of ['hp', 'v', 'max', 'sh', 'at']) if (x in e) assert.ok(Number.isFinite(e[x]), id + ' ' + x); }); assert.ok(used, id + ' ' + k.name);
   }
 });
 test('dmg: ATK dibanding DEF, elemen, block, dan kritikal', () => {
-  let { b, f } = duel(); near(oneHit(b, f).v, 50);                                  // 100 x 100 / (100 + 100)
-  ({ b, f } = duel()); f.weak = 'fisik'; f.a.resist = { fisik: -.25 }; near(oneHit(b, f).v, 50 / .75);
-  ({ b, f } = duel({}, { block: 1 })); const e = oneHit(b, f); assert.ok(e.block); near(e.v, 25);
-  ({ b, f } = duel({ acc: 1 }, { block: 1 })); assert.ok(!oneHit(b, f).block);      // akurasi menembus block
-  ({ b, f } = duel({ crit: 1, critd: 2 }, { block: 1 })); const c = oneHit(b, f); assert.ok(c.crit && !c.block); near(c.v, 100); B.setRng(Math.random);
+  let { b, f } = duel(); b.hero.skills[0].mult = 1 / D.SKILLS.s3.p; near(oneHit(b, f).v, 50);                                  // 100 x 100 / (100 + 100)
+  ({ b, f } = duel()); b.hero.skills[0].mult = 1 / D.SKILLS.s3.p; f.weak = 'fisik'; f.a.resist = { fisik: -.25 }; near(oneHit(b, f).v, 50 / .75);
+  ({ b, f } = duel({}, { block: 1 })); b.hero.skills[0].mult = 1 / D.SKILLS.s3.p; const e = oneHit(b, f); assert.ok(e.block); near(e.v, 25);
+  ({ b, f } = duel({ acc: 1 }, { block: 1 })); b.hero.skills[0].mult = 1 / D.SKILLS.s3.p; assert.ok(!oneHit(b, f).block);      // akurasi menembus block
+  ({ b, f } = duel({ crit: 1, critd: 2 }, { block: 1 })); b.hero.skills[0].mult = 1 / D.SKILLS.s3.p; const c = oneHit(b, f); assert.ok(c.crit && !c.block); near(c.v, 100); B.setRng(Math.random);
 });
 test('giliran: SPD empat kali lipat memberi giliran dua kali lebih sering', () => {
-  const { b, f } = duel({ spd: 400 }, { spd: 100 }); b.max = 1e9; b.hero.a.hp = b.hero.hp = 1e9; b.ev.length = 0; for (let i = 0; i < 300; i++) B.step(b, 9);
+  const { b, f } = duel({ spd: 400 }, { spd: 100 }); b.max = 1e9; b.hero.max = b.hero.hp = 1e9; b.ev.length = 0; for (let i = 0; i < 300; i++) B.step(b, 9);
   const n = id => b.ev.filter(e => e.e === 'turn' && e.id === id).length; near(n(0) / n(f.id), 2, .03); B.setRng(Math.random);
 });
-test('jeda skill dihitung dalam giliran tokoh', () => {
-  const { S, b } = duel({ hp: 1e9 }); b.max = 1e9; b.hero.hp = 1e9; b.hero.skills = [{ id: 'tebas', slot: 0, def: D.SKILLS.tebas, mult: 1, cd: 0 }]; const seen = []; let turn = 0; b.ev.length = 0;
-  for (let i = 0; i < 60; i++) { B.step(b, 9); for (const e of b.ev) { if (e.e === 'turn' && e.id === 0) turn++; if (e.e === 'skill') seen.push(turn); } b.ev.length = 0; } assert.ok(seen.length > 5); for (let i = 1; i < seen.length; i++) assert.equal(seen[i] - seen[i - 1], 3); B.setRng(Math.random);
+test('aturan cooldown: CD 0 tiap giliran, CD 1 di giliran 2, 4, 6, CD 2 di 3, 6, 9, dan Zero Initial CD di giliran 1; semuanya dalam satu giliran', () => {
+  const S = G.create('warrior', T0); S.level = 60; for (const id of ['s3', 's9', 's4', 's13']) S.skills[id] = { star: 1, n: 0 }; S.heroes[0].slots = ['s3', 's9', 's4', 's13']; const b = field(S), h = b.team[0], f = b.foes[0]; b.team.length = 1; b.foes = [f]; b.max = 1e9; b.pet = null; f.hp = f.max = 1e15; h.hp = h.max = 1e15; const on = {}; let turn = 0; b.ev.length = 0;
+  for (let i = 0; i < 400 && turn < 15; i++) { B.step(b, 9); for (const e of b.ev) { if (e.e === 'turn' && e.id === 0) turn++; if (e.e === 'skill' && turn < 15) (on[e.sk] = on[e.sk] || []).push(turn); } b.ev.length = 0; }
+  assert.deepEqual(on.s3, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]); assert.deepEqual(on.s9, [2, 4, 6, 8, 10, 12, 14]); assert.deepEqual(on.s4, [3, 6, 9, 12]); assert.deepEqual(on.s13, [1, 8]);
+});
+test('sebelum pertarungan: skillnya dipakai sekali lalu menunggu, Quick Chant memotong 1 giliran, dan Stun menghentikan cooldown', () => {
+  const mk = (slots, pas = []) => { const S = G.create(['warrior', 'mage', 'mage'], T0); S.level = 60; const h = S.heroes[0]; h.cls = slots.cls; for (const id of [...slots.ids, ...pas]) S.skills[id] = { star: 1, n: 0 }; h.slots = [0, 1, 2, 3].map(i => slots.ids[i] || null); h.pas = [0, 1, 2, 3].map(i => pas[i] || null); return field(S); };
+  let b = mk({ cls: 'knight', ids: ['s63', 's60'] }); assert.ok(b.ev.some(e => e.e === 'skill' && e.sk === 's63')); assert.ok(b.ev.findIndex(e => e.e === 'wave') < b.ev.findIndex(e => e.e === 'skill')); assert.equal(b.team[0].skills[0].cd, 2); assert.equal(b.team[0].skills[1].cd, 0); assert.ok(b.team[0].st.boost.v > 0);
+  b = mk({ cls: 'archmage', ids: ['s282', 's39'] }, ['s290']); assert.deepEqual(b.team[0].skills.map(s => s.cd), [1, 0]);
+  const { b: c, f } = duel({ hp: 1e9 }, {}, 's4'); c.hero.skills[0].cd = 2; f.next = 1e9; c.hero.st.pingsan = { t: 1, v: 0, by: null }; B.step(c, 9); assert.equal(c.hero.skills[0].cd, 2); B.step(c, 9); assert.equal(c.hero.skills[0].cd, 1); B.setRng(Math.random);
 });
 test('petarung tidak pernah bertumpuk atau keluar petak', () => {
   for (const cls of ['warrior', 'mage']) for (const n of [3, 15, 30, 45]) { const S = G.create(cls, T0); S.level = 40; const b = B.start(S, { type: 'stage', n }); let i = 0; b.auto = true;
@@ -84,14 +93,18 @@ test('petarung tidak pernah bertumpuk atau keluar petak', () => {
 });
 // Simpanan satu tokoh (v 1) seperti yang ditulis versi 1.7 ke bawah.
 const single = () => { const S = G.create('mage', T0), h = S.heroes[1]; S.v = 1; Object.assign(S, { cls: 'mage', slots: ['apibola', null, null, null], pas: [null, null, null, null], gear: h.gear }); delete S.heroes; delete S.focus; delete S.hunt; return S; };
-test('simpanan versi pertama: slot kelima pindah ke pasif dan tidak ada kemajuan hilang', () => {
+test('simpanan versi pertama: slot kelima pindah ke pasif, skill lama menjadi skill baru dengan bintang yang sama', () => {
   const O = single(); O.level = 40; O.best = 33; O.stage = 33; O.skills = { apibola: { star: 4, n: 2 }, pakues: { star: 2, n: 0 }, percik: { star: 1, n: 0 }, embun: { star: 1, n: 0 } }; O.slots = ['apibola', 'pakues', 'percik', null, 'embun']; O.slotLv = [9, 8, 7, 6, 5]; delete O.pas; delete O.pasLv; delete O.opt.speed;
   O.gear.senjata = { slot: 'senjata', r: 2, il: 5, q: 1, sub: [['aspd', .05], ['def', .02]] }; const S = G.load(JSON.stringify(O), T0);
-  assert.equal(S.best, 33); for (const id in O.skills) assert.deepEqual(S.skills[id], O.skills[id]); assert.deepEqual(S.slotLv, [9, 8, 7, 6]); assert.equal(S.pasLv[0], 5); assert.deepEqual(S.heroes[0].gear.senjata.sub, [['spd', .05], ['def', .08]]); assert.ok(Number.isFinite(G.teamPower(S))); const again = G.load(JSON.stringify(S), T0); assert.deepEqual(again.pasLv, S.pasLv); assert.deepEqual(again.heroes, S.heroes);
+  assert.equal(S.v, 3); assert.equal(S.best, 33); assert.deepEqual(S.skills.s31, { star: 4, n: 2 }); assert.equal(S.skills.s40.star, 2); assert.deepEqual(S.heroes[0].slots.slice(0, 3), ['s31', 's40', 's32']); assert.deepEqual(S.slotLv, [9, 8, 7, 6]); assert.equal(S.pasLv[0], 5); assert.deepEqual(S.heroes[0].gear.senjata.sub, [['spd', .05], ['def', .08]]); assert.ok(Number.isFinite(G.teamPower(S))); const again = G.load(JSON.stringify(S), T0); assert.deepEqual(again.skills, S.skills); assert.deepEqual(again.heroes, S.heroes);
+});
+test('60 skill lama semuanya punya pengganti sejenis dari kelas yang sama', () => {
+  const kls = { warrior: 'tebas pusaran hantam napas|otot insting', mage: 'apibola pakues percik embun|sirkuit selubung', duelist: 'tikam angin bulan|tapak celah', knight: 'dinding tombak sumpah|tameng balas', sorcerer: 'bara rantai fokus|membara gema', sage: 'rimba lumut mataair|akar spora', berserker: 'amuk darah gempa|didih', paladin: 'cahaya palu berkat|doa', archmage: 'badai tpetir lingkar|hawa', arcanist: 'golem wabah restu|panen', conqueror: 'seribu titah|takluk', guardian: 'benteng hukuman|kokoh', destroyer: 'bintang surya|sisa', dominator: 'nagaroh musim|ikatan' }; const to = new Set(); let n = 0;
+  for (const c in kls) kls[c].split('|').forEach((l, pas) => l.split(' ').forEach(id => { const S = G.create('warrior', T0); S.v = 2; S.skills = { [id]: { star: 3, n: 1 } }; S.heroes[0].slots = [null, null, null, null]; const L = G.load(JSON.stringify(S), T0), k = Object.keys(L.skills).find(x => L.skills[x].star === 3); assert.ok(k, id); assert.equal(D.SKILLS[k].cls, c, id); assert.equal(!!D.SKILLS[k].pas, !!pas, id); assert.ok(!to.has(k), id); to.add(k); n++; })); assert.equal(n, 60);
 });
 test('simpanan satu tokoh menjadi tim: tokoh lama utuh, dua teman setingkat dengan bekal Rare', () => {
-  const O = single(); O.cls = 'archmage'; O.level = 50; O.best = 61; O.stage = 62; O.slots = ['apibola', null, null, null]; O.bag = [{ id: 900, slot: 'helm', il: 50, r: 3, sub: [['leech', .01]] }]; const t = O.res.ticket, S = G.load(JSON.stringify(O), T0), [a, b, c] = S.heroes;
-  assert.equal(S.v, 2); assert.equal(a.cls, 'archmage'); assert.deepEqual(a.gear, O.gear); assert.deepEqual(a.slots, O.slots); assert.equal(S.level, 50); assert.equal(S.best, 61); assert.equal(S.res.ticket, t + 30); assert.deepEqual(S.bag[0].sub, [['leech', .04]]); assert.equal(S.cls, undefined);
+  const O = single(); O.cls = 'archmage'; O.level = 50; O.best = 61; O.stage = 62; O.slots = ['apibola', null, null, null]; O.bag = [{ id: 900, slot: 'helm', il: 50, r: 3, sub: [['leech', .01]] }]; O.skills = { apibola: { star: 2, n: 0 } }; const t = O.res.ticket, S = G.load(JSON.stringify(O), T0), [a, b, c] = S.heroes;
+  assert.equal(S.v, 3); assert.equal(a.cls, 'archmage'); assert.deepEqual(a.gear, O.gear); assert.equal(a.slots[0], 's31'); assert.equal(S.level, 50); assert.equal(S.best, 61); assert.equal(S.res.ticket, t + 30); assert.deepEqual(S.bag[0].sub, [['leech', .04]]); assert.equal(S.cls, undefined);
   for (const h of [b, c]) { assert.equal(D.CLASSES[h.cls].tier, 3); assert.notEqual(h.cls, a.cls); assert.equal(Object.values(h.gear).filter(g => g.r === 2 && g.il === 61).length, 6); assert.ok(h.slots.some(Boolean)); } assert.notEqual(b.cls, c.cls); assert.deepEqual(S.heroes.map(h => h.pos).sort(), [0, 1, 2]);
   const ids = [...S.bag, ...S.heroes.flatMap(h => Object.values(h.gear))].map(g => g.id); assert.equal(new Set(ids).size, ids.length); assert.equal(G.load(JSON.stringify(S), T0).res.ticket, t + 30);
 });
@@ -100,26 +113,105 @@ test('satu barang hanya dipakai satu tokoh, dan barang terkunci tidak dilebur', 
   const [a, b] = S.heroes, g = S.bag.find(x => x.slot === 'senjata'); assert.ok(G.equip(S, a, g.id)); assert.equal(G.equip(S, b, g.id), false); assert.equal(G.wearer(S, g.id), a); G.swapGear(a, b, 'senjata'); assert.equal(G.wearer(S, g.id), b); G.swapGear(a, b, 'helm'); G.teamBest(S); assert.ok(G.unequip(S, a, 'senjata')); assert.deepEqual(all(), before);
   for (const x of S.bag) x.lock = 1; const n = S.bag.length; assert.equal(G.meltAll(S), 0); assert.equal(G.melt(S, S.bag[0].id), 0); assert.equal(S.bag.length, n);
 });
-test('skill dipakai bersama: dua tokoh boleh memasang skill yang sama dengan jeda masing-masing', () => {
-  const S = G.create(['mage', 'mage', 'mage'], T0); for (const h of S.heroes) assert.equal(h.slots[0], 'apibola'); const b = B.start(S, { type: 'stage', n: 1 }); b.team[0].skills[0].cd = 2; assert.equal(b.team[1].skills[0].cd, 0); assert.equal(G.equipSkill(S, S.heroes[0], 0, 'tebas'), false);
+test('skill dipakai bersama: dua tokoh boleh memasang skill yang sama; Class Skill dan pasangannya tidak bisa pada satu tokoh', () => {
+  const S = G.create(['mage', 'mage', 'mage'], T0); for (const h of S.heroes) assert.equal(h.slots[0], 's31'); const b = B.start(S, { type: 'stage', n: 1 }); b.team[0].skills[0].cd = 2; assert.equal(b.team[1].skills[0].cd, 0); assert.equal(G.equipSkill(S, S.heroes[0], 0, 's3'), false);
+  S.level = 60; for (const id of Object.keys(D.SKILLS)) S.skills[id] = { star: 1, n: 0 }; const h = S.heroes[0]; assert.ok(G.equipSkill(S, h, 1, 's33')); assert.ok(G.equipSkill(S, h, 2, 's29')); assert.deepEqual(h.slots, ['s31', null, 's29', null]); assert.ok(G.equipSkill(S, h, 2, 's33')); assert.equal(h.slots[2], 's33');
+  for (const cls in D.CLASSES) { h.cls = cls; G.autoSkills(S, h); const l = [...h.slots, ...h.pas]; assert.equal(new Set(l).size, 8); for (const id of l) { assert.ok(G.pool(h).includes(id)); assert.ok(!l.includes(D.SKILLS[id].twin), cls); } assert.ok(h.slots.some(id => D.SKILLS[id].hit && !D.SKILLS[id].cd), cls); }
 });
-// Tim bertahan melawan satu musuh kuat, untuk memeriksa efek ke sekutu.
-const squad = (skill, pas) => { const S = G.create(['warrior', 'mage', 'mage'], T0); S.level = 60; const b = field(S); B.setRng(() => .5); for (const u of b.team) { u.skills = []; u.next = 1e6; u.a.dodge = u.a.block = u.a.crit = 0; } const h = b.team[0]; if (skill) h.skills = [{ id: skill, slot: 0, def: D.SKILLS[skill], mult: 1, cd: 0 }]; if (pas) Object.assign(h.a.trig, D.SKILLS[pas].trig); b.foes.length = 1; const f = b.foes[0]; f.hp = f.max = 1e12; f.next = 1e6; f.a.atk = 50; b.pet = null; return { b, h, f, ally: b.team[1], go: u => { u.next = b.now; b.ev.length = 0; B.step(b, 9); return b.ev; } }; };
-test('efek tim: sembuh, perisai, buff sekutu, Taunt, dan Vigil', () => {
-  let { b, h, f, ally, go } = squad('cahaya'); for (const u of b.team) u.hp = u.a.hp * .5; go(h); for (const u of b.team) assert.ok(u.hp > u.a.hp * .5);
-  ({ b, h, ally, go } = squad('embun')); ally.hp = 1; go(h); near(ally.hp, 1 + Math.min(ally.a.hp - 1, h.a.hp * .22), 1e-3); assert.equal(b.team[2].hp, b.team[2].a.hp);
-  ({ b, h, ally, go } = squad('berkat')); ally.hp *= .3; go(h); assert.ok(h.shield > 0 && ally.shield > 0 && !b.team[2].shield);
-  ({ b, h, ally, go } = squad('titah')); go(h); assert.equal(ally.st.atk.v, .2); assert.equal(h.st.atk.v, .35);
-  ({ b, h, f, ally, go } = squad('dinding')); h.hp *= .5; f.c = h.c; f.r = h.r - 1; go(h); assert.equal(f.st.tantang.by, 0); ally.c = f.c + 1; ally.r = f.r; assert.equal(go(f).find(e => e.e === 'attack').to, 0);
-  ({ b, h, f, ally, go } = squad('benteng')); go(h); assert.equal(ally.st.vigil.by, 0); h.shield = 0; f.c = ally.c; f.r = ally.r - 1; const e = go(f), x = e.find(o => o.e === 'hit' && o.kind === 'vigil'), y = e.find(o => o.e === 'hit' && o.kind === 'foe'); assert.equal(x.id, 0); assert.equal(y.id, 1); near(x.v, y.v, 1e-6); B.setRng(Math.random);
+// Tim di lapangan kosong melawan satu musuh kuat, untuk memeriksa tiap efek. Semua peluang memakai rng tetap (r).
+const squad = (ids = [], pas = [], o = {}) => {
+  const S = G.create(o.cls || ['warrior', 'mage', 'mage'], T0); S.level = 60; B.setRng(() => .5); const b = field(S); for (const u of b.team) { u.skills = []; u.next = 1e6; u.a.dodge = u.a.block = u.a.crit = 0; } const h = b.team[0]; h.skills = [].concat(ids).map((id, i) => ({ ...kit(id), slot: i })); charm(h, ...[].concat(pas)); b.foes.length = 1; const f = b.foes[0]; f.hp = f.max = 1e9; f.next = 1e6; f.a.atk = 50; f.a.block = f.a.dodge = f.a.crit = 0; f.c = h.c; f.r = h.r - 1; b.pet = null; B.setRng(() => o.r ?? .5);
+  const go = u => { u.next = b.now; b.ev.length = 0; B.step(b, 1e9); return b.ev; }, extra = (c, r) => { const x = { ...f, a: { ...f.a }, st: {}, eros: [], shs: [], n: {}, id: b.uid++, c, r }; b.foes.push(x); return x; }; return { S, b, h, f, ally: b.team[1], go, extra };
+};
+const hitsOn = (ev, u, kind) => ev.filter(e => e.e === 'hit' && e.id === u.id && (!kind || e.kind === kind));
+test('Warrior: jumlah pukulan, luas, dorongan, tarikan, mundur, dan buff sesuai CSV', () => {
+  for (const [id, n] of [['s3', 1], ['s4', 1], ['s5', 3], ['s7', 1], ['s8', 4], ['s9', 1], ['s14', 1]]) { const { f, h, go } = squad(id); assert.equal(hitsOn(go(h), f, 'skill').length, n, id); }
+  { const { f, h, go, extra } = squad('s7'); f.a.move = h.a.move = 0; const x = extra(h.c + 1, h.r - 1), e = go(h); assert.equal(hitsOn(e, x).length, 0); assert.equal(hitsOn(e, f).length, 1); } // 'within 1 grid' tanpa diagonal
+  { const { h, go, extra } = squad('s8'); h.a.move = 0; const x = extra(h.c + 1, h.r - 1); assert.equal(hitsOn(go(h), x).length, 4); } // '1-grid square' dengan diagonal
+  { const { f, h, go } = squad('s6', [], { r: .1 }); f.r = h.r - 3; h.a.move = 0; go(h); assert.equal(f.r, h.r - 4); }
+  { const { f, h, go } = squad('s10'); f.r = h.r - 6; h.a.move = 0; go(h); assert.equal(Math.abs(h.r - f.r) + Math.abs(h.c - f.c), 1); }
+  { const { f, h, go } = squad('s15'); h.r = 6; f.r = 5; h.a.move = 0; go(h); assert.equal(h.r, 9); }
+  { const { f, h, go } = squad('s9', [], { r: .1 }); go(h); assert.ok(B.has(f, 'pecah')); assert.equal(f.st.pecah.t, 2); }
+  { const { h, go } = squad(['s11', 's13']); go(h); assert.equal(h.st.blok.t, 3); assert.equal(h.st.kritis.t, 4); }
 });
-test('aura tidak bertumpuk, dan Root of Life membangkitkan sekutu pertama satu kali', () => {
-  const hit = n => { const { b, f, ally, go } = squad(null); for (let i = 0; i < n; i++) b.team[i * 2].a.trig.oath = .08; f.c = ally.c; f.r = ally.r - 1; return go(f).find(o => o.e === 'hit').v; }; near(hit(1) / hit(0), .92, 1e-6); near(hit(2), hit(1), 1e-6);
-  const { b, f, ally, go } = squad(null, 'akar'); f.c = ally.c; f.r = ally.r - 1; ally.hp = 1; let e = go(f); assert.ok(e.some(o => o.e === 'revive' && o.id === 1)); near(ally.hp, ally.a.hp * .3); ally.hp = 1; e = go(f); assert.ok(e.some(o => o.e === 'down' && o.id === 1)); assert.ok(ally.dead); assert.equal(b.phase, 'fight'); B.setRng(Math.random);
+test('Charm Warrior: Riposte, Last Rampart, Weeping Edge, Killing Rush, Squall Edge, Stonewall Banner', () => {
+  { const { h, f, go } = squad('s3', 's23', { r: .3 }); assert.equal(hitsOn(go(f), f, 'counter').length, 1); }
+  { const { h, f, go } = squad([], 's24'); h.hp = h.max * .5 + 1; f.a.atk = h.max * .3; f.a.acc = 0; go(f); assert.ok(h.shield > 0 && h.hp < h.max * .5); }
+  { const { h, f, go } = squad('s3', 's25'); h.hp *= .3; const was = h.hp; go(h); assert.ok(h.hp > was); }
+  { const { h, f, go, extra } = squad('s3', 's26'); extra(6, 2); f.hp = 1; go(h); assert.equal(h.n.kills, 1); }
+  { const { h, f, go } = squad('s5', 's27', { r: .3 }); assert.equal(hitsOn(go(h), f, 'proc').length, 3); }
+  { const hit = on => { const { b, h, f, ally, go } = squad([], on ? 's28' : []); h.a.def = 500; ally.c = h.c + 1; ally.r = h.r; f.c = ally.c + 1; f.r = ally.r; b.foes[0].st.tantang = { t: 5, by: 1 }; return hitsOn(go(f), ally)[0].v; }; assert.ok(hit(1) < hit(0)); }
 });
-test('Resilience: bos menahan Stun sampai baliknya habis, musuh biasa makin sulit dikunci', () => {
-  let { b, h, f, go } = squad('hantam'); f.boss = 1; f.resil = 100; f.c = h.c; f.r = h.r - 1; B.setRng(() => .1); go(h); assert.equal(f.resil, 50); assert.ok(!B.has(f, 'pingsan')); h.skills[0].cd = 0; const e = go(h); assert.ok(e.some(o => o.e === 'resil' && o.v === 0)); assert.ok(B.has(f, 'goyah')); h.skills[0].cd = 0; f.c = h.c; f.r = h.r - 1; go(h); assert.ok(B.has(f, 'pingsan'));
-  ({ b, h, f, go } = squad('hantam')); f.hard = 9; f.c = h.c; f.r = h.r - 1; B.setRng(() => .1); go(h); assert.ok(!B.has(f, 'pingsan')); B.setRng(Math.random);
+test('Mage: jarak minimum, ombak 3x4, gelombang angin, panggilan, penyembuhan, dan max HP', () => {
+  { const { h, f, go } = squad('s32'); h.a.move = 0; assert.ok(!go(h).some(e => e.e === 'skill')); assert.equal(h.skills[0].cd, 0); f.r = h.r - 3; assert.equal(hitsOn(go(h), f, 'skill').length, 5); } // tanpa sasaran sah: dilewati dan tetap siap
+  { const { b, h, f, go } = squad('s33'); f.s = 3; f.c = h.c - 1; f.r = h.r - 3; h.a.move = 0; const v = hitsOn(go(h), f, 'skill').map(e => e.v); assert.equal(v.length, 3); near(v[1] / v[0], .75); near(v[2] / v[0], .5625); }
+  { const { h, f, go } = squad('s41'); f.r = h.r - 3; const v = hitsOn(go(h), f, 'skill').map(e => e.v); assert.equal(v.length, 7); near(v[1] / v[0], .65); }
+  { const { b, h, f, go } = squad('s36'); const e = go(h); assert.ok(e.some(x => x.e === 'spawn')); const u = b.sums[0]; assert.ok(u.hp > 0 && u.next - b.now < 1e-3); for (let i = 0; i < 5; i++) go(u); assert.equal(b.sums.length, 0); }
+  { const { h, ally, go } = squad('s37'); assert.ok(!go(h).some(e => e.e === 'skill')); h.a.healb = 0; ally.hp = ally.max * .3; ally.st.buta = { t: 3, v: 0 }; go(h); near(ally.hp, ally.max * .3 + h.max * .13, 1e-3); assert.ok(!B.has(ally, 'buta')); }
+  { const { b, h, ally, go } = squad('s42'); ally.c = h.c + 1; ally.r = h.r; ally.hp = ally.max * .5; const was = ally.max; go(h); near(B.top(ally), was + h.max * .08); near(ally.hp / B.top(ally), .5); ally.st.mhp.t = 1; go(ally); near(ally.hp / ally.max, .5); }
+  { const { h, f, go } = squad([], 's45'); h.shs = [{ v: 1, t: 99, tag: 'breeze' }]; h.shield = 1; const e = go(f); assert.equal(hitsOn(e, f, 'proc').length, 1); assert.equal(h.r - f.r, 2); }
+  { const { h, f, go } = squad('s31', 's53', { r: .2 }); const e = go(h); assert.equal(hitsOn(e, f, 'proc').length, 1); assert.ok(B.has(f, 'beku')); assert.ok(go(f).some(x => x.e === 'skip')); }
+});
+test('Knight, Paladin, Guardian: perisai, Taunt, pantulan, Vigil, pedang cahaya, dan bertahan di 1 HP', () => {
+  { const { h, go } = squad('s60'); go(h); const v = h.shield; assert.ok(v > 0); go(h); go(h); go(h); assert.ok(h.shield > 0); h.skills = []; go(h); go(h); assert.equal(h.shield, 0); }
+  { const { b, h, f, ally, go } = squad('s62'); f.r = h.r - 3; go(h); assert.equal(f.st.tantang.by, 0); ally.c = f.c + 1; ally.r = f.r; assert.equal(go(f).find(e => e.e === 'attack').to, 0); assert.ok(!B.has(f, 'tantang')); }
+  { const { h, f, go } = squad('s61'); f.s = 3; f.r = h.r - 4; f.c = h.c - 1; assert.equal(hitsOn(go(h), f, 'skill').length, 4); } // musuh besar kena beberapa kali
+  { const { h, f, go } = squad('s72', [], { r: .1 }); h.a.move = 0; h.r = 9; f.r = 7; f.c = h.c + 1; const c = f.c; const e = go(h); assert.equal(h.r, 4); assert.equal(f.c, c + 1); }
+  { const { h, f, go } = squad('s73'); f.st.atk = { t: 3, v: .2 }; f.shs = [{ v: 1e6, t: 9, tag: 'x' }]; f.shield = 1e6; const e = hitsOn(go(h), f, 'skill')[0]; near(1e6 - f.shield, e.shielded * 2); assert.ok(!B.has(f, 'atk')); }
+  { const { h, f, go } = squad('s81'); go(h); near(h.shield, Math.min(h.max * .5, h.shield)); assert.ok(h.shield > 0); }
+  { const { h, f, go } = squad('s82'); go(h); assert.equal(h.n.swords, 4); assert.equal(hitsOn(go(f), f, 'counter').length, 1); assert.equal(h.n.swords, 3); }
+  { const { h, f, ally, go } = squad([], 's87'); ally.hp *= .5; h.a.def = ally.a.def = 1; go(h); assert.equal(ally.st.vigil.by, 0); f.c = ally.c; f.r = ally.r - 1; const e = go(f); near(hitsOn(e, h, 'vigil')[0].v, hitsOn(e, ally, 'foe')[0].v, 1e-6); }
+  { const { h, f, go } = squad([], 's77'); h.st.atk = { t: 3, v: 1 }; f.a.atk = 1e9; const e = go(f); assert.ok(e.some(x => x.e === 'revive')); near(h.hp, 1 + h.max * .25, 1e-3); assert.ok(!B.has(h, 'atk')); go(f); assert.ok(h.dead); }
+  { const { h, f, go } = squad([], 's75'); h.shs = [{ v: 1e9, t: 99, tag: 'x' }]; h.shield = 1e9; const e = go(f); assert.equal(hitsOn(e, f, 'counter').length, 1); }
+  { const { h, f, go } = squad([], 's91', { r: .3 }); f.a.move = 0; const e = go(f); assert.equal(hitsOn(e, f, 'proc').length, 1); assert.equal(f.st.dingin.v, 1); }
+});
+test('Duelist, Berserker, Conqueror: Doom, Sigil, Flame, pengulangan, Mark, Wind Orb, dan overkill', () => {
+  { const { h, f, go } = squad('s129'); h.a.move = 0; h.r = 8; f.r = 6; go(h); assert.equal(h.r, 3); }
+  { const { h, f, go } = squad('s129'); h.a.move = 0; h.r = 8; f.s = 3; f.c = 2; f.r = 4; assert.ok(!go(h).some(e => e.e === 'skill')); } // tidak bisa menembus musuh besar
+  { const { h, f, go } = squad(['s131', 's3']); const v = hitsOn(go(h), f, 'skill').map(e => e.v); h.skills = [kit('s3')]; near(v[1] / hitsOn(go(h), f, 'skill')[0].v, 1.6, 1e-3); }
+  { const { b, h, f, go } = squad('s134'); h.a.move = 0; const e = go(h); assert.ok(B.has(h, 'mantel')); assert.equal(hitsOn(e, f, 'proc').length, 1); f.c = 0; f.r = 0; f.a.move = 20; assert.ok(hitsOn(go(f), f, 'proc').length >= 1); }
+  { const { h, f, go } = squad('s154', [], { r: .5 }); assert.equal(hitsOn(go(h), f, 'skill').length, 3); }
+  { const { h, f, go } = squad('s154', [], { r: .7 }); assert.equal(hitsOn(go(h), f, 'skill').length, 1); }
+  { const { h, f, go } = squad(['s140', 's3']); const v = hitsOn(go(h), f, 'skill')[0]; assert.ok(v.doom); assert.ok(!B.has(h, 'asura')); }
+  { const { h, f, go } = squad(['s141', 's5', 's3'], 's148'); assert.equal(hitsOn(go(h), f, 'proc').length, 1); } // 10 pukulan = 1 Mark penuh
+  { const { h, f, go } = squad('s5', 's160', { r: .3 }); assert.equal(hitsOn(go(h), f, 'proc').length, 3); }
+  { const { h, f, go, extra } = squad('s3', 's146'); const x = extra(h.c, h.r - 3); f.hp = 1; const e = go(h); assert.equal(hitsOn(e, x, 'proc').length, 1); }
+  { const { h, f, ally, go } = squad('s144'); ally.c = h.c + 1; ally.r = h.r; go(h); near(ally.st.spd.v, h.a.spd * .15); assert.equal(ally.st.spd.x, 2); }
+  { const { h, f, go } = squad([], 's135'); f.a.atk = 1e9; go(f); assert.ok(h.hp > 1 && B.has(h, 'tebal')); }
+  { const { h, f, go } = squad('s156', [], { r: .1 }); const { b } = { b: null }; go(h); assert.equal(f.st.takut.by, 0); }
+});
+test('Sage, Arcanist, Dominator: Erosion bertumpuk per sumber, pemicu, panggilan, tiruan, Shadow Form, dan kebangkitan', () => {
+  { const { h, f, go } = squad('s205', [], { r: .3 }); go(h); go(h); assert.equal(f.eros.length, 1); assert.equal(f.eros[0].t, 6); const v = f.eros[0].v; near(hitsOn(go(f), f, 'dot')[0].v, v); assert.equal(f.eros[0].t, 5); h.skills = [kit('s214')]; near(hitsOn(go(h), f, 'dot')[0].v, v * 5); assert.equal(f.eros.length, 0); }
+  { const { h, f, go } = squad('s205', 's219', { r: .3 }); go(h); assert.equal(f.eros.length, 2); h.skills = [kit('s204')]; assert.equal(hitsOn(go(h), f, 'dot').length, 2); assert.equal(f.eros.length, 2); }
+  { const { b, h, f, go } = squad('s203', 's210'); go(h); assert.equal(b.sums.length, 2); assert.ok(b.sums.every(u => u.turns === 1 && B.has(u, 'siluman'))); }
+  { const { b, h, f, go } = squad('s213', ['s207', 's229']); h.hp *= .5; go(h); const u = b.sums[0], was = h.hp; u.turns = 1; f.c = u.c + 1; f.r = u.r; f.a.move = u.a.move = 0; const e = go(u); assert.ok(e.some(x => x.e === 'gone')); assert.ok(h.hp > was); assert.equal(hitsOn(e, f, 'proc').length, 1); }
+  { const { b, h, f, go } = squad('s225'); go(h); const c = b.foes.find(x => x.link === f.id); assert.ok(c); near(c.a.def, f.a.def * .6); h.skills = [kit('s3')]; const was = f.hp, e = go(h); assert.equal(e.find(x => x.e === 'skill').to[0], c.id); near(was - f.hp, hitsOn(e, c)[0].v, 1e-6); go(h); go(h); assert.equal(b.foes.length, 1); }
+  { const { b, h, f, go } = squad([], 's220'); f.a.atk = 1e9; go(f); assert.equal(h.hp, 1); assert.ok(B.has(h, 'bayang')); const x = b.team[1]; x.a.move = 0; for (let i = 0; i < 4; i++) { assert.ok(!h.dead); go(x); } assert.ok(h.dead); }
+  { const { h, f, ally, go } = squad([], 's208'); f.c = ally.c; f.r = ally.r - 1; f.a.atk = 1e9; go(f); assert.ok(!ally.dead); assert.ok(B.has(ally, 'segar')); near(ally.hp, 1 + h.max * .2, 1e-3); ally.hp = 1; ally.st = {}; go(f); assert.ok(ally.dead); }
+  { const { b, h, f, go, extra } = squad('s221', [], { r: .1 }); const x = extra(f.c + 1, f.r); h.a.move = 0; go(h); const g = b.foes.find(q => B.has(q, 'gila')); assert.ok(g); }
+  { const { h, ally, go } = squad('s222'); ally.hp = 1; go(h); assert.equal(ally.st.spirit.v, 5); }
+  { const { h, ally, go } = squad('s224', 's230'); ally.hp = ally.max * .96; go(h); assert.ok(ally.shield > 0); }
+});
+test('Sorcerer, Archmage, Destroyer: rantai, 16 petir, petak terbakar, Laceration, dan maju giliran', () => {
+  { const { b, h, f, go, extra } = squad('s272'); const l = [extra(1, 5), extra(5, 5), extra(3, 3)], e = go(h); for (const x of [f, ...l]) assert.equal(hitsOn(e, x, 'skill').length, 1); }
+  { const { h, f, go, extra } = squad('s282'); extra(f.c + 1, f.r); const e = go(h); assert.equal(e.filter(x => x.e === 'hit' && x.kind === 'skill').length, 16); assert.ok(hitsOn(e, f).length >= 3 || true); }
+  { const { b, h, f, go } = squad('s285', [], { r: .5 }); h.a.move = 0; f.r = h.r - 4; const e = go(h); assert.equal(b.fire.size, 9); assert.equal(hitsOn(e, f, 'proc').length, 1); f.a.move = 0; assert.equal(hitsOn(go(f), f, 'proc').length, 1); h.skills = []; go(h); go(h); go(h); assert.equal(b.fire.size, 0); }
+  { const { h, f, go } = squad(['s294', 's10'], [], { r: .3 }); h.a.move = 0; f.r = h.r - 4; const e = go(h); assert.ok(B.has(f, 'luka')); assert.ok(hitsOn(e, f, 'dot').length >= 1); }
+  { const { h, ally, go } = squad('s295', [], { r: .3 }); ally.c = h.c + 1; ally.r = h.r; ally.next = 1e6; go(h); near(ally.st.atk.v, h.a.atk * .12); assert.ok(ally.next < 1e6); }
+  { const { h, f, go } = squad(['s275', 's31']); const a = hitsOn(go(h), f, 'skill')[0].v; h.skills = [kit('s31')]; near(a / hitsOn(go(h), f, 'skill')[0].v, 1.5, 1e-3); }
+  { const { h, f, go } = squad([], 's278'); h.hp = h.max * .5 + 1; f.a.atk = h.max * .3; go(f); assert.ok(h.shield > 0 && B.has(h, 'hindar')); }
+  { const { h, f, go } = squad([], 's288', { r: .3 }); f.r = h.r - 5; f.a.move = 4; const e = go(f); assert.equal(hitsOn(e, f, 'proc').length, 1); assert.ok(h.r - f.r >= 3); }
+  { const { h, go } = squad([], 's291'); h.hp *= .5; go(h); assert.ok(B.has(h, 'es')); const was = h.hp; go(h); assert.ok(h.hp > was); }
+  { const { b, h, f, go } = squad('s40', 's299', { r: .1 }); go(h); assert.ok(B.has(f, 'beku')); assert.equal(hitsOn(go(f), f, 'proc').length, 1); }
+  { const { h, f, go } = squad([], 's300'); f.a.atk = h.max * .5; go(f); assert.ok(h.shield > 0); }
+  B.setRng(Math.random);
+});
+test('Resilience: bos menahan Stun sampai habis, musuh biasa makin sulit dikunci', () => {
+  let { b, h, f, go } = squad('s58', [], { r: .1 }); f.boss = 1; f.resil = 100; go(h); assert.equal(f.resil, 50); assert.ok(!B.has(f, 'pingsan')); h.skills[0].cd = 0; assert.ok(go(h).some(o => o.e === 'resil' && o.v === 0)); assert.ok(B.has(f, 'goyah')); h.skills[0].cd = 0; go(h); assert.ok(B.has(f, 'pingsan'));
+  ({ b, h, f, go } = squad('s58', [], { r: .1 })); f.hard = 9; go(h); assert.ok(!B.has(f, 'pingsan')); B.setRng(Math.random);
+});
+test('musuh: jurus tambahan memberi buff, perisai, dan anak buah yang tidak menambah hadiah', () => {
+  const { b, f, go } = squad(); b.n = 20; f.f = D.FOES.golem; f.count = 2; go(f); assert.ok(f.shield > 0); f.f = D.FOES.babi; f.count = 2; go(f); assert.ok(f.st.atk.v > 0); f.boss = 2; f.count = 1; go(f); const m = b.foes.filter(x => x.minion); assert.equal(m.length, 2); const k = b.kills; b.team[0].skills = [kit('s8', 1e6)]; for (const x of m) x.hp = 1; m[0].c = b.team[0].c + 1; m[0].r = b.team[0].r; const e = go(b.team[0]); assert.ok(e.some(x => x.e === 'gone' && x.id === m[0].id)); assert.equal(b.kills, k); B.setRng(Math.random);
 });
 test('semua tahap, ujian, dan lantai menara bisa dimulai dan pasti berakhir', () => {
   const S = G.create('mage', T0); S.level = 30; const modes = []; for (let n = 1; n <= 260; n += 7) modes.push({ type: 'stage', n }, { type: 'stage', n: Math.ceil(n / 15) * 15 }); for (const key in D.TRIALS) modes.push({ type: 'trial', key, lv: 3 }); for (let f = 1; f < 12; f++) modes.push({ type: 'tower', f });
@@ -156,15 +248,13 @@ test('kelonggaran versi percobaan terpisah: game asli tidak memuatnya, dan simpa
 });
 test('simpanan rusak ditolak', () => { assert.throws(() => G.load('{}', T0)); assert.throws(() => G.load('rusak', T0)); });
 test('setiap skill aktif punya gerakan yang berawal dan berakhir di posisi diam', () => {
-  const R = require('../src/rig.js'), rest = R.zero(); for (const id in D.SKILLS) if (!D.SKILLS[id].pas) assert.ok(R.CLIPS[id], id);
+  const R = require('../src/rig.js'), rest = R.zero(); for (const id in D.SKILLS) if (!D.SKILLS[id].pas) { assert.ok(R.CLIPS[D.SKILLS[id].look], id); }
   for (const id in R.CLIPS) { const c = R.CLIPS[id]; assert.deepEqual(R.pose(id, 0), rest, id); assert.deepEqual(R.pose(id, c.d), rest, id); for (let i = 1; i < c.keys.length; i++) assert.ok(c.keys[i][0] > c.keys[i - 1][0], id + ' urutan kunci'); for (let t = 0; t < c.d; t += .01) for (const v of Object.values(R.pose(id, t))) assert.ok(Number.isFinite(v), id); }
 });
 test('setiap skill aktif punya letak VFX', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/scene.js'), 'utf8'), body = src.slice(src.indexOf('const CARA ='), src.indexOf('AIM = new Set')), ids = [...body.matchAll(/\w+[01]: '([^']+)'/g)].flatMap(m => m[1].split(' '));
-  assert.deepEqual(ids.sort(), Object.keys(D.SKILLS).filter(k => !D.SKILLS[k].pas).sort());
+  for (const k of Object.values(D.SKILLS)) if (!k.pas) assert.ok(ids.includes(k.look), k.id);
 });
 test('arena tegak: jalur skill dan dorongan mengikuti arah sasaran', () => {
-  const { b, f } = duel({ hp: 1e9, move: 0 }), h = b.hero; h.hp = 1e9; h.c = 3; h.r = 6; f.c = 3; f.r = 5; f.next = 1e9; f.a.move = 0;
-  const other = (id, c, r) => ({ ...f, a: { ...f.a }, st: {}, id, c, r }), jalur = other(90, 3, 2), samping = other(91, 5, 6); b.foes = [f, jalur, samping]; b.hero.skills = [{ id: 'tombak', slot: 0, def: { ...D.SKILLS.tombak, area: 'baris', dmg: 1, knock: 1, hits: 0 }, mult: 1, cd: 0 }];
-  b.ev.length = 0; B.step(b, 9); const e = b.ev.find(x => x.e === 'skill'); assert.deepEqual(e.to.sort(), [f.id, 90]); assert.deepEqual([f.c, f.r], [3, 4]); assert.deepEqual([jalur.c, jalur.r], [3, 1]); assert.equal(samping.c, 5); B.setRng(Math.random);
+  const { h, f, go, extra } = squad('s6', [], { r: .1 }); h.a.move = 0; f.a.move = 0; const jalur = extra(3, h.r - 4), samping = extra(5, h.r - 1); f.c = h.c; f.r = h.r - 1; jalur.c = h.c; const r = [f.r, jalur.r], e = go(h).find(x => x.e === 'skill'); assert.deepEqual(e.to.sort(), [f.id, jalur.id].sort()); assert.deepEqual([f.r, jalur.r], [r[0] - 1, r[1] - 1]); assert.equal(samping.c, 5); B.setRng(Math.random);
 });

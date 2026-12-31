@@ -1,9 +1,9 @@
 // Semua isi game: kelas, skill, perlengkapan, daerah, musuh, peliharaan, dan misi. Angka penyeimbang ada di T.
 const Data = (() => {
   const T = {
-    foeHp: 17, foeHpGrow: 1.162, foeDmg: 9, foeDmgGrow: 1.147,
+    foeHp: 17, foeHpGrow: 1.16, foeDmg: 9, foeDmgGrow: 1.147,
     foeDef: .12, boss: 7, mini: 3.2, stageRounds: 15, trialRounds: 14, // batas ronde tiap pertarungan
-    teamHp: 2.5, teamDmg: 1.1, bossSpd: 1.3, comeback: .3, lateFrom: 75, lateHp: 1.033, lateDmg: 1.025, // penyesuaian untuk 3 tokoh; comeback = HP tokoh yang bangkit di gelombang berikutnya; late = musuh tumbuh lebih cepat setelah tahap itu
+    teamHp: 2.5, teamDmg: 1.1, bossSpd: 1.3, comeback: .3, lateFrom: 75, lateHp: 1.02, lateDmg: 1.02, // penyesuaian untuk 3 tokoh; comeback = HP tokoh yang bangkit di gelombang berikutnya; late = musuh tumbuh lebih cepat setelah tahap itu
     resil: 100, resilTurns: 3, bag: 120, maxOffline: 24,
   };
 
@@ -14,15 +14,26 @@ const Data = (() => {
   };
   // buff: true = menguntungkan pemiliknya. Lamanya dihitung dalam giliran pemilik. ail: ailment, peluangnya dibelah dua setiap kali kena lagi; angkanya = pengikis Resilience bos.
   const STATUS = {
-    bakar: { name: 'Burn', col: '#ff8a4c', icon: 'flame', text: 'takes Fire DMG every turn' }, racun: { name: 'Erosion', col: '#a8d94a', icon: 'skull', text: 'takes Dark DMG every turn; new Erosion extends it, up to 6 turns' },
+    racun: { name: 'Erosion', col: '#a8d94a', icon: 'skull', text: 'takes Dark DMG at the start of each turn for 3 turns. The same skill from the same hero adds 3 turns; different skills deal their DMG separately' },
+    beku: { name: 'Frozen', col: '#a5e8ff', icon: 'ice', text: 'cannot move or use skills', ail: 50 }, pingsan: { name: 'Stun', col: '#ffe45e', icon: 'star', text: 'cannot move or use skills, and cooldowns stop', ail: 50 }, diam: { name: 'Immobilize', col: '#a9b87a', icon: 'leaf', text: 'cannot move', ail: 30 },
+    gila: { name: 'Frenzy', col: '#ff8ad0', icon: 'swirl', text: 'attacks anyone nearby, friend or foe', ail: 60 },
     lambat1: { name: 'Slow 1', col: '#b8c6e0', icon: 'swirl', text: 'SPD -15%' }, lambat: { name: 'Slow 2', col: '#9fb4d8', icon: 'swirl', text: 'SPD -30%' }, lemah1: { name: 'Weakened 1', col: '#d8b8b8', icon: 'axe', text: 'ATK -15%' }, lemah: { name: 'Weakened 2', col: '#c9a2a2', icon: 'axe', text: 'ATK -30%' }, pecah: { name: 'Armor Break 2', col: '#e0b080', icon: 'quake', text: 'DEF -30%' },
-    rapuh: { name: 'Vulnerability', col: '#ff7d9c', icon: 'heart', text: 'DMG taken +25%' }, retak: { name: 'Shatter', col: '#ffb0c0', icon: 'cross', text: 'DMG taken +5% per stack, up to 3 stacks' }, buta: { name: 'Blind', col: '#8d7fc0', icon: 'moon', text: 'the next action has a 50% chance to miss' }, basah: { name: 'Wet', col: '#6fb4ff', icon: 'drop', text: 'Frozen chance +30%' },
-    dingin: { name: 'Cold', col: '#bfeaff', icon: 'ice', text: 'Water DMG taken +5% per stack, up to 10 stacks' }, elek: { name: 'Electro', col: '#ffe45e', icon: 'bolt', text: 'the next Light Technique hit removes it for 50% extra Light DMG, plus the same to 1 enemy within 2 grids' },
-    beku: { name: 'Frozen', col: '#a5e8ff', icon: 'ice', text: 'loses the turn', ail: 50 }, pingsan: { name: 'Stun', col: '#ffe45e', icon: 'star', text: 'loses the turn', ail: 50 }, diam: { name: 'Immobilize', col: '#a9b87a', icon: 'leaf', text: 'cannot move', ail: 30 },
-    tantang: { name: 'Taunt', col: '#ff9a5c', icon: 'shield', text: 'must attack the hero who used it' }, goyah: { name: 'Resilience Break', col: '#ff8b98', icon: 'quake', text: 'ATK -10%, and Frozen, Stun and Immobilize work again' },
-    atk: { name: 'ATK Up', col: '#ffb648', icon: 'sword', buff: true, text: 'raises ATK' }, spd: { name: 'SPD Up', col: '#a6ecb0', icon: 'wind', buff: true, text: 'raises SPD' }, def: { name: 'DEF Up', col: '#8fc7ff', icon: 'shield', buff: true, text: 'raises DEF' },
-    boost: { name: 'DMG Boost', col: '#ffd24a', icon: 'star', buff: true, text: 'raises all DMG dealt' }, crit: { name: 'Crit Up', col: '#ff9fb0', icon: 'cross', buff: true, text: 'raises Crit Rate' }, acc: { name: 'Accuracy Up', col: '#ffe98a', icon: 'sun', buff: true, text: 'raises Accuracy' }, move: { name: 'Movement Up', col: '#a6ecb0', icon: 'sepatu', buff: true, text: 'moves farther each turn' },
-    reflect: { name: 'Reflect', col: '#fff0a0', icon: 'shield', buff: true, text: 'returns part of DMG taken while shielded' }, siaga: { name: 'Counter', col: '#ffe98a', icon: 'hammer', buff: true, text: 'strikes back at adjacent attackers' }, vigil: { name: 'Vigil', col: '#8fc7ff', icon: 'kiri', buff: true, text: 'takes 50% of a hit; the guarding hero takes the rest' },
+    rapuh: { name: 'Vulnerability', col: '#ff7d9c', icon: 'heart', text: 'DMG taken +25%' }, buta: { name: 'Blind', col: '#8d7fc0', icon: 'moon', text: 'the next damaging Technique has a 50% chance to miss' }, basah: { name: 'Wet', col: '#6fb4ff', icon: 'drop', text: 'Frozen chance +30%' },
+    dingin: { name: 'Cold', col: '#bfeaff', icon: 'ice', text: 'Water DMG taken +5% per stack, up to 10 stacks' }, luka: { name: 'Laceration', col: '#8ff0d0', icon: 'wind', text: 'takes Wind DMG on every move, including knockback and pulls. It stacks' },
+    sigil: { name: 'Shattering Sigil', col: '#ff9a5c', icon: 'cross', text: 'the next Technique hit deals +60% DMG' }, takut: { name: 'Fear', col: '#b58cff', icon: 'skull', text: 'does not prioritize attacking the one who inflicted it' },
+    tantang: { name: 'Taunt', col: '#ff9a5c', icon: 'shield', text: 'must attack the one who used it' }, goyah: { name: 'Resilience Break', col: '#ff8b98', icon: 'quake', text: 'ATK -10%, and Frozen, Stun, Immobilize and Frenzy work again' },
+    atk: { name: 'ATK Up', col: '#ffb648', icon: 'sword', buff: true, text: 'raises ATK' }, spd: { name: 'SPD Up', col: '#a6ecb0', icon: 'wind', buff: true, text: 'raises SPD, and Movement if the skill says so' }, def: { name: 'DEF Up', col: '#8fc7ff', icon: 'shield', buff: true, text: 'raises DEF' },
+    boost: { name: 'DMG Boost', col: '#ffd24a', icon: 'star', buff: true, text: 'raises all DMG dealt' }, blok: { name: 'Block Up', col: '#8fc7ff', icon: 'kiri', buff: true, text: 'raises Block Rate and Block Efficiency' }, kritis: { name: 'Crit Up', col: '#ff9fb0', icon: 'cross', buff: true, text: 'raises Crit Rate and Crit DMG' },
+    mhp: { name: 'Max HP Up', col: '#ff9fb0', icon: 'heart', buff: true, text: 'raises max HP; the current HP% stays the same' }, siaga: { name: 'Counter', col: '#ffe98a', icon: 'hammer', buff: true, text: 'strikes back at adjacent attackers unless airborne' }, vigil: { name: 'Vigil', col: '#8fc7ff', icon: 'kiri', buff: true, text: 'takes 50% of each hit; the guarding hero takes the rest' },
+    restu: { name: 'Blessing', col: '#fff0a0', icon: 'sun', buff: true, text: 'raises DMG dealt. One Blessing per character' }, asura: { name: 'Demon Grip', col: '#d3a0ff', icon: 'moon', buff: true, text: 'the next damaging Technique deals Doom DMG and more DMG' }, energi: { name: 'Gathered Power', col: '#ffe98a', icon: 'star', buff: true, text: 'the next damaging Technique gains Accuracy and DMG +50%' },
+    mantel: { name: 'Flame', col: '#ff8a4c', icon: 'flame', buff: true, text: 'deals Fire DMG in a 1-grid square around the bearer: when gained, at turn start, after moving, and when enemies come into range' }, requiem: { name: 'Hellfire Hymn', col: '#ff8a4c', icon: 'heart', buff: true, text: 'heals and dispels at the start of each turn' }, rune: { name: 'Warding Rune', col: '#fff0a0', icon: 'shield', buff: true, text: 'less Technique DMG taken' },
+    spirit: { name: 'Spirit Mark', col: '#7ef0ff', icon: 'spirit', buff: true, text: 'a hit above 4% max HP spends 1 Mark to cut its DMG' }, siluman: { name: 'Stealth', col: '#b8b0d8', icon: 'moon', buff: true, text: 'cannot be the main target of attacks or heals while an ally can be' }, hindar: { name: 'Dodge', col: '#a6ecb0', icon: 'wind', buff: true, text: '50% chance to be immune to each attack' },
+    tebal: { name: 'Indomitable', col: '#ffb648', icon: 'shield', buff: true, text: 'DMG taken -90%' }, segar: { name: 'Revitalization', col: '#7ee0b5', icon: 'heart', buff: true, text: 'DMG taken -90%' }, bayang: { name: 'Shadow Form', col: '#8d7fc0', icon: 'moon', buff: true, text: 'immune to DMG, cannot be healed, not a main target, deals more DMG' }, es: { name: 'Icebound', col: '#a5e8ff', icon: 'ice', buff: true, text: 'less DMG taken until the next turn starts' },
+  };
+  // Istilah lain yang disebut di kalimat skill.
+  const WORDS = {
+    bakar: { name: 'Burn', text: 'burning grids last 3 turns. They deal Fire DMG when set, when an enemy moves onto them, and at the start of the turn of an enemy standing there. Repeats from the same skill in one turn are 35% weaker each time, up to 3 times' },
+    doom: { name: 'Doom DMG', text: '+100% DMG to enemy shields and to enemy summons' }, truedmg: { name: 'True DMG', text: 'fixed DMG that nothing raises or lowers' }, airborne: { name: 'airborne', text: 'cannot counterattack for a moment. Large targets are immune' }, orb: { name: 'Wind Orb', text: 'at the end of the turn each orb attacks an enemy within 4 grids. Up to 10 orbs' },
   };
 
   // Urutan kelas: Warrior atau Mage, lalu dua cabang untuk masing-masing. range dan move dalam petak.
@@ -45,79 +56,8 @@ const Data = (() => {
   };
   const TIER_LEVEL = [0, 1, 18, 42, 75];
 
-  // cd dan time dalam giliran sendiri. dmg = pengali ATK. area: 'satu' | 'dekat' (3x3, atau r petak) | 'diri' (r petak di sekitar tokoh) | 'baris' | 'semua'; hits memukul sasaran acak berulang (single: sasaran sama), multi mengulang ke semua sasaran.
-  // dot: [jenis, total pengali selama 3 giliran]. st: [status, peluang, giliran]. knock = petak terdorong. leap = lompat sejauh itu. ls = Lifesteal dari dmg.
-  // Efek tim: healTo dan shieldTo 'all' | 'low' (sekutu dengan HP% terendah) | 'both' (diri dan 'low'); ally = buff untuk sekutu lain; top = buff untuk sekutu ber-ATK tertinggi; taunt = radius; cleanse = dispel semua sekutu.
-  const s = (name, cls, icon, col, el, cd, o) => ({ name, cls, icon, col, el, cd, area: 'satu', ...o });
-  const SKILLS = {
-    tebas: s('Flash Slash', 'warrior', 'sword', '#ffd98a', 'fisik', 2, { dmg: 2 }),
-    pusaran: s('Whirlwind', 'warrior', 'swirl', '#9fd8ff', 'fisik', 3, { dmg: .44, multi: 4, area: 'diri', r: 1 }),
-    hantam: s('Shield Bash', 'warrior', 'shield', '#ffb648', 'fisik', 3, { dmg: 1.7, knock: 1, st: ['pingsan', .4, 1] }),
-    napas: s('Battle Breath', 'warrior', 'heart', '#ff8099', 'cahaya', 5, { hurt: 1, heal: .18, buff: { crit: .1 }, time: 3 }),
-    apibola: s('Fireball', 'mage', 'flame', '#ff8a4c', 'api', 2, { dmg: 1.1, dot: ['bakar', .5], area: 'dekat' }),
-    pakues: s('Ice Spike', 'mage', 'ice', '#a5e8ff', 'air', 3, { dmg: 1.6, area: 'baris', st: ['beku', .4, 1], cold: 2 }),
-    percik: s('Spark Volley', 'mage', 'bolt', '#ffe45e', 'angin', 3, { dmg: .62, hits: 5, single: 1 }),
-    embun: s('Dewdrop', 'mage', 'drop', '#7ee0b5', 'air', 5, { heal: .22, healTo: 'low', dispel: 1 }),
-    tikam: s('Rapid Thrusts', 'duelist', 'sword', '#ff9fb0', 'fisik', 3, { dmg: .8, hits: 5 }),
-    angin: s('Wind Step', 'duelist', 'wind', '#b8f5d8', 'angin', 5, { buff: { spd: .5, atk: .15, move: 2 }, ally: { spd: .25, move: 1 }, time: 3 }),
-    bulan: s('Moon Cleave', 'duelist', 'moon', '#e6dcff', 'gelap', 3, { dmg: 2.4, area: 'dekat', leap: 5, st: ['pecah', .5, 2] }),
-    dinding: s('Steel Wall', 'knight', 'shield', '#b9c9e8', 'fisik', 4, { shieldDef: 5, taunt: 3 }),
-    tombak: s('Spear Thrust', 'knight', 'sword', '#ffd98a', 'cahaya', 3, { dmg: 2.6, area: 'baris', st: ['pecah', .7, 2] }),
-    sumpah: s("Guardian's Oath", 'knight', 'heart', '#ffb648', 'cahaya', 5, { heal: .16, cleanse: 1, buff: { def: .5, boost: .25 }, ally: { boost: .25 }, time: 3 }),
-    bara: s('Ember Rain', 'sorcerer', 'flame', '#ff6a3d', 'api', 3, { dmg: .66, hits: 6, burnp: .2, burn: .4 }),
-    rantai: s('Chain Lightning', 'sorcerer', 'bolt', '#ffe45e', 'cahaya', 3, { dmg: 1.5, area: 'semua', st: ['elek', .65, 3] }),
-    fokus: s('Arcane Focus', 'sorcerer', 'star', '#d6a8ff', 'gelap', 5, { buff: { boost: .5, acc: .2 }, ally: { boost: .15 }, time: 3 }),
-    rimba: s('Forest Spirit', 'sage', 'leaf', '#8fe07a', 'angin', 5, { summon: 1.15, time: 5 }),
-    lumut: s('Moss Venom', 'sage', 'skull', '#a8d94a', 'gelap', 3, { dmg: .6, dot: ['racun', 2.2], area: 'dekat', r: 2 }),
-    mataair: s('Healing Spring', 'sage', 'drop', '#7ee0b5', 'air', 5, { heal: .18, healTo: 'all', cleanse: 1, dmg: .7, area: 'semua', st: ['basah', 1, 3] }),
-    amuk: s('Rampage', 'berserker', 'axe', '#ff5a5a', 'fisik', 5, { buff: { atk: .5, spd: .25, crit: .1 }, time: 3 }),
-    darah: s('Bloodthirst', 'berserker', 'heart', '#ff4d6d', 'gelap', 3, { dmg: 3.8, ls: .3 }),
-    gempa: s('Axe Quake', 'berserker', 'axe', '#ffb648', 'fisik', 4, { dmg: 2.9, area: 'diri', r: 2, knock: 1, st: ['pingsan', .35, 1] }),
-    cahaya: s('Holy Light', 'paladin', 'sun', '#fff0a0', 'cahaya', 4, { heal: .12, healTo: 'all', dmg: 1.8, area: 'semua', st: ['buta', .5, 2] }),
-    palu: s('Dawn Hammer', 'paladin', 'hammer', '#ffd98a', 'cahaya', 3, { dmg: 3.4, area: 'dekat', knock: 2, st: ['pingsan', .5, 1] }),
-    berkat: s('Blessed Armor', 'paladin', 'shield', '#fff0a0', 'cahaya', 5, { shieldDef: 6.5, shieldTo: 'both', buff: { reflect: .2 }, time: 3 }),
-    badai: s('Blizzard', 'archmage', 'ice', '#c8f3ff', 'air', 4, { dmg: 2.3, area: 'semua', st: ['beku', .35, 1], cold: 3 }),
-    tpetir: s('Lightning Spear', 'archmage', 'bolt', '#fff27a', 'cahaya', 3, { dmg: 1.8, multi: 2, area: 'baris' }),
-    lingkar: s('Ring of Fire', 'archmage', 'swirl', '#ff8a4c', 'api', 3, { dmg: 2, dot: ['bakar', 1.8], area: 'diri', r: 3 }),
-    golem: s('Stone Golem', 'arcanist', 'golem', '#c9b79a', 'fisik', 6, { summon: 1.9, time: 4, shield: .16, shieldTo: 'low' }),
-    wabah: s('Violet Plague', 'arcanist', 'skull', '#c77dff', 'gelap', 3, { dmg: .8, dot: ['racun', 3.4], area: 'dekat', r: 2, st: ['lemah1', .6, 2] }),
-    restu: s("Forest's Blessing", 'arcanist', 'leaf', '#8fe07a', 'angin', 5, { heal: .24, healTo: 'low', top: { boost: .4 }, time: 3 }),
-    seribu: s('Thousand Cuts', 'conqueror', 'sword', '#ff5a7a', 'fisik', 4, { dmg: .9, hits: 11, shat: .3 }),
-    titah: s("Conqueror's Decree", 'conqueror', 'sun', '#ffb648', 'api', 5, { dmg: 4.2, area: 'semua', buff: { atk: .35 }, ally: { atk: .2 }, time: 3 }),
-    benteng: s('Living Fortress', 'guardian', 'shield', '#8fc7ff', 'cahaya', 5, { shieldDef: 6.5, buff: { def: .6, siaga: .6 }, ally: { vigil: .5 }, time: 3 }),
-    hukuman: s("Heaven's Judgment", 'guardian', 'hammer', '#fff0a0', 'cahaya', 4, { dmg: 4.4, area: 'semua', st: ['pingsan', .5, 1] }),
-    bintang: s('Falling Star', 'destroyer', 'star', '#ffe45e', 'cahaya', 4, { dmg: 4.4, area: 'semua', st: ['rapuh', .5, 2] }),
-    surya: s('Black Sun', 'destroyer', 'sun', '#c77dff', 'api', 4, { dmg: 3.8, dot: ['bakar', 2.8], area: 'dekat', r: 2 }),
-    nagaroh: s('Spirit Dragon', 'dominator', 'golem', '#7ef0ff', 'air', 6, { summon: 3, time: 4 }),
-    musim: s("Season's End", 'dominator', 'leaf', '#ffb648', 'gelap', 4, { dot: ['racun', 5.4], detonate: 1, area: 'semua', heal: .07, healTo: 'all', st: ['rapuh', .5, 2] }),
-  };
-  // Charm (skill pasif). add = stat tetap; trig = kejadian di pertarungan; v = perkiraan nilainya untuk angka Kekuatan.
-  const p = (name, cls, icon, col, text, o) => { return { name, cls, icon, col, text, pas: true, add: {}, trig: {}, ...o }; };
-  Object.assign(SKILLS, {
-    otot: p('Iron Muscle', 'warrior', 'zirah', '#b9c9e8', 'HP +{hpp}, DEF +{def}. Allies within 3 grids gain DEF +{bulwark}', { add: { hpp: .1, def: .15 }, trig: { bulwark: .045 }, v: .05 }),
-    insting: p('Sword Instinct', 'warrior', 'sword', '#ffd98a', 'Crit Rate +{crit}, Accuracy +{acc}', { add: { crit: .07, acc: .05 }, v: .05 }),
-    sirkuit: p('Mana Circuit', 'mage', 'ess', '#c77dff', 'Elemental Mastery +{mast}', { add: { mast: .14 }, v: .06 }),
-    selubung: p('Dew Veil', 'mage', 'shield', '#8fd8ff', 'Gains a Shield of {ward} max HP at the start of each wave. When it breaks, adjacent enemies take 100% Wind DMG and are knocked back 1 grid', { trig: { ward: .14 }, v: .06 }),
-    tapak: p('Wind Tread', 'duelist', 'sepatu', '#a6ecb0', 'SPD +{spd}, Dodge +{dodge}', { add: { spd: .15, dodge: .05 }, v: .08 }),
-    celah: p('Opening Seeker', 'duelist', 'star', '#ff9fb0', 'Crit DMG +{critd}', { add: { critd: .35 }, v: .06 }),
-    tameng: p('Living Wall', 'knight', 'kiri', '#8fc7ff', 'Block Rate +{block}, Block Efficiency +{beff}', { add: { block: .12, beff: .08 }, v: .08 }),
-    balas: p('Counter Slam', 'knight', 'hammer', '#ffb648', 'After a Block, counters for {counter} DMG', { trig: { counter: .9 }, v: .09 }),
-    membara: p('Burning Soul', 'sorcerer', 'flame', '#ff6a3d', 'Fire and Light Affinity +{aff}', { aff: { api: .22, cahaya: .22 }, v: .08 }),
-    gema: p('Arcane Echo', 'sorcerer', 'swirl', '#d6a8ff', 'After a Technique, {echo} chance to cut other cooldowns by 1 turn', { trig: { echo: .4 }, v: .09 }),
-    akar: p('Root of Life', 'sage', 'leaf', '#8fe07a', 'Heals {regen} max HP each turn. Once per battle, revives the first fallen ally at 30% HP', { trig: { regen: .035 }, v: .1 }),
-    spora: p('Spores', 'sage', 'skull', '#a8d94a', 'Basic attacks inflict Erosion for {spore} DMG over 3 turns', { trig: { spore: 1 }, v: .08 }),
-    didih: p('Boiling Blood', 'berserker', 'heart', '#ff4d6d', 'ATK +{rage} for every 15% HP lost, up to 5 stacks', { trig: { rage: .12 }, v: .12 }),
-    doa: p('Dawn Prayer', 'paladin', 'sun', '#fff0a0', 'Once per battle, survives lethal DMG with {revive} HP and removes all debuffs', { trig: { revive: .4 }, v: .16 }),
-    hawa: p('Freezing Aura', 'archmage', 'ice', '#c8f3ff', 'Water Affinity +{aff}. Every hit adds 1 Cold stack', { aff: { air: .2 }, trig: { chill: 1 }, v: .12 }),
-    panen: p('Soul Harvest', 'arcanist', 'ess', '#c77dff', 'Heals {reap} max HP for each enemy this hero kills', { trig: { reap: .08 }, v: .12 }),
-    takluk: p('Thirst for Victory', 'conqueror', 'axe', '#ff5a7a', 'ATK +{zeal} for each enemy the team kills, up to 5 stacks', { trig: { zeal: .1 }, v: .18 }),
-    kokoh: p('Fortress Oath', 'guardian', 'tower', '#8fc7ff', 'DMG taken -{guard}, Block Rate +{block}. Allies take {oath} less DMG while this hero stands', { add: { block: .1 }, trig: { guard: .16, oath: .08 }, v: .18 }),
-    sisa: p('Stardust', 'destroyer', 'star', '#ffe45e', 'Technique DMG +{skill}, DMG to bosses +{slayer}', { add: { skill: .22 }, trig: { slayer: .2 }, v: .18 }),
-    ikatan: p('Spirit Bond', 'dominator', 'paw', '#7ef0ff', 'Summon and pet DMG +{bond}, Erosion DMG +{venom}', { trig: { bond: .5, venom: .3 }, v: .18 }),
-  });
-  // Gambar ikon khusus; bentuk efek di lapangan tetap mengikuti icon.
-  Object.entries({ tikam: 'cross', seribu: 'cross', gempa: 'quake', rimba: 'spirit', restu: 'spirit', wabah: 'flask', bintang: 'meteor', bara: 'meteor', nagaroh: 'dragon' }).forEach(([k, v]) => { SKILLS[k].art = v; });
-  for (const id in SKILLS) { SKILLS[id].id = id; if (!SKILLS[id].el) SKILLS[id].el = null; }
+  // Skill ada di skills.js.
+  const { SKILLS, CALLS } = typeof Skills !== 'undefined' ? Skills : require('./skills.js');
   const SLOT_LEVEL = [1, 3, 8, 18], PASSIVE_LEVEL = [5, 12, 24, 40]; // level pembuka tiap slot
   const COPIES = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32]; // salinan untuk naik ke bintang berikutnya
 
@@ -144,13 +84,14 @@ const Data = (() => {
     mast: { name: 'Elemental Mastery', min: .02, max: .08 }, mastp: { name: 'Physical Mastery', min: .02, max: .08 }, eh: { name: 'Effect Hit Rate', min: .04, max: .14 }, er: { name: 'Effect RES', min: .04, max: .14 }, healb: { name: 'Healing Boost', min: .03, max: .12 },
   };
 
+  // trick = jurus tambahan, dipakai setiap 3 giliran mulai tahap 8: buff, perisai, atau penyembuhan. Bos besar juga memanggil dua anak buah.
   // move dan range dalam petak. weak dan res = elemen yang lebih atau kurang mempan. st = [status, peluang, giliran] saat memukul.
   const FOES = {
-    slime: { name: 'Slime', el: 'air', hp: 1, atk: .8, def: .8, spd: 80, move: 2, weak: 'api', res: 'air', st: ['lambat1', .25, 2] }, jamur: { name: 'Mushroom', el: 'gelap', hp: 1.35, atk: .85, def: 1, spd: 72, move: 2, weak: 'api', res: 'angin', st: ['racun', .3, 3] },
-    babi: { name: 'Boar', el: 'fisik', hp: 1.2, atk: 1.1, def: 1, spd: 100, move: 4, weak: 'angin', res: 'fisik', knock: .3 }, kelelawar: { name: 'Bat', el: 'gelap', hp: .7, atk: .75, def: .5, spd: 150, move: 5, weak: 'cahaya', res: 'gelap', fly: 9, dodge: .15, st: ['buta', .2, 1] },
-    kaktus: { name: 'Cactus', el: 'angin', hp: 1.1, atk: .9, def: 1.2, spd: 75, move: 1, range: 4, weak: 'api', res: 'air', st: ['diam', .2, 1] }, kadal: { name: 'Lizard', el: 'api', hp: 1, atk: 1, def: .9, spd: 118, move: 4, weak: 'air', res: 'api', st: ['bakar', .3, 3] },
-    mata: { name: 'Eye', el: 'cahaya', hp: .8, atk: 1, def: .6, spd: 90, move: 2, range: 4, weak: 'angin', res: 'gelap', fly: 7, st: ['rapuh', .3, 2] }, hantu: { name: 'Ghost', el: 'gelap', hp: .9, atk: 1, def: .6, spd: 100, move: 3, weak: 'cahaya', res: 'fisik', fly: 4, dodge: .1, st: ['lemah', .3, 2] },
-    tengkorak: { name: 'Skeleton', el: 'fisik', hp: 1.05, atk: 1.15, def: 1.1, spd: 95, move: 3, weak: 'cahaya', res: 'gelap', block: .25, st: ['pecah', .3, 2] }, golem: { name: 'Golem', el: 'fisik', hp: 1.9, atk: 1.35, def: 2, spd: 55, move: 2, weak: 'air', res: 'fisik', block: .15, st: ['pingsan', .15, 1] },
+    slime: { name: 'Slime', trick: ['perisai', 'Jelly Coat'], el: 'air', hp: 1, atk: .8, def: .8, spd: 80, move: 2, weak: 'api', res: 'air', st: ['lambat1', .25, 2] }, jamur: { name: 'Mushroom', trick: ['sembuh', 'Spore Mend'], el: 'gelap', hp: 1.35, atk: .85, def: 1, spd: 72, move: 2, weak: 'api', res: 'angin', st: ['racun', .3, 3] },
+    babi: { name: 'Boar', trick: ['atk', 'Enrage'], el: 'fisik', hp: 1.2, atk: 1.1, def: 1, spd: 100, move: 4, weak: 'angin', res: 'fisik', knock: .3 }, kelelawar: { name: 'Bat', trick: ['spd', 'Swift Wings'], el: 'gelap', hp: .7, atk: .75, def: .5, spd: 150, move: 5, weak: 'cahaya', res: 'gelap', fly: 9, dodge: .15, st: ['buta', .2, 1] },
+    kaktus: { name: 'Cactus', trick: ['siaga', 'Thorns'], el: 'angin', hp: 1.1, atk: .9, def: 1.2, spd: 75, move: 1, range: 4, weak: 'api', res: 'air', st: ['diam', .2, 1] }, kadal: { name: 'Lizard', trick: ['atk', 'Heat Up'], el: 'api', hp: 1, atk: 1, def: .9, spd: 118, move: 4, weak: 'air', res: 'api', st: ['rapuh', .2, 2] },
+    mata: { name: 'Eye', trick: ['boost', 'Evil Focus'], el: 'cahaya', hp: .8, atk: 1, def: .6, spd: 90, move: 2, range: 4, weak: 'angin', res: 'gelap', fly: 7, st: ['rapuh', .3, 2] }, hantu: { name: 'Ghost', trick: ['boost', 'Haunting'], el: 'gelap', hp: .9, atk: 1, def: .6, spd: 100, move: 3, weak: 'cahaya', res: 'fisik', fly: 4, dodge: .1, st: ['lemah', .3, 2] },
+    tengkorak: { name: 'Skeleton', trick: ['blok', 'Raise Guard'], el: 'fisik', hp: 1.05, atk: 1.15, def: 1.1, spd: 95, move: 3, weak: 'cahaya', res: 'gelap', block: .25, st: ['pecah', .3, 2] }, golem: { name: 'Golem', trick: ['perisai', 'Stone Coat'], el: 'fisik', hp: 1.9, atk: 1.35, def: 2, spd: 55, move: 2, weak: 'air', res: 'fisik', block: .15, st: ['pingsan', .15, 1] },
   };
   const REGIONS = [
     { name: 'Lantern Fields', foes: ['slime', 'babi', 'jamur'], boss: 'slime', bossName: 'Slime King', hue: 0 },
@@ -210,6 +151,6 @@ const Data = (() => {
     { id: 'gear', t: 'Upgrade gear slots 5 times', n: 5, r: { ore: 50 } }, { id: 'pull', t: 'Summon skills 5 times', n: 5, r: { ess: 50 } },
     { id: 'trial', t: 'Finish 3 daily trials', n: 3, r: { ticket: 3 } }, { id: 'all', t: 'Finish the 5 quests above', n: 5, r: { gem: 200, egg: 1 } },
   ];
-  return { T, ELEM, STATUS, CLASSES, TIER_LEVEL, SKILLS, SLOT_LEVEL, PASSIVE_LEVEL, COPIES, RARITY, GEAR, SUBS, FOES, REGIONS, PER_REGION, PETS, PET_ODDS, TRIALS, TOWER_LEVEL, PET_LEVEL, RES, GUIDE, DAILY };
+  return { T, ELEM, STATUS, WORDS, CALLS, CLASSES, TIER_LEVEL, SKILLS, SLOT_LEVEL, PASSIVE_LEVEL, COPIES, RARITY, GEAR, SUBS, FOES, REGIONS, PER_REGION, PETS, PET_ODDS, TRIALS, TOWER_LEVEL, PET_LEVEL, RES, GUIDE, DAILY };
 })();
 if (typeof module !== 'undefined') module.exports = Data;

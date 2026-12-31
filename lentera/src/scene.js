@@ -65,8 +65,8 @@ const Scene = (() => {
   const cellX = (c, s = 1) => (c + s / 2) * CW, cellY = (r, s = 1) => (r + s) * CH - 3;
 
   // Layar menyimpan salinan tiap petarung (V), yang berubah tepat saat kejadiannya tampil. Aturan sudah lebih dulu selesai di Battle.
-  const view = (B, u) => ({ u, x: cellX(u.c, u.s), y: cellY(u.r, u.s), fx: 0, fy: 0, mt: 1, md: 1, hp: u.hp, max: u.max || u.a.hp, sh: u.shield, hurt: 0, swing: 0, dir: 0, gone: false });
-  function reset(B) { if (!cur || cur.map !== B.map) blocks.clear(); cur = B; V = new Map([...B.team, ...Battle.waiting(B)].map(u => [u.id, view(B, u)])); queue = []; clock = 0; nums = []; fx = []; tiles = []; cutin = null; aimed = false; dark = B.map.rooms.map(r => B.seen.has(r.id) ? 0 : 1); }
+  const view = (B, u) => ({ u, x: cellX(u.c, u.s), y: cellY(u.r, u.s), fx: 0, fy: 0, mt: 1, md: 1, hp: u.hp, max: Battle.top(u), sh: u.shield, hurt: 0, swing: 0, dir: 0, gone: false });
+  function reset(B) { if (!cur || cur.map !== B.map) blocks.clear(); cur = B; V = new Map([...B.team, ...Battle.waiting(B), ...B.foes, ...B.sums].map(u => [u.id, view(B, u)])); queue = []; clock = 0; nums = []; fx = []; tiles = []; cutin = null; aimed = false; dark = B.map.rooms.map(r => B.seen.has(r.id) ? 0 : 1); }
   function events(B) { if (cur !== B) reset(B); for (const e of B.ev) { if (e.e === 'turn') { if (queue.length) flushTo(B, Infinity); clock = 0; } queue.push(e); } }
   let show = String;
   function flushTo(B, t) { queue = queue.filter(e => { if ((e.at || 0) > t) return true; play(B, e); return false; }); }
@@ -83,8 +83,9 @@ const Scene = (() => {
     if (f.g) { const R = CW * 2.6 * f.z, n = Math.ceil(R * 2 * scale), m = Math.ceil(n * .6), b = f.g[z] || (f.g[z] = { c: canvas(m, m), t: -1 }), tick = Math.floor(f.t * 30); if (b.t !== tick) { b.t = tick; const q = b.c.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, m, m); q.setTransform(k * scale * .6, 0, 0, k * scale * .6, m / 2, m / 2); VFX.draw(q, f.code, f.t, S, z, o); } lx.drawImage(b.c, f.x - n / scale / 2, f.y - n / scale / 2, n / scale, n / scale); return; }
     lx.save(); lx.translate(f.x, f.y); lx.scale(f.flip ? -k : k, k); VFX.draw(lx, f.code, f.t, S, z, o); lx.restore();
   };
+  const STATE = new Set(['asura', 'bayang', 'tebal', 'segar', 'mantel', 'siluman']); // buff yang mengubah jalannya pertarungan ikut diberi nama
   const act = (v, name) => { v.act = name; v.at = 0; };
-  const color = (e) => e.id < 10 ? '#ff7f8c' : e.k === 'racun' ? '#b9e65a' : Data.ELEM[e.el] ? Data.ELEM[e.el].col : '#fff';
+  const color = (e) => Battle.mine(e) ? '#ff7f8c' : e.k === 'racun' ? '#b9e65a' : Data.ELEM[e.el] ? Data.ELEM[e.el].col : '#fff';
   // Tokoh hanya digambar menghadap kiri atau kanan; ke atas dan bawah badannya ikut maju ke arah sasaran.
   const aim = (a, t) => { const x = t.x - a.x, y = t.y - a.y; a.dir = a.face = Math.abs(x) > 4 ? Math.sign(x) : a.face || (ours(a) ? 1 : -1); a.tx = Math.abs(x) >= Math.abs(y) ? Math.sign(x) : 0; a.ty = a.tx ? 0 : Math.sign(y); };
   // Tokoh kartun selalu menghadap pemain; punggungnya hanya terlihat selama gerakan ke atas ('.atas') yang memang membutuhkannya.
@@ -93,6 +94,8 @@ const Scene = (() => {
   const cermin = (a, arah) => ours(a) && (arah === 'atas' ? a.dir > 0 : a.dir < 0), tegak = arah => arah === 'atas' || arah === 'bawah';
   const arahKe = (a, t) => { const x = t.x - a.x, y = t.y - a.y; return Math.abs(y) > Math.abs(x) ? y < 0 ? 'atas' : 'bawah' : x < 0 ? 'kiri' : 'kanan'; };
   function play(B, e) {
+    if (e.e === 'spawn') { const n = view(B, e.u); n.x = cellX(e.c, e.u.s); n.y = cellY(e.r, e.u.s); n.hp = e.hp; V.set(e.id, n); spark(n.x, n.y - 8, Battle.mine(e) ? '#a8d67a' : '#d3a0ff', 12, 45); fx.push({ k: 'ring', x: n.x, y: n.y + 5, col: Battle.mine(e) ? '#ffe98a' : '#d3a0ff', t: 0, d: .35 }); return; }
+    if (e.e === 'fire') { for (const [c, r] of e.cells) spark(cellX(c), cellY(r) - 4, '#ff9d5c', 2, 30); return; }
     if (e.e === 'open') { spark(cellX(e.c), cellY(e.r) - 8, '#ffd76a', 14, 50); if (e.k === 'kuil') flash = .12, flashCol = '#ffd76a'; return; }
     const v = V.get(e.id), H0 = v && ours(v) ? v : null, me = !!H0, size = v ? (v.u.s > 1 ? 46 : 22) : 0;
     if (e.e === 'move') { if (!v) return; const x = cellX(e.c, v.u.s), y = cellY(e.r, v.u.s), p = pos(v); v.fx = p.x - x; v.fy = p.y - y; if (Math.abs(p.x - x) > 2) v.face = Math.sign(x - p.x); v.x = x; v.y = y; v.mt = 0; v.md = e.d; v.leap = e.leap || 0; v.even = e.walk || 0; }
@@ -102,31 +105,33 @@ const Scene = (() => {
         fx.push({ ...n, at: 'diri', flip: tegak(arah) && cermin(a, arah), x: a.x - mundur, y: a.y, z: a.u.s > 1 ? 1.8 : 1 }, { ...n, at: 'sasaran', flip: tegak(arah) && cermin(a, arah), x: t.x, y: t.y - (t.u.s > 1 ? 16 : 7), z: t.u.s > 1 ? 1.8 : 1 });
       } else if (e.far) fx.push({ k: 'shot', x: a.x + a.dir * 9, y: a.y - 11, x2: t.x, y2: t.y - 9, col, t: me ? -.08 : 0, d: .14 }); else if (me) fx.push({ k: 'slash', x: t.x - 4, y: t.y - 9, col, t: -.1, d: .16 }); else fx.push({ k: 'slash', x: t.x + 4, y: t.y - 9, col: '#ffb0b8', t: 0, d: .16 }); }
     else if (e.e === 'skill') {
-      if (!H0) return; H0.swing = 1; const list = e.to.map(id => V.get(id)).filter(Boolean); H0.ty = 0; if (list[0]) aim(H0, list[0]); else H0.dir = H0.face || 1; say(H0.x, H0.y + 17, Data.SKILLS[e.sk].name, e.col, true);
-      act(H0, list[0] ? Rig.arah(e.sk, list[0].x - H0.x, list[0].y - H0.y) : e.sk); const own = Sprites.vfx(e.sk), self = !list.length, [how, base] = CARA[e.sk], wide = { satu: 1.1, dekat: 1.15, diri: 1.1, baris: 1.1, semua: 1 }[e.area], flip = H0.dir < 0;
+      if (!H0) return; const K = Data.SKILLS[e.sk], sk = K.look, col = Data.ELEM[e.el].col; H0.swing = 1; const list = e.to.map(id => V.get(id)).filter(Boolean); H0.ty = 0; if (list[0]) aim(H0, list[0]); else H0.dir = H0.face || 1; say(H0.x, H0.y + 17, K.name, col, true);
+      act(H0, list[0] ? Rig.arah(sk, list[0].x - H0.x, list[0].y - H0.y) : sk); const own = Sprites.vfx(sk), self = !list.length, [how, base] = CARA[sk], wide = 1.1, flip = H0.dir < 0;
       // Gambar awal terbang, jatuh, atau tumbuh di sasaran; gambar benturan muncul bersama angka damage. Efek milik tokoh sendiri digambar di belakangnya.
-      const code = coded(e.sk); if (code) { const arah = list[0] && arahKe(H0, list[0]); fx.push({ code: e.sk, arah, at: 'diri', x: H0.x, y: H0.y, from: H0, z: 1, flip: cermin(H0, arah), t: 0, d: code.d }); const g = list.length > 2 && list.every(o => o.u.s === list[0].u.s) && !code.L.some(l => l[3].dari || l[2] === 'peluru') ? {} : null; for (const o of list) { tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); fx.push({ code: e.sk, arah, at: 'sasaran', flip: tegak(arah) && cermin(H0, arah), x: o.x, y: o.y - (o.u.s > 1 ? 16 : 7), from: H0, g, z: o.u.s > 1 ? 1.8 : list.length > 4 ? .85 : 1, t: 0, d: code.d }); } }
+      const code = coded(sk); if (code) { const arah = list[0] && arahKe(H0, list[0]); fx.push({ code: sk, pal: e.el, arah, at: 'diri', x: H0.x, y: H0.y, from: H0, z: 1, flip: cermin(H0, arah), t: 0, d: code.d }); const g = list.length > 2 && list.every(o => o.u.s === list[0].u.s) && !code.L.some(l => l[3].dari || l[2] === 'peluru') ? {} : null; for (const o of list) { tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col, t: .6 }); fx.push({ code: sk, pal: e.el, arah, at: 'sasaran', flip: tegak(arah) && cermin(H0, arah), x: o.x, y: o.y - (o.u.s > 1 ? 16 : 7), from: H0, g, z: o.u.s > 1 ? 1.8 : list.length > 4 ? .85 : 1, t: 0, d: code.d }); } }
       for (const o of code ? [] : self ? [H0] : list) {
-        tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col: e.col, t: .6 }); if (!own) { fx.push({ k: e.icon, x: o.x, y: o.y, col: e.col, t: .1 - Rig.HIT, d: .5 }); continue; }
+        tiles.push({ c: o.u.c, r: o.u.r, s: o.u.s, col, t: .6 }); if (!own) { fx.push({ k: K.icon, x: o.x, y: o.y, col, t: .1 - Rig.HIT, d: .5 }); continue; }
         const [im, im2] = own, z = wide * (o.u.s > 1 ? 1.9 : 1), x = o.x + (how === 'panggil' ? 13 * H0.dir : 0), y = i => base ? o.y + 3 - i.h * z / 2 : o.y - 10, fly = how === 'terbang' && !self, from = fly ? [H0.x + H0.dir * 12, H0.y - 11] : how === 'jatuh' ? [x - 14 * H0.dir, y(im) - 34] : [x, y(im)];
-        const rot = fly && AIM.has(e.sk) ? Math.atan2(y(im) - from[1], Math.abs(x - from[0])) : 0;
-        fx.push({ im, x: from[0], y: from[1], x2: x, y2: y(im), flip, z, back: self, rot, t: -.1, d: Rig.HIT - .12 }, { im: im2, x, y: y(im2), x2: x, y2: y(im2) - (self && !base ? 5 : 0), base, rot: e.sk === 'apibola' ? 0 : rot, flip, z, hit: true, back: self, t: .02 - Rig.HIT, d: self ? .62 : .46 });
+        const rot = fly && AIM.has(sk) ? Math.atan2(y(im) - from[1], Math.abs(x - from[0])) : 0;
+        fx.push({ im, x: from[0], y: from[1], x2: x, y2: y(im), flip, z, back: self, rot, t: -.1, d: Rig.HIT - .12 }, { im: im2, x, y: y(im2), x2: x, y2: y(im2) - (self && !base ? 5 : 0), base, rot: sk === 'apibola' ? 0 : rot, flip, z, hit: true, back: self, t: .02 - Rig.HIT, d: self ? .62 : .46 });
       }
-      if (e.area === 'semua' && list.length && !still) { flash = code ? .1 : .22; flashCol = e.col; shake = Math.max(shake, 1.6); }
+      if (!e.ally && !e.again && list.length > 2 && K.rar === 4 && !still) { flash = code ? .1 : .22; flashCol = col; shake = Math.max(shake, 1.6); }
     }
     else if (e.e === 'hit') {
-      if (!v) return; v.hp = e.hp; v.sh = e.sh; v.hurt = .16; if (me && e.kind !== 'dot' && !(v.act && Rig.CLIPS[v.act] && v.at < Rig.CLIPS[v.act].d)) act(v, e.block ? 'tangkis' : 'kena'); const y = v.y - size, tail = e.weak ? '!' : ''; const big = e.crit || e.kind === 'slam';
+      if (!v) return; v.hp = e.hp; v.sh = e.sh; v.max = e.max || v.max; v.hurt = .16; if (me && e.kind !== 'dot' && !(v.act && Rig.CLIPS[v.act] && v.at < Rig.CLIPS[v.act].d)) act(v, e.block ? 'tangkis' : 'kena'); const y = v.y - size, tail = e.weak ? '!' : ''; const big = e.crit || e.kind === 'slam';
       say(v.x, y, (e.block ? 'Block ' : '') + show(e.v) + tail, e.block ? '#b9c9e8' : e.crit ? '#ffd24a' : color(e), big || e.weak); spark(v.x, v.y - 8, color(e), e.arc ? 9 : e.crit ? 7 : 3); if (e.arc) fx.push({ k: 'bolt', x: v.x, y: v.y - 6, col: '#ffe45e', t: 0, d: .22 }); if (e.kind === 'counter' && !me) fx.push({ k: 'shield', x: v.x, y: v.y, col: '#ffe98a', t: 0, d: .3 }); if (big && !still) shake = Math.max(shake, e.kind === 'slam' ? 3 : 1);
     }
-    else if (e.e === 'miss') { if (v) { say(v.x, v.y - size, 'Miss', '#cfc8ee'); if (!me) { v.fx = 5; v.mt = 0; v.md = .2; } else act(v, 'menghindar'); } }
+    else if (e.e === 'miss') { if (v) { say(v.x, v.y - size, e.t || 'Miss', '#cfc8ee'); if (!me) { v.fx = 5; v.mt = 0; v.md = .2; } else act(v, 'menghindar'); } }
     else if (e.e === 'kill') { if (!v) return; v.gone = true; v.hp = 0; spark(v.x, v.y - 7, '#ffe6b0', e.boss ? 30 : 8, 60); fx.push({ k: 'coin', x: v.x, y: v.y - 6, t: 0, d: .6 }); if (e.boss && !still) shake = 3; }
+    else if (e.e === 'gone') { if (v && !v.gone) { v.gone = true; v.hp = 0; spark(v.x, v.y - 7, '#cfc8ee', 8, 40); } }
     else if (e.e === 'heal' || e.e === 'revive') { if (!v) return; v.hp = e.hp; if (e.e === 'revive') { v.down = false; say(v.x, v.y - 34, 'Revived!', '#ffe98a', true); } else if (e.v > v.max * .02) say(v.x, v.y - 24, '+' + show(e.v), '#7ee0b5'); spark(v.x, v.y - 6, '#7ee0b5', 4, 24); }
     else if (e.e === 'down') { if (v) { v.down = true; v.hp = v.sh = 0; say(v.x, v.y - 26, 'Down!', '#ff8b98', true); } }
     else if (e.e === 'resil') { if (v) { v.resil = e.v; if (e.v <= 0) { say(v.x, v.y - size - 6, 'Resilience Break!', '#ffd24a', true); if (!still) shake = Math.max(shake, 2); } } }
-    else if (e.e === 'sync') { if (!v) return; v.hp = e.hp; v.max = v.u.a.hp; if (e.sh !== undefined) v.sh = e.sh; }
-    else if (e.e === 'status') { if (v && !Data.STATUS[e.k].buff && e.k !== 'dingin') say(v.x, v.y - size + 8, Data.STATUS[e.k].name, Data.STATUS[e.k].col); }
+    else if (e.e === 'sync') { if (!v) return; v.hp = e.hp; v.max = e.max || v.max; if (e.sh !== undefined) v.sh = e.sh; }
+    else if (e.e === 'status') { if (v && (!Data.STATUS[e.k].buff && e.k !== 'dingin' || STATE.has(e.k))) say(v.x, v.y - size + 8, Data.STATUS[e.k].name, Data.STATUS[e.k].col); }
     else if (e.e === 'skip') { if (v) say(v.x, v.y - size, 'Skipped', '#ffe45e'); }
-    else if (e.e === 'summon') { const t = V.get(e.to); if (t && v) fx.push({ k: 'shot', x: v.x + 12, y: v.y - 8, x2: t.x, y2: t.y - 8, col: v.u.summon ? v.u.summon.col : '#8fe07a', t: 0, d: .13 }); }
+    else if (e.e === 'call') { if (!v) return; const col = Data.ELEM[e.el || 'api'].col; v.swing = 1; if (!e.to.length) fx.push({ k: 'ring', x: v.x, y: v.y, col, t: 0, d: .4 }); for (const id of e.to) { const t = V.get(id); if (!t) continue; aim(v, t); fx.push(e.far ? { k: 'shot', x: v.x + v.dir * 7, y: v.y - 9, x2: t.x, y2: t.y - 8, col, t: 0, d: .12 } : { k: 'slash', x: t.x, y: t.y - 9, col, t: 0, d: .18 }); } }
+    else if (e.e === 'trick') { if (v) { say(v.x, v.y - size - 4, e.name, '#ffd98a', true); fx.push({ k: 'shield', x: v.x, y: v.y, col: '#ffd98a', t: 0, d: .4 }); } }
     else if (e.e === 'pet') petHop = 1;
     else if (e.e === 'slam') { for (const [c, r] of e.cells) { tiles.push({ c, r, s: 1, col: '#ff5a5a', t: .5 }); fx.push({ k: 'hammer', x: cellX(c), y: cellY(r), col: '#ff9a7a', t: .25, d: .5 }); } if (v) v.swing = 1; if (!still) shake = 4; }
     else if (e.e === 'aim') { if (v) say(v.x, v.y - size, 'Winding up!', '#ff8b98', true); }
@@ -194,6 +199,8 @@ const Scene = (() => {
   const shadow = (x, y, w) => { lx.fillStyle = '#1b143055'; if (Sprites.smooth) return paste(blot(w), x - w * .6, y + .5 - w * .17, w * 1.2, w * .34); lx.fillRect(Math.round(x - w / 2), Math.round(y), w, 2); lx.fillRect(Math.round(x - w / 2) + 1, Math.round(y) - 1, w - 2, 4); };
   const half = v => Math.round(v * scale) / scale; // tepat di piksel layar
   const put = (img, x, y) => { const w = img.w || img.width, h = img.h || img.height; paste(img, half(x - w / 2), half(y - h), w, h); };
+  // Empat bingkai api kecil untuk petak terbakar.
+  const embers = [], ember = i => embers[i] || (embers[i] = (() => { const c = canvas(64, 64), g = c.getContext('2d'); for (const [col, z] of [['#e2482a', 1], ['#ff9c1c', .68], ['#fff04a', .36]]) { g.fillStyle = col; for (const [x, h, k] of [[17, 32, 0], [33, 50, 1], [48, 34, 2]]) { const t = h * z * (.82 + .18 * Math.sin(i * 1.57 + k * 2)), w = 11 * z, s = Math.sin(i * 1.57 + k) * 4 * z; g.beginPath(); g.moveTo(x - w, 58); g.quadraticCurveTo(x - w, 58 - t * .5, x + s, 58 - t); g.quadraticCurveTo(x + w, 58 - t * .5, x + w, 58); g.quadraticCurveTo(x, 64, x - w, 58); g.fill(); } } return c; })());
   const cellBox = (c, r, s, col, a) => { lx.globalAlpha = a; lx.fillStyle = col; lx.fillRect(c * CW + 1, r * CH + 1, s * CW - 2, s * CH - 2); lx.globalAlpha = 1; };
 
   // Tulisan bergaris tepi dipotret sekali; angka yang sama dipakai lagi.
@@ -229,15 +236,15 @@ const Scene = (() => {
     if (B.path && B.path.length) { // jejak menuju tujuan
       const end = B.path[B.path.length - 1], red = Battle.waiting(B).some(f => end[0] >= f.c && end[0] < f.c + f.s && end[1] >= f.r && end[1] < f.r + f.s); cellBox(end[0], end[1], 1, red ? '#ff5a5a' : '#ffe98a', .4); lx.fillStyle = '#fff6c8'; for (const [c, r] of B.path.slice(0, -1)) { lx.globalAlpha = .75; lx.fillRect(half(cellX(c) - 1.5), half(r * CH + 8.5), 3, 3); } lx.globalAlpha = 1;
     }
+    for (const f of B.fire.values()) { cellBox(f.c, f.r, 1, '#ff7a2e', .3); paste(ember((Math.floor(time * 8) + f.c * 3 + f.r) & 3), cellX(f.c) - 8, cellY(f.r) - 13, 16, 16); }
     // Petak merah berdenyut untuk jurus bos yang akan jatuh
     if (B.mark) for (const [c, r] of B.mark.cells) cellBox(c, r, 1, '#ff3b4e', .3 + Math.sin(time * 9) * .14); for (const t of tiles) cellBox(t.c, t.r, t.s, t.col, t.t * .8);
-    const actor = V.get(B.actor); if (actor && !actor.gone && B.phase === 'fight') cellBox(actor.u.c, actor.u.r, actor.u.s, ours(actor) ? '#ffe98a' : '#ff8b98', .28);
+    const actor = V.get(B.actor); if (actor && !actor.gone && B.phase === 'fight') cellBox(actor.u.c, actor.u.r, actor.u.s, Battle.mine(actor.u) ? '#ffe98a' : '#ff8b98', .28);
     const front = Battle.lead(B); if (B.pet && front) { const hp = pos(V.get(front.id)), im = Sprites.pet(B.pet.id), py = hp.y + 5; shadow(hp.x - 14, py, 9); put(im, hp.x - 14 + petHop * 6, py + 1 - Math.round(Math.sin(petHop * 3.14) * 8 + (pos(V.get(front.id)).moving ? Math.abs(Math.sin(time * 11)) * 2 : 0))); }
-    for (const u of B.team) if (u.summon && V.has(u.id)) { const hp = pos(V.get(u.id)); lx.globalAlpha = .9; put(Sprites.summon(u.summon.id), hp.x + 12, hp.y - 10 - Math.abs(Math.sin(time * 4 + u.id)) * 2); lx.globalAlpha = 1; }
     for (const f of fx) if (f.code) drawCode(f, -1); else if (f.t >= 0 && f.back) drawFx(f);
     { const l = [...V.values()].filter(v => ours(v) && !v.down); cxHero = l.length ? l.reduce((n, v) => n + v.x, 0) / l.length : 0; }
     for (const [id, v] of V) if (v.gone && v.hurt <= 0) V.delete(id);
-    const list = [...V.values()].filter(v => seen(v.x, v.y, 45) && (ours(v) || dark[roomOf(B, v)] < .5)).map(v => ({ y: (v.down ? -1e5 : 0) + pos(v).y + ours(v) * .1, v })); for (const o of B.map.objs) if (dark[o.room.id] < .5 && seen(cellX(o.c), cellY(o.r), 45)) list.push({ y: cellY(o.r), o });
+    const list = [...V.values()].filter(v => seen(v.x, v.y, 45) && (Battle.mine(v.u) || dark[roomOf(B, v)] < .5)).map(v => ({ y: (v.down ? -1e5 : 0) + pos(v).y + ours(v) * .1, v })); for (const o of B.map.objs) if (dark[o.room.id] < .5 && seen(cellX(o.c), cellY(o.r), 45)) list.push({ y: cellY(o.r), o });
     for (const { v, o } of list.sort((a, b) => a.y - b.y)) if (o) thing(B, o); else { const p = pos(v), r = Math.floor((p.y - 1) / CH); if (ours(v)) { hero(B, v); cover(B, p.x, p.y, 34, 38, r); } else { foe(B, v); const w = v.w || 30; cover(B, p.x, p.y, w, v.h || 30, r); } }
     // Ruangan yang belum dilihat masih gelap
     B.map.rooms.forEach((r, i) => { if (dark[i] > 0 && r.ox * CW < sx + W && (r.ox + Peta.RW) * CW > sx && r.oy * CH < sy + H && (r.oy + Peta.RH) * CH > sy) { lx.globalAlpha = dark[i] * .72; lx.fillStyle = '#120d26'; lx.fillRect((r.ox - 1) * CW, (r.oy - 1) * CH, Peta.RW * CW, Peta.RH * CH); lx.globalAlpha = 1; } });
@@ -257,11 +264,11 @@ const Scene = (() => {
     const list = Object.keys(v.u.st).filter(k => v.u.st[k].t > 0).slice(0, 5); list.forEach((k, i) => { const im = Sprites.pip(k); paste(im, half(x - list.length * 3.5 + i * 7), y - 7.5, 6.5, 6.5); });
   }
   function foe(B, v) {
-    const f = v.u, sp = Sprites.foe(f.k, B.region.hue, f.boss), p = pos(v), stop = Battle.has(f, 'beku') || Battle.has(f, 'pingsan'), fly = f.f.fly || 0, img = v.hurt > (f.boss ? .08 : 0) ? sp.hurt : sp.img, iw = img.w, ih = img.h;
-    const hop = fly ? fly + (stop ? 0 : Math.sin(time * 4 + f.id) * 1.5) : p.moving ? Math.abs(Math.sin(time * 14)) * 3 : 0, sq = fly || stop ? 0 : (Math.sin(time * 4 + f.id) + 1) * .5, k = Math.sin(v.swing * 3.14) * 7, face = v.u.s > 1 || !v.face ? (cxHero > p.x + 4 ? 1 : -1) : v.face, dx = half(p.x + (v.tx || 0) * k), dy = half(p.y + 1 - hop - ih + sq + (v.ty || 0) * k);
-    v.w = iw + 14; v.h = ih + fly + 8; shadow(p.x, p.y, Math.round(iw * .7)); lx.save(); lx.translate(dx, dy); if (face > 0) lx.scale(-1, 1); { const im = sharp(img, iw, ih); if (im === img) lx.drawImage(im, half(-iw / 2), 0, iw, ih - sq); else lx.drawImage(im, half(-iw / 2), 0, im.width / scale, im.height / scale - sq); } lx.restore();
+    const f = v.u, friend = !!f.call, sp = friend ? Sprites.ally(f.call.art) : Sprites.foe(f.k, B.region.hue, f.boss), dim = f.link !== undefined || Battle.has(f, 'siluman'), p = pos(v), stop = Battle.has(f, 'beku') || Battle.has(f, 'pingsan'), fly = f.f && f.f.fly || 0, img = v.hurt > (f.boss ? .08 : 0) ? sp.hurt : sp.img, iw = img.w, ih = img.h;
+    const hop = fly ? fly + (stop ? 0 : Math.sin(time * 4 + f.id) * 1.5) : p.moving ? Math.abs(Math.sin(time * 14)) * 3 : 0, sq = fly || stop ? 0 : (Math.sin(time * 4 + f.id) + 1) * .5, k = Math.sin(v.swing * 3.14) * 7, face = v.u.s > 1 || !v.face && !friend ? (cxHero > p.x + 4 ? 1 : -1) : v.face, dx = half(p.x + (v.tx || 0) * k), dy = half(p.y + 1 - hop - ih + sq + (v.ty || 0) * k);
+    v.w = iw + 14; v.h = ih + fly + 8; shadow(p.x, p.y, Math.round(iw * .7)); lx.save(); if (dim) lx.globalAlpha = .6; lx.translate(dx, dy); if (face > 0) lx.scale(-1, 1); { const im = sharp(img, iw, ih); if (im === img) lx.drawImage(im, half(-iw / 2), 0, iw, ih - sq); else lx.drawImage(im, half(-iw / 2), 0, im.width / scale, im.height / scale - sq); } lx.restore();
     if (Battle.has(f, 'beku')) { lx.globalAlpha = .55; lx.fillStyle = '#bfeaff'; lx.fillRect(half(p.x - iw * .4), half(p.y - ih * .8), iw * .8, ih * .8 + 1); lx.globalAlpha = 1; }
-    if (B.phase === 'fight' && B.foes.includes(f) || v.hp < v.max) bar(v, p.x, half(p.y - ih - fly - 3), f.boss === 2 ? 44 : f.boss ? 26 : 15, '#ff6f7f');
+    if (B.phase === 'fight' && (friend || B.foes.includes(f)) || v.hp < v.max) bar(v, p.x, half(p.y - ih - fly - 3), f.boss === 2 ? 44 : f.boss ? 26 : 15, friend ? '#5fd39a' : '#ff6f7f');
   }
   function hero(B, v) {
     const sp = Sprites.hero(v.u.look), p = pos(v), far = v.u.a.range > 1, sw = v.swing, run = p.moving || v.even && v.mt < v.md + .07, step = run ? Math.sin(time * 14) : 0, bob = run ? Math.round(Math.abs(step) * 1.5) : 0, toon = sp.rig && sp.rig.draw, lunge = far || toon ? 0 : Math.sin(sw * 3.14) * 9, y = half(p.y + (v.ty || 0) * lunge), x = half(p.x + (v.tx || 0) * lunge), up = back(v), flip = up ? v.face > 0 : v.face < 0; // punggung digambar menghadap kiri atas

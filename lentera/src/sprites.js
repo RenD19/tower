@@ -133,6 +133,14 @@ const Sprites = (() => {
     serigala: '......a.a. .....aaaa. a....akaaa aa...aaaaw .aaaaaaaa. .aaaaaaa.. .aaaaaaa.. .aa.a.aa..', naga: '.dd....aa. dddd..akaa .dddd.aaaa ..aaaaaaf. aaaaaaa... a.aaaaa... ..aa.aa...',
   };
   const summon = id => memo('sum' + id, () => { const k = { golem: ['hero', 'summon'], rimba: ['foe', 'rimba'], nagaroh: ['foe', 'nagaroh'] }[id], own = toon('foe.' + id) || toon(id); if (own) return fit(own, 28); const a = cut(...k); return a ? sized(a, .5) : foe('golem', id === 'nagaroh' ? 5 : id === 'rimba' ? 1 : 0, 0).img; });
+  // Panggilan di petak. Totem belum punya gambar sendiri, jadi digambar di sini.
+  function ally(id) { return memo('ally' + id, () => { const c = id === 'totem' ? totem() : summon(id); const h = white(c); h.w = c.w; h.h = c.h; return { img: c, hurt: h }; }); }
+  function totem() {
+    const c = canvas(96, 150), g = c.getContext('2d'); g.lineWidth = 6; g.strokeStyle = INK; g.lineJoin = 'round'; const box = (x, y, w, h, f) => { g.beginPath(); g.roundRect(x, y, w, h, 9); g.fillStyle = f; g.fill(); g.stroke(); }, tri = (a, f) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(a[2], a[3]); g.lineTo(a[4], a[5]); g.closePath(); g.fillStyle = f; g.fill(); g.stroke(); };
+    tri([22, 66, 4, 40, 34, 48], '#ffb648'); tri([74, 66, 92, 40, 62, 48], '#ffb648'); box(20, 100, 56, 44, '#8a4a2a'); box(16, 56, 64, 48, '#c2503a'); box(24, 22, 48, 38, '#e8803c'); tri([34, 24, 48, 3, 62, 24], '#ffe45e');
+    g.fillStyle = '#fff6c8'; for (const [x, y] of [[32, 72], [54, 72], [33, 36], [53, 36]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 11, y + 4); g.lineTo(x + 9, y + 10); g.lineTo(x + 1, y + 8); g.fill(); } g.fillStyle = INK; g.fillRect(34, 90, 28, 6); g.fillRect(38, 51, 20, 4); g.fillStyle = '#ffb648'; g.fillRect(30, 116, 36, 6); g.fillRect(42, 126, 12, 10);
+    c.w = 19; c.h = 30; return c;
+  }
   const pet = id => memo('pet' + id, () => { const own = toon('foe.' + id); if (own) return fit(own, 17); const a = cut('foe', id); if (a) return sized(a, .36); const col = Data.PETS[id].col; return sized(make(PET[id], { a: col, w: '#fff', k: INK, f: '#ffb648', d: shade(col, -.35) }), 1); });
   // Gerobak lentera yang mengikuti tokoh utama.
   const cart = lv => memo('cart' + Math.min(3, Math.ceil(lv / 6)), () => { const own = toon('cart'); if (own) { const c = fit(own, 34); c.art = true; return c; } const a = cut('hero', 'cart'); if (a) { a.art = true; return sized(a, .5); } const t = Math.min(3, Math.ceil(lv / 6)); return make([
@@ -168,16 +176,18 @@ const Sprites = (() => {
   const has = name => !!(toon(name) || cut('extra', name) || cut('vfx1', name) || cut('vfx2', name));
   // Ikon skill yang efeknya dibuat dari kode: satu bingkai efeknya, tepat setelah pukulan.
   const SHOT = { pusaran: .46, napas: .4, embun: .38, angin: .5, bara: .84, fokus: .5, amuk: .5, rantai: .4, gempa: .5, titah: .62, cahaya: .62, seribu: .6, surya: .6, tikam: .6 }; // saat terbaiknya, bila bukan .42
-  const shot = name => {
+  const shot = (name, pal) => {
     if (!toon('pria.head') || typeof VFX === 'undefined' || !VFX.FX[name]) return null; if (VFX.benda[name]) return square(sized(VFX.benda[name].a, 1)); const N = 400, c = canvas(N, N), g = c.getContext('2d'), side = ['ledak', 'percik', 'gelap', 'angka', 'kena', 'asap'], aim = VFX.FX[name].L.some(l => l[3].at === 'sasaran' && !side.includes(l[2]));
-    g.translate(N / 2, N / 2); g.scale(.25, .25); for (const z of [-1, 1]) VFX.draw(g, name, SHOT[name] || .42, { x: aim ? -330 : 0, y: aim ? 250 : 0, tx: 0, ty: 0 }, z, { skip: (k, o) => k === 'angka' || k === 'gelap' || k === 'kena' || ((o.at || 'diri') === 'sasaran') !== aim });
+    g.translate(N / 2, N / 2); g.scale(.25, .25); for (const z of [-1, 1]) VFX.draw(g, name, SHOT[name] || .42, { x: aim ? -330 : 0, y: aim ? 250 : 0, tx: 0, ty: 0 }, z, { pal, skip: (k, o) => k === 'angka' || k === 'gelap' || k === 'kena' || ((o.at || 'diri') === 'sasaran') !== aim });
     const d = g.getImageData(0, 0, N, N).data; let l = N, r = 0, t = N, b = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[(y * N + x) * 4 + 3] > 110) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
     const n = Math.max(r - l, b - t, 40) * 1.06, o = canvas(96, 96), q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, (l + r - n) / 2, (t + b - n) / 2, n, n, 0, 0, 96, 96); return o; };
   const icon = (name, col) => memo('i' + name + (col || ''), () => {
     const a = toon('ic.' + name) || toon(name) || shot(name.replace(/2$/, '')) || cut('extra', name) || cut('icon', name) || cut('vfx1', name) || cut('vfx2', name); if (a) { const n = Math.max(a.width, a.height), c = canvas(n, n), g = c.getContext('2d'); if (col === DIM) g.globalAlpha = .3; g.drawImage(a, (n - a.width) >> 1, (n - a.height) >> 1); return c.toDataURL(); }
     if (name === 'staff') return make(WEAPONS.staff.replace(/^/, '...').replace(/ /g, '... ...') + '...', { a: '#b98cff', h: '#a8693f' }).toDataURL();
     name = { cross: 'sword', quake: 'axe', spirit: 'leaf', flask: 'skull', meteor: 'star', dragon: 'golem' }[name] || name; const [r, c, p] = ICON[name], base = col || c || '#cfc8e6'; return make(r, { a: base, b: shade(base, -.4), h: '#a8693f', w: '#ffffff', k: INK, ...p }).toDataURL(); });
+  // Ikon Technique: efeknya sendiri dalam warna elemen skill itu.
+  const skill = k => memo('sk' + k.look + k.el, () => { const c = shot(k.look, k.el); return c ? c.toDataURL() : icon(has(k.look + 2) ? k.look + 2 : k.icon, Data.ELEM[k.el].col); });
   const url = c => c.url || (c.url = c.toDataURL());
   const portrait = o => memo('p' + lookKey(o), () => { const h = hero(o); if (h.rig && h.rig.grip) { const c = canvas(180, 180), g = c.getContext('2d'); g.translate(84, 177); g.scale(6.4, 6.4); Rig.draw(g, h.rig, Rig.zero()); return c.toDataURL(); } if (h.rig) { const c = canvas(58, 58), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.translate(26, 57); g.scale(2, 2); Rig.draw(g, h.rig, Rig.zero()); return c.toDataURL(); } if (h.art) { const n = Math.max(h.art.width, h.art.height), c = canvas(n, n); c.getContext('2d').drawImage(h.art, (n - h.art.width) >> 1, n - h.art.height); return c.toDataURL(); } const c = canvas(26, 26), g = c.getContext('2d'); if (h.cape) g.drawImage(h.cape, 3, 15); g.drawImage(h.weapon, 26 - h.weapon.width, 24 - h.weapon.height); g.drawImage(h.foot, 7, 23); g.drawImage(h.foot, 12, 23); g.drawImage(h.body, 4, 24 - h.body.height); if (h.shield) g.drawImage(h.shield, 1, 15); return c.toDataURL(); });
-  return { ready, toon, get smooth() { return !!toon('pria.head'); }, cut, white, vfx, pip, has, summon, sheets, make, shade, canvas, hero, foe, pet, cart, wheel, icon, url, portrait, INK, LOOK };
+  return { ready, toon, get smooth() { return !!toon('pria.head'); }, cut, white, vfx, pip, has, summon, ally, skill, sheets, make, shade, canvas, hero, foe, pet, cart, wheel, icon, url, portrait, INK, LOOK };
 })();

@@ -11,12 +11,13 @@ const Game = (() => {
   // Satu tim = 3 tokoh. Milik tokoh: nama, tubuh, rambut, kelas, susunan skill, dan perlengkapan yang dipakai (pos = 0 depan, 1 tengah, 2 belakang). Sisanya milik bersama.
   const TEAM = 3, NAMES = ['Aria', 'Bram', 'Lin'], HAIRS = ['pendek', 'panjang', 'kuncir', 'kepang', 'bob'];
   const LOOKS = [['wanita', 'kuncir'], ['pria', 'pendek'], ['wanita', 'panjang']];
+  const FIRST = { pedang: 's3', tongkat: 's31' }; // Technique pertama: CD 0, karena tidak ada serangan biasa
   const newHero = (cls, i, o = {}) => ({ name: NAMES[i], sex: LOOKS[i][0], hair: LOOKS[i][1], cls, pos: i, slots: [null, null, null, null], pas: [null, null, null, null], gear: {}, ...o });
   // team: satu kelas untuk tokoh pertama, atau daftar tiga kelas.
   function create(team, now) {
     const list = Array.isArray(team) ? team : [team, team === 'warrior' ? 'mage' : 'warrior', 'mage'];
     const S = {
-      v: 2, heroes: list.map((c, i) => newHero(c, i)), focus: 0, hunt: null, level: 1, exp: 0, stage: 1, best: 0, camp: {}, run: null, quick: 0,
+      v: 3, heroes: list.map((c, i) => newHero(c, i)), focus: 0, hunt: null, level: 1, exp: 0, stage: 1, best: 0, camp: {}, run: null, quick: 0,
       res: { gold: 100, gem: 300, ticket: 1, wood: 40, stone: 40, ore: 20, ess: 20, egg: 0 },
       gearLv: {}, bag: [], nextId: 1, melt: -1,
       skills: {}, slotLv: [0, 0, 0, 0], pasLv: [0, 0, 0, 0], pity: 0,
@@ -27,7 +28,7 @@ const Game = (() => {
       opt: { sound: true, awake: true, speed: 1 }, playSec: 0, born: now,
     };
     for (const k in GEAR) S.gearLv[k] = 0;
-    for (const h of S.heroes) { const first = lineOf(h.cls) === 'pedang' ? 'tebas' : 'apibola'; S.skills[first] = { star: 1, n: 0 }; h.slots[0] = first; h.gear.senjata = makeGear(S, 1, 0, 'senjata'); }
+    for (const h of S.heroes) { const first = FIRST[lineOf(h.cls)]; S.skills[first] = { star: 1, n: 0 }; h.slots[0] = first; h.gear.senjata = makeGear(S, 1, 0, 'senjata'); }
     arrange(S); return S;
   }
   // Petarung jarak dekat di depan, penyihir di belakang.
@@ -40,13 +41,20 @@ const Game = (() => {
     S.v = 2; S.joined = 1; S.focus = 0; S.hunt = null; S.nextId = S.nextId || 1; S.skills = S.skills || {}; S.heroes = [newHero(S.cls, 0, { ...old, name: S.name || NAMES[0] })];
     for (let i = 1; i < TEAM; i++) {
       const cls = tier === 1 ? (i === 1 && S.cls === 'warrior') || (i === 2 && S.cls === 'mage') ? 'mage' : i === 1 ? 'warrior' : 'mage' : Object.keys(CLASSES).find(k => CLASSES[k].tier === tier && !used.includes(k) && (i > 1 || lineOf(k) !== lineOf(S.cls))); used.push(cls);
-      const h = newHero(cls, i); S.heroes.push(h); for (const k in GEAR) h.gear[k] = makeGear(S, Math.max(1, S.best), 2, k); starter(S, h); autoSkills(S, h);
+      const h = newHero(cls, i); S.heroes.push(h); for (const k in GEAR) h.gear[k] = makeGear(S, Math.max(1, S.best), 2, k); 
     }
     arrange(S); S.res.ticket += 30; for (const k of ['cls', 'slots', 'pas', 'gear']) delete S[k];
   }
+  // 60 skill lama menjadi skill baru sejenis dari kelas yang sama; bintang dan salinannya ikut pindah.
+  const MOVED = { tebas: 3, pusaran: 8, hantam: 4, napas: 13, otot: 17, insting: 16, apibola: 31, pakues: 40, percik: 32, embun: 37, sirkuit: 51, selubung: 45, tikam: 132, angin: 134, bulan: 133, tapak: 136, celah: 138, dinding: 60, tombak: 61, sumpah: 63, tameng: 66, balas: 67, bara: 273, rantai: 272, fokus: 275, membara: 280, gema: 281, rimba: 201, lumut: 205, mataair: 200, akar: 208, spora: 209,
+    amuk: 140, darah: 141, gempa: 142, didih: 147, cahaya: 73, palu: 71, berkat: 70, doa: 77, badai: 283, tpetir: 282, lingkar: 285, hawa: 291, golem: 215, wabah: 212, restu: 213, panen: 219, seribu: 154, titah: 151, takluk: 158, benteng: 82, hukuman: 84, kokoh: 87, bintang: 292, surya: 296, sisa: 298, nagaroh: 223, musim: 226, ikatan: 228 };
+  function toExact(S) {
+    const old = S.skills, go = id => id && (MOVED[id] ? 's' + MOVED[id] : SKILLS[id] ? id : null); S.skills = {}; for (const id in old) { const k = go(id); if (k) S.skills[k] = old[id]; else S.res.ticket += old[id].star; }
+    S.v = 3; S.renewed = 1; for (const h of S.heroes) { for (const pas of ['slots', 'pas']) h[pas] = h[pas].map(go).map(id => id && S.skills[id] && pool(h).includes(id) ? id : null); const f = FIRST[lineOf(h.cls)]; if (!S.skills[f]) S.skills[f] = { star: 1, n: 0 }; if (!h.slots.some(Boolean)) autoSkills(S, h); }
+  }
   function load(text, now) {
     const S = JSON.parse(text);
-    if (!S || !(S.v === 1 ? CLASSES[S.cls] : S.v === 2 && Array.isArray(S.heroes) && S.heroes.length === TEAM && S.heroes.every(h => CLASSES[h.cls])) || !S.res || !S.afk) throw new Error('Unknown save data');
+    if (!S || !(S.v === 1 ? CLASSES[S.cls] : (S.v === 2 || S.v === 3) && Array.isArray(S.heroes) && S.heroes.length === TEAM && S.heroes.every(h => CLASSES[h.cls])) || !S.res || !S.afk) throw new Error('Unknown save data');
     if (S.v === 1 && S.slots.length === 5) { // simpanan versi 1: slot kelima menjadi slot pasif pertama, tingkatnya ikut pindah
       S.pasLv = [S.slotLv[4], 0, 0, 0]; S.pas = [null, null, null, null]; S.slots.length = S.slotLv.length = 4; 
       for (const g of [...Object.values(S.gear), ...S.bag]) g.sub = g.sub.map(([k, v]) => k === 'aspd' ? ['spd', v] : k === 'def' ? ['def', v * 4] : [k, v]);
@@ -56,7 +64,7 @@ const Game = (() => {
     for (const k in base) if (k !== 'heroes' && S[k] === undefined) S[k] = base[k];
     for (const k of ['res', 'n', 'opt', 'gearLv']) S[k] = { ...base[k], ...S[k] };
     for (const k in S.res) if (!Number.isFinite(S.res[k])) S.res[k] = 0;
-    if (S.v === 1) toTeam(S);
+    if (S.v === 1) toTeam(S); if (S.v === 2) toExact(S);
     return S;
   }
 
@@ -67,7 +75,7 @@ const Game = (() => {
   // DEF tumbuh bersama HP, lalu dibandingkan dengan ATK penyerang: dmg x ATK / (ATK + DEF).
   const DEF_OF_HP = .035;
   function stats(S, h, swap) {
-    const c = CLASSES[h.cls], L = S.level, b = { atkp: 0, hpp: 0, crit: 0, critd: 0, spd: 0, skill: 0, leech: 0, def: 0, block: 0, acc: 0, dodge: 0, mast: 0, mastp: 0, critres: 0, beff: 0, eh: 0, er: 0, healb: 0 }, trig = {}, aff = { api: 0, air: 0, angin: 0, cahaya: 0, gelap: 0 }, resist = { ...aff, fisik: 0 };
+    const c = CLASSES[h.cls], L = S.level, b = { atkp: 0, hpp: 0, crit: 0, critd: 0, spd: 0, skill: 0, leech: 0, def: 0, block: 0, acc: 0, dodge: 0, mast: 0, mastp: 0, critres: 0, beff: 0, eh: 0, er: 0, healb: 0, eres: 0 }, ch = {}, aff = { api: 0, air: 0, angin: 0, cahaya: 0, gelap: 0 }, resist = { ...aff, fisik: 0 };
     let atk = (9 + 2.4 * L) * Math.pow(1.026, L), hp = (95 + 20 * L) * Math.pow(1.026, L);
     for (const k in GEAR) {
       const g = swap && swap.slot === k ? swap : h.gear[k]; if (!g) continue;
@@ -78,24 +86,29 @@ const Game = (() => {
     b.atkp += reso * .03; b.hpp += reso * .03;
     for (const id in S.skills) { const k = SKILLS[id], n = S.skills[id].star; b.atkp += .008 * n; if (k.el in aff) { aff[k.el] += .01 * n; resist[k.el] += .005 * n; } } // koleksi menambah ATK, lalu Afinitas dan ketahanan elemennya
     for (const id in S.pets) b[PETS[id].stat] += PETS[id].v * starMult(S.pets[id].star) * (S.pet === id ? 1 : .35);
-    h.pas.forEach((id, i) => { if (!id || i >= openPas(S)) return; const k = SKILLS[id], m = pasMult(S, h, i); for (const x in k.add) b[x] += k.add[x] * m; for (const x in k.trig) trig[x] = (trig[x] || 0) + k.trig[x] * m; for (const x in k.aff || {}) aff[x] += k.aff[x] * m; });
-    const HP = hp * c.hp * (1 + b.hpp); for (const k in resist) resist[k] = Math.min(.5, resist[k]);
+    h.pas.forEach((id, i) => { if (!id || i >= openPas(S)) return; const k = SKILLS[id], m = pasMult(S, h, i); for (const x in k.add) b[x] += k.add[x] * m; if (k.k) ch[k.k] = m; for (const x in k.aff || {}) aff[x] += k.aff[x] * m; });
+    const HP = hp * c.hp * (1 + b.hpp); for (const k in resist) resist[k] = Math.min(.5, resist[k] + (k === 'fisik' ? 0 : b.eres));
     return {
       atk: atk * c.atk * (1 + b.atkp), hp: HP, def: hp * c.hp * DEF_OF_HP * (1 + c.def * 2 + b.def), defBase: hp * c.hp * DEF_OF_HP, spd: c.spd * (1 + b.spd), crit: Math.min(.8, .05 + c.crit + b.crit), critd: 1.5 + b.critd, critres: b.critres, skill: b.skill, leech: Math.min(.25, b.leech),
-      block: Math.min(.75, c.block + b.block), beff: Math.min(.8, .5 + b.beff), acc: c.acc + b.acc, dodge: Math.min(.4, c.dodge + b.dodge), mast: b.mast, mastp: b.mastp, eh: b.eh, er: b.er, healb: b.healb, dres: Math.min(.5, trig.guard || 0), aff, resist, trig, range: c.range, move: c.move, el: c.el,
+      block: Math.min(.75, c.block + b.block), beff: Math.min(.8, .5 + b.beff), acc: c.acc + b.acc, dodge: Math.min(.4, c.dodge + b.dodge), mast: b.mast, mastp: b.mastp, eh: b.eh, er: b.er, healb: b.healb, dres: 0, aff, resist, ch, range: c.range, move: c.move, el: c.el,
     };
   }
   const skillMult = (S, h, slot) => starMult(S.skills[h.slots[slot]].star) * (1 + .05 * S.slotLv[slot]);
-  // Kekuatan total memakai nilai skill per giliran, supaya naik slot skill juga terasa di angkanya.
-  const AREA = { satu: 1, dekat: 1.7, baris: 1.4, semua: 2.3 };
-  const reachOf = sk => sk.area === 'diri' ? [0, 1.6, 1.9, 2.2][sk.r] : sk.area === 'dekat' && sk.r === 2 ? 2 : AREA[sk.area], buffValue = b => (b.atk || 0) + (b.boost || 0) * .85 + (b.crit || 0) * .5 + (b.spd || 0) * .5;
-  const skillValue = sk => { const a = reachOf(sk), wide = sk.healTo === 'all' ? 2.4 : 1; return ((sk.dmg || 0) * (sk.hits || a * (sk.multi || 1)) * (1 + (sk.ls || 0) * .5) + (sk.dot ? sk.dot[1] * a * .85 : 0) + (sk.summon || 0) * (sk.time || 0) * .8 + (sk.st ? sk.st[1] * a * .5 : 0)
-    + (sk.heal || 0) * 9 * wide + ((sk.shield || 0) + (sk.shieldDef || 0) * .06) * 7 * (sk.shieldTo === 'both' ? 1.5 : 1) + (sk.taunt ? .8 : 0) + ((sk.buff ? buffValue(sk.buff) : 0) + (sk.ally ? buffValue(sk.ally) * 2 : 0) + (sk.top ? buffValue(sk.top) : 0)) * 1.5 * (sk.time || 0) + (sk.buff && sk.buff.def || 0) * 1.6 + (sk.ally && sk.ally.vigil || 0) * 3) / sk.cd; };
+  // Kekuatan total memakai nilai skill per giliran, supaya naik slot skill juga terasa di angkanya. Satuannya kali ATK per giliran.
+  const wide = sk => { const [x, y] = sk.a; return { one: 1, chain: 2.6, bounce: 2.4, around: [0, 1.5, 2, 2.6, 2.8, 3][x] * (sk.sq ? 1.15 : 1), at: [0, 1.7, 2.2, 2.6][y] * (sk.sq ? 1.1 : 1), line: x === 1 ? 1.3 : 1.9, leap: y > 1 ? 2.1 : sk.k === 'jump' ? 1 : 1.6, dash: x === 1 ? 1.3 : 1.9 }[sk.kind]; };
+  const HELP = { blok: .5, kritis: 1.2, boost: 4.5, asura: 1.2, energi: 1.6, requiem: .5, rune: .8 }, CALL = { chief: 1, sprout: .8, wolf: 1, sprite: .8, totem: .9, rex: 1.6, clone: 1.1 }, SPECIAL = { grace: .7, swords: 1.1, waltz: 1, mantle: 1, rally: 1.2, ward: .6 };
+  function skillValue(sk) {
+    const turns = sk.cd + 1; let v = 0; if (sk.hit) { const w = wide(sk), n = sk.k === 'wrath' ? 9 / w : sk.k === 'breezes' ? 3.6 : sk.n; v += sk.p * n * w * (sk.k === 'recast' ? 1.8 : 1) * (sk.doom ? 1.05 : 1) + (sk.st || []).reduce((q, x) => q + Math.min(1, x[1]) * w * .25, 0) + (sk.erode ? sk.erode * w * sk.v.v * 2.4 : 0) + (sk.burn ? .3 : 0) + (sk.taunt ? .3 : 0) + (sk.pull ? .15 : 0); return v / turns; }
+    if (sk.kind === 'call') return CALL[sk.a[0]]; if (sk.v.heal && sk.k !== 'grace') v += sk.v.heal * 7 * (sk.kind === 'allies' ? 2.2 : 1); if (sk.shield) v += sk.v.shield * .4; for (const [k] of sk.buff || []) v += HELP[k] * sk.v.v * (k === 'boost' ? 2 : 3); return (v + (SPECIAL[sk.k] || 0) * 1.6) / turns;
+  }
+  const team = sk => !sk.hit && sk.kind !== 'call', WORTH = [0, 0, .06, .09, .13];
+  // Nilai Charm bergantung pada Technique yang dipasang: Charm air tidak berguna tanpa Technique air.
+  function charmValue(sk, slots) { const T = slots.filter(Boolean).map(id => SKILLS[id]), n = sk.need, fit = !n || T.some(t => n === 'st' ? t.st || t.erode : n === 'heal' ? !t.hit && t.v && t.v.heal : n === 'call' ? t.kind === 'call' && t.a[0] !== 'clone' : n === 'racun' ? t.erode : n === 'bakar' ? t.burn : n === 'beku' ? (t.st || []).some(x => x[0] === 'beku') : t.hit && t.el === n); return WORTH[sk.rar] * (fit ? n ? 1.15 : 1 : .15); }
   function power(S, h, swap) {
     const a = stats(S, h, swap); let sk = 0, pv = 1;
-    h.slots.forEach((id, i) => { if (id) sk += skillValue(SKILLS[id]) * skillMult(S, h, i); }); h.pas.forEach((id, i) => { if (id && i < openPas(S)) pv += SKILLS[id].v * pasMult(S, h, i) * (Object.keys(SKILLS[id].trig).length ? 1 : .3); });
+    h.slots.forEach((id, i) => { if (id) sk += skillValue(SKILLS[id]) * skillMult(S, h, i); }); h.pas.forEach((id, i) => { if (id && i < openPas(S)) pv += charmValue(SKILLS[id], h.slots) * pasMult(S, h, i) * (SKILLS[id].k ? 1 : .3); });
     const el = a.mast * .8 + a.mastp * .2 + Object.values(a.aff).reduce((x, y) => x + y, 0) / 5;
-    const dps = a.atk * (1 + a.crit * (a.critd - 1)) * (.6 + sk * (1 + a.skill)) * Math.sqrt(a.spd / 100) * (1 + el) * (1 + a.acc * .3) * (1 + a.eh * .15), ehp = a.hp * (1 + a.def / (a.hp * DEF_OF_HP) * .7) / (1 - a.block * a.beff) / (1 - a.dodge) * (1 + a.leech * 1.2) * (1 + a.critres * .4) * (1 + a.er * .15) * (1 + a.healb * .2);
+    const dps = a.atk * (1 + a.crit * (a.critd - 1)) * (.3 + sk * (1 + a.skill)) * Math.sqrt(a.spd / 100) * (1 + el) * (1 + a.acc * .3) * (1 + a.eh * .15), ehp = a.hp * (1 + a.def / (a.hp * DEF_OF_HP) * .7) / (1 - a.block * a.beff) / (1 - a.dodge) * (1 + a.leech * 1.2) * (1 + a.critres * .4) * (1 + a.er * .15) * (1 + a.healb * .2);
     return Math.round(Math.pow(dps, .6) * Math.pow(ehp, .4) * 1.5 * pv);
   }
   const teamPower = S => S.heroes.reduce((n, h) => n + power(S, h), 0);
@@ -111,7 +124,7 @@ const Game = (() => {
     return { up, same, need: D.TIER_LEVEL[t + 1] || 0 };
   }
   const canAdvance = (S, h) => { const c = classChoices(S, h); return c.up.length > 0 && S.level >= c.need; };
-  const starter = (S, h) => { if (!pool(h).some(id => S.skills[id] && !SKILLS[id].pas)) S.skills[pool(h)[0]] = { star: 1, n: 0 }; }; // selalu ada satu Technique yang bisa dipakai
+  const starter = (S, h) => { if (!pool(h).some(id => S.skills[id] && !SKILLS[id].pas)) S.skills[FIRST[lineOf(h.cls)]] = { star: 1, n: 0 }; }; // selalu ada satu Technique yang bisa dipakai
   function setClass(S, h, cls) {
     const { up, same, need } = classChoices(S, h);
     if (!(up.includes(cls) && S.level >= need) && !same.includes(cls)) return false;
@@ -148,21 +161,19 @@ const Game = (() => {
     return out;
   }
   const bar = (h, pas) => pas ? h.pas : h.slots;
+  const twinIn = (a, id) => a.findIndex(x => x && SKILLS[x].twin === id); // Class Skill dan pasangannya tidak bisa dipasang bersama
   // Skill baru langsung mengisi slot yang masih kosong.
-  function fill(S, h) { for (const pas of [false, true]) { const a = bar(h, pas), open = pas ? openPas(S) : openSlots(S); for (let i = 0; i < open; i++) if (!a[i]) a[i] = pool(h).find(id => S.skills[id] && !!SKILLS[id].pas === pas && !a.includes(id)) || null; } }
-  // Susunan otomatis: nilai per giliran tertinggi, dengan paling banyak satu atau dua skill bertahan.
+  function fill(S, h) { for (const pas of [false, true]) { const a = bar(h, pas), open = pas ? openPas(S) : openSlots(S); for (let i = 0; i < open; i++) if (!a[i]) a[i] = pool(h).find(id => S.skills[id] && !!SKILLS[id].pas === pas && !a.includes(id) && twinIn(a, id) < 0) || null; } }
+  // Susunan otomatis: nilai per giliran tertinggi, paling banyak dua skill bertahan, paling sedikit satu Technique ber-CD 0, dan yang membantu dipakai lebih dulu.
   function autoSkills(S, h) {
-    const own = pool(h).filter(id => S.skills[id]), val = id => (SKILLS[id].pas ? SKILLS[id].v : skillValue(SKILLS[id])) * starMult(S.skills[id].star), sort = pas => own.filter(id => !!SKILLS[id].pas === pas).sort((a, b) => val(b) - val(a));
-    const act = sort(false), out = [], n = openSlots(S), support = id => !SKILLS[id].dmg && !SKILLS[id].dot && !SKILLS[id].summon;
-    const safe = act.find(id => SKILLS[id].heal || SKILLS[id].shield || SKILLS[id].shieldDef); if (n >= 3 && safe) out.push(safe);
-    for (const id of act) if (out.length < n && !out.includes(id) && !(support(id) && out.filter(support).length >= 2)) out.push(id);
-    for (const id of act) if (out.length < n && !out.includes(id)) out.push(id);
-    out.sort((a, b) => support(b) - support(a) || val(b) - val(a)); // yang di depan dipakai lebih dulu
-    h.slots = h.slots.map((_, i) => out[i] || null); const ps = sort(true); h.pas = h.pas.map((_, i) => i < openPas(S) && ps[i] || null);
+    const own = pool(h).filter(id => S.skills[id]), n = openSlots(S), val = id => skillValue(SKILLS[id]) * starMult(S.skills[id].star), act = own.filter(id => !SKILLS[id].pas).sort((a, b) => val(b) - val(a)), out = [], add = id => { if (id && out.length < n && !out.includes(id) && twinIn(out, id) < 0) out.push(id); };
+    add(act.find(id => SKILLS[id].hit && !SKILLS[id].cd)); if (n >= 4) add(act.find(id => team(SKILLS[id]) && (SKILLS[id].v.heal || SKILLS[id].shield))); for (const id of act) if (!team(SKILLS[id]) || out.filter(x => team(SKILLS[x])).length < (n > 2 ? 2 : 0)) add(id); act.forEach(add);
+    const rank = id => team(SKILLS[id]) ? 0 : SKILLS[id].kind === 'call' ? 1 : SKILLS[id].pull ? 2 : 3; out.sort((a, b) => rank(a) - rank(b) || val(b) - val(a)); h.slots = h.slots.map((_, i) => out[i] || null);
+    const ps = [], cv = id => charmValue(SKILLS[id], h.slots) * starMult(S.skills[id].star); for (const id of own.filter(id => SKILLS[id].pas).sort((a, b) => cv(b) - cv(a))) if (ps.length < openPas(S) && twinIn(ps, id) < 0) ps.push(id); h.pas = h.pas.map((_, i) => ps[i] || null);
   }
   function equipSkill(S, h, slot, id) {
     const pas = !!SKILLS[id].pas, a = bar(h, pas); if (slot >= (pas ? openPas(S) : openSlots(S)) || !S.skills[id] || !pool(h).includes(id)) return false;
-    const old = a.indexOf(id); if (old >= 0) a[old] = a[slot]; a[slot] = id; return true;
+    const old = a.indexOf(id), two = twinIn(a, id); if (old >= 0) a[old] = a[slot]; else if (two >= 0 && two !== slot) a[two] = null; a[slot] = id; return true;
   }
   const slotCost = lv => ({ gold: Math.round(45 * Math.pow(1.105, lv) + 12 * lv), ess: Math.round(5 * Math.pow(1.088, lv) + lv) });
   const gearCost = lv => ({ gold: Math.round(35 * Math.pow(1.1, lv) + 10 * lv), ore: Math.round(4 * Math.pow(1.088, lv) + lv) });
